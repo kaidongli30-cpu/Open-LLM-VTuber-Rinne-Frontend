@@ -19,7 +19,7 @@ function About(): JSX.Element {
     window.open(url, '_blank');
   };
   
-  const appVersion = '2.1.3';
+  const appVersion = '2.2.0';
   // const appAuthor = 'Open LLM VTuber Team';
 
   return (

@@ -6,6 +6,7 @@
 
 | 版本 | 发布日期 | 主要变化 |
 | --- | --- | --- |
+| [2.2.0](CHANGELOG.md#220---2026-11-01) | 2026-11-01 | 界面沿用上一版；配套后台加入 67 张 Live Mode 游戏场景背景和默认关闭的官方通道，减少每轮模型调用。 |
 | [2.1.3](CHANGELOG.md#213---2026-10-26) | 2026-10-26 | 界面沿用上一版；配套后台修复新建聊天后的当天记忆、重复追问和视频中断处理。 |
 | [2.1.2](CHANGELOG.md#212---2026-10-20) | 2026-10-20 | 修正“关于”页版本显示；配套后端改进记忆、资料查找和对话处理。 |
 | [2.1.1](CHANGELOG.md#211---2026-09-30) | 2026-09-30 | 改善代理网络下的更新下载；配套后端修复旧版升级并改进记忆。 |
@@ -15,8 +16,8 @@
 ## 安装和启动
 
 1. 先按[主项目安装指南](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/blob/main/README.md)配置语音服务和后端。
-2. 打开 [Windows 客户端下载页](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v2.1.3-20261026)。
-3. 下载 `open-llm-vtuber-2.1.3-setup.exe`，双击安装。可以选择安装到其他磁盘。
+2. 打开 [Windows 客户端下载页](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v2.2.0-20261101)。
+3. 下载 `open-llm-vtuber-2.2.0-setup.exe`，双击安装。可以选择安装到其他磁盘。
 4. 先启动 Ollama、语音服务和后端，再双击桌面客户端快捷方式。
 
 客户端只是操作界面。要收到凛祢的回复，后端和语音服务也需要运行。
