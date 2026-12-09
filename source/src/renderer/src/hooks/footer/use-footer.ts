@@ -1,11 +1,7 @@
 import { ChangeEvent, KeyboardEvent } from 'react';
-import { useVAD } from '@/context/vad-context';
 import { useTextInput } from '@/hooks/footer/use-text-input';
-import { useInterrupt } from '@/hooks/utils/use-interrupt';
-import { useMicToggle } from '@/hooks/utils/use-mic-toggle';
 import { useAiState, AiStateEnum } from '@/context/ai-state-context';
-import { useTriggerSpeak } from '@/hooks/utils/use-trigger-speak';
-import { useProactiveSpeak } from '@/context/proactive-speak-context';
+import { useRaiseHand } from '@/hooks/utils/use-raise-hand';
 
 export const useFooter = () => {
   const {
@@ -14,14 +10,12 @@ export const useFooter = () => {
     handleKeyPress: handleKey,
     handleCompositionStart,
     handleCompositionEnd,
+    handleSend,
+    inputRef,
   } = useTextInput();
 
-  const { interrupt } = useInterrupt();
-  const { startMic, autoStartMicOn } = useVAD();
-  const { handleMicToggle, micOn } = useMicToggle();
-  const { setAiState, aiState } = useAiState();
-  const { sendTriggerSignal } = useTriggerSpeak();
-  const { settings } = useProactiveSpeak();
+  const handleInterrupt = useRaiseHand();
+  const { setAiState } = useAiState();
 
   const handleInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     handleChange({ target: { value: e.target.value } } as ChangeEvent<HTMLInputElement>);
@@ -32,25 +26,14 @@ export const useFooter = () => {
     handleKey(e as any);
   };
 
-  const handleInterrupt = () => {
-    if (aiState === AiStateEnum.THINKING_SPEAKING) {
-      interrupt();
-      if (autoStartMicOn) {
-        startMic();
-      }
-    } else if (settings.allowButtonTrigger) {
-      sendTriggerSignal(-1);
-    }
-  };
-
   return {
     inputValue,
     handleInputChange,
     handleKeyPress,
     handleCompositionStart,
     handleCompositionEnd,
+    handleSend,
     handleInterrupt,
-    handleMicToggle,
-    micOn,
+    inputRef,
   };
 };

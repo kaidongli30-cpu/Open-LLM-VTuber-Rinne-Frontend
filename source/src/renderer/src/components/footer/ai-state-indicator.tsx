@@ -14,7 +14,7 @@ function AIStateIndicator(): JSX.Element {
     : `aiState.${aiState}`;
 
   return (
-    <Box {...styles.container}>
+    <Box {...styles.container} role="status" data-ai-state={aiState} color={aiState === 'listening' || aiState === 'recognizing' ? 'rinne.accent' : 'rinne.ink'}>
       <Text {...styles.text}>{t(stateKey)}</Text>
     </Box>
   );

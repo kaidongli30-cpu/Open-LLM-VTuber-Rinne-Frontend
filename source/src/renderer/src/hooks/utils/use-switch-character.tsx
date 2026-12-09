@@ -23,7 +23,7 @@ export function useSwitchCharacter() {
       return;
     }
 
-    setSubtitleText('New Character Loading...');
+    setSubtitleText('New Character Loading...', 'system');
     interrupt();
     stopMic();
     setAiState('loading');

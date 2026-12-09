@@ -13,14 +13,26 @@ import { isAbsolute, resolve } from "node:path";
 import { WindowManager } from "./window-manager";
 import { MenuManager } from "./menu-manager";
 import { registerRinneLegacyIpc } from "./rinne-legacy-loader";
+import { findLaunchConfig } from "./launcher/launch-config";
+import { RinneLauncher, registerLauncherIpc } from "./launcher/launcher";
+import { registerClientFilesIpc } from "./client-files-ipc";
+import { FirstRunController } from './first-run/controller';
+import { selectEntryState } from './first-run/entry-state';
+import { loadState } from './first-run/storage';
+import { installQuietWindows } from './test-quiet-windows';
 import { startReleaseChecks } from "./release-update";
+
+installQuietWindows();
 
 let windowManager: WindowManager;
 let menuManager: MenuManager;
+let launcher: RinneLauncher | null = null;
+let firstRun: FirstRunController | null = null;
+let primaryApplicationStarted = false;
 let isQuitting = false;
-let unregisterRinneLegacyIpc = () => {};
+let rinneLegacyIpc: ReturnType<typeof registerRinneLegacyIpc> | undefined;
 let unregisterManualAudioShortcut = () => {};
-let unregisterReleaseChecks = () => {};
+let stopReleaseChecks = () => {};
 
 const MANUAL_AUDIO_ACCELERATOR = "F8";
 const MANUAL_AUDIO_RETRY_INTERVAL_MS = 5_000;
@@ -41,6 +53,7 @@ if (!singleInstanceLockAcquired) {
 
 function setupIPC(): void {
   ipcMain.handle("get-platform", () => process.platform);
+  registerClientFilesIpc();
 
   ipcMain.on("set-ignore-mouse-events", (_event, ignore: boolean) => {
     const window = windowManager.getWindow();
@@ -224,6 +237,10 @@ function setupManualAudioShortcut(window: BrowserWindow): () => void {
 }
 
 function showExistingWindow(): void {
+  // While the client is still starting Rinne (or shows why she stopped),
+  // its small launcher window is the one to bring forward.
+  if (launcher?.focusWindow()) return;
+
   const window = windowManager?.getWindow();
   if (!window || window.isDestroyed()) return;
 
@@ -234,11 +251,14 @@ function showExistingWindow(): void {
   window.focus();
 }
 
-function startPrimaryApplication(): void {
+function startMainWindow(): void {
+  if (primaryApplicationStarted) return;
+  primaryApplicationStarted = true;
   electronApp.setAppUserModelId("com.electron");
 
   windowManager = new WindowManager();
   menuManager = new MenuManager((mode) => windowManager.setWindowMode(mode));
+  menuManager.setFirstRun(firstRun?.active === true);
 
   const window = windowManager.createWindow({
     titleBarOverlay: {
@@ -271,9 +291,18 @@ function startPrimaryApplication(): void {
   // }
 
   setupIPC();
-  unregisterRinneLegacyIpc = registerRinneLegacyIpc(window.webContents);
+  rinneLegacyIpc = registerRinneLegacyIpc(window.webContents);
   unregisterManualAudioShortcut = setupManualAudioShortcut(window);
-  unregisterReleaseChecks = startReleaseChecks(() => windowManager.getWindow());
+  stopReleaseChecks = startReleaseChecks({
+    isBusy: () => firstRun?.active === true,
+    setTrayTooltip: (text) => {
+      // MenuManager keeps its tray private; an update only borrows the tooltip while it downloads.
+      const tray = menuManager?.["tray"];
+      if (!tray || tray.isDestroyed()) return;
+      if (text === null) menuManager["updateTrayMenu"]();
+      else tray.setToolTip(text);
+    },
+  });
 
   app.on("activate", showExistingWindow);
 
@@ -292,6 +321,77 @@ function startPrimaryApplication(): void {
   });
 }
 
+/**
+ * With a launch file (`rinne-launch.json`) the client starts Rinne's voice and
+ * backend itself and opens the main window once she is online. Without one,
+ * the main window opens right away, exactly as before.
+ */
+async function startPrimaryApplication(): Promise<void> {
+  registerLauncherIpc(() => launcher);
+  ipcMain.on('rinne-first-run:mode-sync', (event) => { event.returnValue = firstRun?.active === true; });
+  const userDataDir = app.getPath("userData");
+  const configPath = findLaunchConfig({
+    env: process.env,
+    executablePath: process.execPath,
+    userDataDir,
+  });
+  const owned = configPath ? FirstRunController.ownsLaunch(userDataDir, configPath) : false;
+  const entry = selectEntryState({ configPath, skipFirstRun: process.env.RINNE_SKIP_FIRST_RUN,
+    hasInstallState: owned || (!configPath && Boolean(loadState(userDataDir))), ownsLaunch: owned });
+  let repairOwned: ((piece: string) => void) | undefined;
+  if (entry.mode === 'setup' || (entry.mode === 'launcher' && entry.resumeBackground)) {
+    const wake = (path: string, ready: () => void): void => {
+      launcher = new RinneLauncher({ configPath: path, userDataDir,
+        openMainWindow: () => { startMainWindow(); return windowManager?.getWindow() ?? null; },
+        existingMainWindow: windowManager?.getWindow() ?? undefined, embeddedStartup: true,
+        onState: (state) => { if (state.phase === 'ready') ready(); },
+        onMissingPiece: (piece) => { void repair(piece); },
+      });
+      launcher.start();
+    };
+    const repair = async (piece: string): Promise<void> => {
+      try {
+        await launcher?.stopForRepair();
+        await firstRun?.repair(piece);
+        startMainWindow();
+        windowManager?.setWindowMode('window');
+        menuManager?.setFirstRun(true);
+        windowManager?.getWindow()?.webContents.reload();
+      } catch (error) { console.error('Unable to stop setup service for repair', (error as Error).name); }
+    };
+    repairOwned = (piece) => { void repair(piece); };
+    firstRun = new FirstRunController(userDataDir, () => windowManager?.getWindow() ?? null, wake,
+      () => { launcher?.releaseEmbeddedStartup(); menuManager?.setFirstRun(false); windowManager?.getWindow()?.webContents.reload(); },
+      async () => {
+        if (!rinneLegacyIpc) throw new Error('portrait handlers unavailable');
+        await rinneLegacyIpc.refreshForFirstRun();
+      });
+    if (!configPath || await firstRun.needsRepair()) {
+      startMainWindow();
+      void firstRun.start(Boolean(configPath));
+      return;
+    }
+    firstRun.active = false;
+    void firstRun.startBackground();
+  }
+  if (!configPath) {
+    startMainWindow();
+    return;
+  }
+  electronApp.setAppUserModelId("com.electron");
+  launcher = new RinneLauncher({
+    configPath,
+    userDataDir,
+    onMissingPiece: repairOwned,
+    onState: repairOwned ? (state) => { if (state.phase === 'ready') firstRun?.backendReady(); } : undefined,
+    openMainWindow: () => {
+      startMainWindow();
+      return windowManager?.getWindow() ?? null;
+    },
+  });
+  launcher.start();
+}
+
 if (singleInstanceLockAcquired) {
   app.on("second-instance", showExistingWindow);
   void app.whenReady().then(startPrimaryApplication);
@@ -305,9 +405,11 @@ if (singleInstanceLockAcquired) {
   app.on("before-quit", () => {
     isQuitting = true;
     unregisterManualAudioShortcut();
-    unregisterReleaseChecks();
-    unregisterRinneLegacyIpc();
-    menuManager.destroy();
+    stopReleaseChecks();
+    rinneLegacyIpc?.dispose();
+    menuManager?.destroy();
     globalShortcut.unregisterAll();
+    firstRun?.stop();
+    launcher?.shutdownSync();
   });
 }

@@ -850,14 +850,18 @@ export class RinneGpuResidentTimeline {
     };
   }
 
-  advance(currentTime, inputControls = {}) {
+  advance(currentTime, inputControls = {}, sampleBreath) {
     currentTime = checkedU32(currentTime, "current time");
     const base = this.resolveBaseControls(inputControls);
-    const breath = this.advanceBreath(currentTime);
+    const nativeBreath = this.advanceBreath(currentTime);
     const position = this.resolveAmbPosition(currentTime);
     if (position.finished) {
-      return { currentTime, finished: true, position, breath };
+      return { currentTime, finished: true, position, breath: nativeBreath };
     }
+    const breath =
+      sampleBreath === undefined
+        ? nativeBreath
+        : { ...nativeBreath, gain: sampleBreath(nativeBreath) };
     const sample = this.sampleAmb(position);
     const gains =
       this.bundle.manifest.composition.extended_baseline_gain_indices;

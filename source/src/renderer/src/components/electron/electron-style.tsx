@@ -18,10 +18,11 @@ export const inputSubtitleStyles = {
 
   box: {
     w: '400px',
-    rounded: 'xl',
+    rounded: '22px',
     overflow: 'hidden',
-    boxShadow: 'lg',
-    bg: 'blackAlpha.700',
+    boxShadow: '0 8px 28px rgba(178,58,78,0.14)',
+    bg: 'rinne.surface/90',
+    fontFamily: 'body',
     backdropFilter: 'blur(8px)',
     css: { WebkitUserSelect: 'none' },
   },
@@ -34,59 +35,38 @@ export const inputSubtitleStyles = {
   },
 
   messageText: {
-    color: 'white',
+    color: 'rinne.ink',
     fontSize: 'sm',
     lineHeight: '1.5',
     transition: 'all 0.3s',
   },
 
   statusBox: {
-    bg: 'blackAlpha.600',
+    bg: 'transparent',
     p: '3',
     borderTop: '1px',
-    borderColor: 'whiteAlpha.200',
+    borderColor: 'rinne.line',
   },
 
   statusText: {
     fontSize: 'xs',
-    color: 'whiteAlpha.800',
+    color: 'inherit',
     transition: 'all 0.3s',
   },
 
   iconButton: {
     size: 'xs',
     variant: 'ghost',
-    color: 'whiteAlpha.800',
-    _hover: { bg: 'whiteAlpha.200' },
+    boxShadow: 'inset 0 0 0 1px var(--chakra-colors-rinne-line)',
+    color: 'rinne.accent',
+    borderRadius: 'rinne.pill',
+    _hover: { bg: 'rinne.blush' },
   },
 
   inputBox: {
-    bg: 'blackAlpha.600',
+    bg: 'transparent',
     borderTop: '1px',
-    borderColor: 'whiteAlpha.200',
-  },
-
-  input: {
-    size: 'sm',
-    bg: 'blackAlpha.500',
-    color: 'white',
-    _placeholder: { color: 'whiteAlpha.500' },
-    borderColor: 'whiteAlpha.300',
-    _focus: {
-      borderColor: 'whiteAlpha.500',
-      outline: 'none',
-    },
-    flex: '1',
-  },
-
-  sendButton: {
-    p: '1.5',
-    bg: 'blackAlpha.500',
-    rounded: 'lg',
-    _hover: { bg: 'blackAlpha.600' },
-    transition: 'colors',
-    color: 'whiteAlpha.800',
-    size: 'sm',
+    borderColor: 'rinne.line',
   },
 
   draggableContainer: (isDragging: boolean): SystemStyleObject => ({
@@ -104,11 +84,11 @@ export const inputSubtitleStyles = {
     height: '6',
     padding: 0,
     variant: 'ghost',
-    color: 'whiteAlpha.400',
+    color: 'rinne.muted',
     bg: 'transparent',
     _hover: {
-      bg: 'blackAlpha.300',
-      color: 'whiteAlpha.800',
+      bg: 'rinne.blush',
+      color: 'rinne.accent',
     },
     zIndex: 10,
   },

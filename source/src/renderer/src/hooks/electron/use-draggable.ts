@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useMode } from '@/context/mode-context';
 
 interface Position {
@@ -10,6 +10,7 @@ interface UseDraggableProps {
   componentId: string;
   onDragStart?: () => void;
   onDragEnd?: () => void;
+  hitAreaRef?: RefObject<SVGPathElement>;
 }
 
 const INTERACTIVE_ELEMENT_SELECTOR = [
@@ -39,6 +40,7 @@ export function useDraggable({
   componentId,
   onDragStart,
   onDragEnd,
+  hitAreaRef,
 }: UseDraggableProps) {
   const { mode } = useMode();
   const isPet = mode === 'pet';
@@ -60,6 +62,10 @@ export function useDraggable({
   );
 
   const isPointInsideElement = useCallback((x: number, y: number) => {
+    if (isPet && hitAreaRef) {
+      const hitArea = hitAreaRef.current;
+      return hitArea !== null && document.elementFromPoint(x, y) === hitArea;
+    }
     const element = elementRef.current;
     if (!element) return false;
 
@@ -67,7 +73,7 @@ export function useDraggable({
     return (
       x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
     );
-  }, []);
+  }, [hitAreaRef, isPet]);
 
   const endDrag = useCallback(
     (pointerId?: number, clearHover = false) => {

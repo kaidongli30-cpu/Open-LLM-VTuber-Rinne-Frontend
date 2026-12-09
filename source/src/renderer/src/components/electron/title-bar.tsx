@@ -5,6 +5,8 @@ import {
 } from 'react-icons/fi';
 import { layoutStyles } from '@/layout';
 
+const APP_TITLE = "Rinne's Eden";
+
 function TitleBar(): JSX.Element {
   const [isMaximized, setIsMaximized] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -52,7 +54,7 @@ function TitleBar(): JSX.Element {
     return (
       <Box {...layoutStyles.macTitleBar}>
         <Box {...layoutStyles.titleBarTitle}>
-          Open LLM VTuber
+          {APP_TITLE}
         </Box>
       </Box>
     );
@@ -61,7 +63,7 @@ function TitleBar(): JSX.Element {
   return (
     <Box {...layoutStyles.windowsTitleBar}>
       <Box {...layoutStyles.titleBarTitle}>
-        Open LLM VTuber
+        {APP_TITLE}
       </Box>
       <Box {...layoutStyles.titleBarButtons}>
         <IconButton

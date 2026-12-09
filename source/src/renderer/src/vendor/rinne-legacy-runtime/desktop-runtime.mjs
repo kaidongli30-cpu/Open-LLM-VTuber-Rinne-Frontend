@@ -3,6 +3,11 @@ import { stabilizeRinneDesktopStep } from "./desktop-stability.mjs";
 import { validateRinneGpuLinearDynamicBundle } from "./dynamic-bundle-loader.mjs";
 import { validateRinneGpuEyeDynamicBundle } from "./eye-dynamic-loader.mjs";
 import {
+  createRinneIdleMotion,
+  readRinneIdleTier,
+  rinneHairBundleForPortrait,
+} from "./idle-motion.mjs";
+import {
   selectRinneGpuOutfitPortrait,
   validateRinneGpuOutfitManifest,
 } from "./outfit-loader.mjs";
@@ -12,6 +17,8 @@ import {
   validateRinneGpuTimelineBundle,
 } from "./timeline-loader.mjs";
 import { RinneWebGl2ReferenceRenderer } from "./webgl2-renderer.mjs";
+
+export { canSwayRinneOutfitHair } from "./idle-motion.mjs";
 
 export const RINNE_DESKTOP_DEFAULT_PORTRAIT_ID = 60102;
 export const RINNE_DESKTOP_MOUTH_GAIN_SCALE = 0.68;
@@ -153,6 +160,9 @@ export class RinneLegacyDesktopRuntime {
     hiddenDrawTypes = [],
     underlayVisibleDrawTypes = [],
     onFrame = () => {},
+    idleMotion,
+    hairSwayEnabled = true,
+    onIdleMotion = () => {},
     onFatal = () => {},
   }) {
     if (canvas === null || typeof canvas?.getContext !== "function") {
@@ -202,6 +212,8 @@ export class RinneLegacyDesktopRuntime {
       ) ||
       (underlayCanvas === null) !== (underlayVisibleDrawTypes.length === 0) ||
       typeof onFrame !== "function" ||
+      typeof onIdleMotion !== "function" ||
+      typeof hairSwayEnabled !== "boolean" ||
       typeof onFatal !== "function"
     ) {
       throw new TypeError("Rinne desktop runtime callbacks are invalid");
@@ -218,6 +230,13 @@ export class RinneLegacyDesktopRuntime {
     this.hiddenDrawTypes = [...hiddenDrawTypes];
     this.underlayVisibleDrawTypes = [...underlayVisibleDrawTypes];
     this.onFrame = onFrame;
+    this.onIdleMotion = onIdleMotion;
+    this.hairSwayEnabled = hairSwayEnabled;
+    this.idleMotion = createRinneIdleMotion(
+      readRinneIdleTier(idleMotion),
+      "legacy",
+      hairSwayEnabled,
+    );
     this.onFatal = onFatal;
     this.outfit = null;
     this.gl = null;
@@ -358,6 +377,14 @@ export class RinneLegacyDesktopRuntime {
       await this.portraitBytes(portraitId),
       this.preverifiedAssetSource,
     );
+    const outputSize = {
+      width: this.width,
+      height: this.height,
+      hairFamily:
+        this.idleMotion && this.hairSwayEnabled
+          ? rinneHairBundleForPortrait(loaded.base.manifest.source.portrait_id)
+          : null,
+    };
     let nextRenderer = null;
     let nextUnderlayRenderer = null;
     try {
@@ -367,7 +394,7 @@ export class RinneLegacyDesktopRuntime {
         loaded.dynamic,
         loaded.eye,
         loaded.runtime,
-        { width: this.width, height: this.height },
+        outputSize,
       );
       nextRenderer.setHiddenDrawTypes(this.hiddenDrawTypes);
       const underlayGl = this.ensureUnderlayGl();
@@ -378,7 +405,7 @@ export class RinneLegacyDesktopRuntime {
           loaded.dynamic,
           loaded.eye,
           loaded.runtime,
-          { width: this.width, height: this.height },
+          outputSize,
         );
         nextUnderlayRenderer.setVisibleDrawTypes(this.underlayVisibleDrawTypes);
       }
@@ -469,6 +496,7 @@ export class RinneLegacyDesktopRuntime {
       throw new Error("Rinne desktop runtime is not initialized");
     }
     this.timeline.reset({ startTime: 0, loop: true });
+    this.idleMotion?.markTimelineRestart();
     this.motionClock = 0;
     this.lastAnimationTime = null;
     this.drawCurrentFrame(0);
@@ -513,28 +541,44 @@ export class RinneLegacyDesktopRuntime {
     };
   }
 
+  get idleFrame() {
+    return this.idleMotion?.frame ?? null;
+  }
+
   drawCurrentFrame(deltaTime) {
     if (this.renderer === null || this.timeline === null) return;
     const step = this.timeline.advance(
       Math.trunc(this.motionClock) >>> 0,
       this.liveControls(deltaTime),
+      this.idleMotion === null
+        ? undefined
+        : (breath) => this.idleMotion.sample(this.timeline, breath, deltaTime),
     );
     if (step.finished) {
       this.timeline.reset({ startTime: 0, loop: true });
+      this.idleMotion?.markTimelineRestart();
       this.motionClock = 0;
       return;
     }
     const applied = stabilizeRinneDesktopStep(step, true);
+    const idleFrame = this.idleFrame;
     if (this.underlayRenderer !== null) {
+      if (idleFrame !== null && this.underlayRenderer.hairMotion !== null) {
+        this.underlayRenderer.hairMotion.swayPixels = idleFrame.sway;
+      }
       this.underlayRenderer.setDynamicCoefficients(applied.dynamicCoefficients);
       this.underlayRenderer.setEyeControls(applied.eyeControls);
       this.underlayRenderer.setRuntimeControls(applied.runtimeControls);
       this.underlayRenderer.draw();
     }
+    if (idleFrame !== null && this.renderer.hairMotion !== null) {
+      this.renderer.hairMotion.swayPixels = idleFrame.sway;
+    }
     this.renderer.setDynamicCoefficients(applied.dynamicCoefficients);
     this.renderer.setEyeControls(applied.eyeControls);
     this.renderer.setRuntimeControls(applied.runtimeControls);
     this.renderer.draw();
+    if (idleFrame !== null) this.onIdleMotion(idleFrame.scaleY);
     this.onFrame(
       Object.freeze({
         portraitId: this.currentPortraitId,

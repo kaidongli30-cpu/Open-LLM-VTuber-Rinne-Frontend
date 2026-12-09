@@ -1,14 +1,10 @@
 import { ChangeEvent, KeyboardEvent } from 'react';
 import { useChatHistory } from '@/context/chat-history-context';
-import { useVAD } from '@/context/vad-context';
-import { useMicToggle } from '@/hooks/utils/use-mic-toggle';
 import { useTextInput } from '@/hooks/footer/use-text-input';
 import { useAiState, AiStateEnum } from '@/context/ai-state-context';
-import { useInterrupt } from '@/hooks/utils/use-interrupt';
-import { useTriggerSpeak } from '@/hooks/utils/use-trigger-speak';
-import { useProactiveSpeak } from '@/context/proactive-speak-context';
+import { useRaiseHand } from '@/hooks/utils/use-raise-hand';
 
-export function useInputSubtitle() {
+export function useInputSubtitle(visible = true) {
   const {
     inputText: inputValue,
     setInputText: handleChange,
@@ -16,16 +12,12 @@ export function useInputSubtitle() {
     handleCompositionStart,
     handleCompositionEnd,
     handleSend,
-
-  } = useTextInput();
+    inputRef,
+  } = useTextInput(visible);
 
   const { messages } = useChatHistory();
-  const { startMic, autoStartMicOn } = useVAD();
-  const { handleMicToggle, micOn } = useMicToggle();
   const { aiState, setAiState } = useAiState();
-  const { interrupt } = useInterrupt();
-  const { sendTriggerSignal } = useTriggerSpeak();
-  const { settings } = useProactiveSpeak();
+  const handleInterrupt = useRaiseHand();
 
   const lastAIMessage = messages
     .filter((msg) => msg.role === 'ai')
@@ -34,23 +26,12 @@ export function useInputSubtitle() {
 
   const hasAIMessages = messages.some((msg) => msg.role === 'ai');
 
-  const handleInterrupt = () => {
-    if (aiState === AiStateEnum.THINKING_SPEAKING) {
-      interrupt();
-      if (autoStartMicOn) {
-        startMic();
-      }
-    } else if (settings.allowButtonTrigger) {
-      sendTriggerSignal(-1);
-    }
-  };
-
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    handleChange({ target: { value: e.target.value } } as ChangeEvent<HTMLInputElement>);
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    handleChange({ target: { value: e.target.value } } as ChangeEvent<HTMLInputElement | HTMLTextAreaElement>);
     setAiState(AiStateEnum.WAITING);
   };
 
-  const handleKeyPress = (e: KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyPress = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     handleKey(e as any);
   };
 
@@ -61,11 +42,10 @@ export function useInputSubtitle() {
     handleCompositionStart,
     handleCompositionEnd,
     handleInterrupt,
-    handleMicToggle,
     lastAIMessage,
     hasAIMessages,
     aiState,
-    micOn,
     handleSend,
+    inputRef,
   };
 }

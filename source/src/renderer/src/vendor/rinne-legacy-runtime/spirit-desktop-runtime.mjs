@@ -6,6 +6,11 @@ import {
 } from "./desktop-runtime.mjs";
 import { validateRinneGpuLinearDynamicBundle } from "./dynamic-bundle-loader.mjs";
 import { validateRinneGpuEyeDynamicBundle } from "./eye-dynamic-loader.mjs";
+import {
+  createRinneIdleMotion,
+  readRinneIdleTier,
+  rinneHairBundleForPortrait,
+} from "./idle-motion.mjs";
 import { validateRinneGpuRuntimeControlBundle } from "./runtime-control-loader.mjs";
 import {
   selectRinneSpiritExpression,
@@ -86,7 +91,10 @@ function webGlContext(target, label) {
   return gl;
 }
 
-function makeLayerRuntime(gl, loaded, width, height) {
+function makeLayerRuntime(gl, loaded, width, height, enableHair = false) {
+  const hairFamily = enableHair
+    ? rinneHairBundleForPortrait(loaded.base.manifest.source.portrait_id)
+    : null;
   return {
     renderer: new RinneWebGl2ReferenceRenderer(
       gl,
@@ -94,7 +102,7 @@ function makeLayerRuntime(gl, loaded, width, height) {
       loaded.dynamic,
       loaded.eye,
       loaded.runtime,
-      { width, height },
+      { width, height, hairFamily },
     ),
     timeline: new RinneGpuResidentTimeline(
       loaded.timeline,
@@ -145,6 +153,9 @@ export class RinneSpiritDressDesktopRuntime {
     width = 2048,
     height = 2048,
     preverifiedAssetSource = false,
+    idleMotion,
+    onIdleMotion = () => {},
+    onFrame = () => {},
     onFatal = () => {},
   }) {
     for (const [target, label] of [
@@ -175,6 +186,8 @@ export class RinneSpiritDressDesktopRuntime {
     }
     if (
       typeof preverifiedAssetSource !== "boolean" ||
+      typeof onIdleMotion !== "function" ||
+      typeof onFrame !== "function" ||
       typeof onFatal !== "function"
     ) {
       throw new TypeError("spirit desktop runtime options are invalid");
@@ -189,6 +202,12 @@ export class RinneSpiritDressDesktopRuntime {
     this.height = height;
     this.preverifiedAssetSource = preverifiedAssetSource;
     this.onFatal = onFatal;
+    this.onIdleMotion = onIdleMotion;
+    this.onFrame = onFrame;
+    this.idleMotion = createRinneIdleMotion(
+      readRinneIdleTier(idleMotion),
+      "spirit",
+    );
     this.catalog = null;
     this.baseGl = null;
     this.mouthGl = null;
@@ -252,6 +271,7 @@ export class RinneSpiritDressDesktopRuntime {
       loaded.get(initial.base_portrait_id),
       this.width,
       this.height,
+      this.idleMotion !== null,
     );
     this.mouthRuntime = makeLayerRuntime(
       this.mouthGl,
@@ -365,6 +385,7 @@ export class RinneSpiritDressDesktopRuntime {
         loadedBase,
         this.width,
         this.height,
+        this.idleMotion !== null,
       );
     }
     const previousBaseRuntime = this.baseRuntime;
@@ -485,13 +506,17 @@ export class RinneSpiritDressDesktopRuntime {
     return resolveRinneMouthGains(this.mouthLevel, this.mouthGainScale);
   }
 
-  drawLayer(runtime, mouthGains) {
+  drawLayer(runtime, mouthGains, sampleBreath) {
     const step = runtime.timeline.advance(
       Math.trunc(this.motionClock) >>> 0,
       liveControls(runtime.expressionCount, this.pointer, mouthGains),
+      sampleBreath,
     );
     if (step.finished) return false;
     const applied = stabilizeRinneDesktopStep(step, true);
+    if (runtime.renderer.hairMotion !== null) {
+      runtime.renderer.hairMotion.swayPixels = this.idleFrame.sway;
+    }
     runtime.renderer.setDynamicCoefficients(applied.dynamicCoefficients);
     runtime.renderer.setEyeControls(applied.eyeControls);
     runtime.renderer.setRuntimeControls(applied.runtimeControls);
@@ -499,13 +524,35 @@ export class RinneSpiritDressDesktopRuntime {
     return true;
   }
 
+  get idleFrame() {
+    return this.idleMotion?.frame ?? null;
+  }
+
   drawCurrentFrame(deltaTime) {
     if (this.baseRuntime === null || this.mouthRuntime === null) return;
     const mouthGains = this.liveMouthGains(deltaTime);
-    const baseFinished = !this.drawLayer(this.baseRuntime, mouthGains);
+    const baseFinished = !this.drawLayer(
+      this.baseRuntime,
+      mouthGains,
+      this.idleMotion === null
+        ? undefined
+        : (breath) =>
+            this.idleMotion.sample(
+              this.baseRuntime.timeline,
+              breath,
+              deltaTime,
+            ),
+    );
+    const idleFrame = this.idleFrame;
     const mouthFinished = this.mouthLayerActive
-      ? !this.drawLayer(this.mouthRuntime, mouthGains)
+      ? !this.drawLayer(
+          this.mouthRuntime,
+          mouthGains,
+          idleFrame === null ? undefined : () => idleFrame.breathGain,
+        )
       : false;
+    if (idleFrame !== null) this.onIdleMotion(idleFrame.scaleY);
+    this.onFrame();
     if (baseFinished || mouthFinished) {
       this.restartMotion(false);
     }
@@ -517,6 +564,7 @@ export class RinneSpiritDressDesktopRuntime {
     }
     this.baseRuntime.timeline.reset({ startTime: 0, loop: true });
     this.mouthRuntime.timeline.reset({ startTime: 0, loop: true });
+    this.idleMotion?.markTimelineRestart();
     this.motionClock = 0;
     this.lastAnimationTime = null;
     if (draw) this.drawCurrentFrame(0);

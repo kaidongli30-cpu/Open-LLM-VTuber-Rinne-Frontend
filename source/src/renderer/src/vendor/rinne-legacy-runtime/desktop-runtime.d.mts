@@ -16,8 +16,16 @@ export interface RinneLegacyDesktopRuntimeOptions {
   hiddenDrawTypes?: number[];
   underlayVisibleDrawTypes?: number[];
   onFrame?: (frame: RinneLegacyDesktopFrame) => void;
+  idleMotion?: "off" | "light" | "medium" | "strong";
+  hairSwayEnabled?: boolean;
+  /** Receives the bottom-anchored body scale after each draw with idle motion enabled. */
+  onIdleMotion?: (scaleY: number) => void;
   onFatal?: (error: Error) => void;
 }
+
+export function canSwayRinneOutfitHair(
+  composition: { native_hidden_draw_types?: readonly number[] } | null,
+): boolean;
 
 export interface RinneLegacyDesktopFrame {
   portraitId: number;

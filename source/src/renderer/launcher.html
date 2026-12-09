@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Rinne's Eden</title>
+    <script>
+      // Read the same preference as the main window before the launcher paints.
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+      function applyTheme() {
+        let choice = 'light';
+        try {
+          choice = window.localStorage.getItem('rinne-color-mode') || 'light';
+        } catch {
+          // Storage can be unavailable. Match the main window's default.
+        }
+        document.documentElement.classList.toggle(
+          'dark', choice === 'dark' || (choice === 'system' && systemDark.matches),
+        );
+      }
+      applyTheme();
+      systemDark.addEventListener('change', applyTheme);
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'rinne-color-mode' || event.key === null) applyTheme();
+      });
+    </script>
+  </head>
+
+  <body>
+    <div id="launcher-root"></div>
+    <script type="module" src="./src/launcher/main.ts"></script>
+  </body>
+</html>

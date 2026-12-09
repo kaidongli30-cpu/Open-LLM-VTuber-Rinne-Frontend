@@ -18,6 +18,10 @@ release
 dist
 dist-ssr
 build
+# build/ holds only the installer-template fix (build/patch-nsis-multiuser.mjs)
+!/build/
+/build/*
+!/build/patch-nsis-multiuser.mjs
 *.local
 .docusaurus
 .cache-loader

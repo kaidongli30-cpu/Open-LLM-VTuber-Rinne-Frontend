@@ -1,0 +1,706 @@
+{
+  "schema_version": 1,
+  "runtime_release": "3.0.0-r3",
+  "update_feed": {
+    "sources": [
+      {
+        "host": "modelscope",
+        "url": null
+      },
+      {
+        "host": "github",
+        "url": "https://raw.githubusercontent.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/main/rinne-update.json"
+      }
+    ]
+  },
+  "pieces": [
+    {
+      "id": "python",
+      "version": "r2",
+      "kind": "archive",
+      "stage": "first",
+      "target": "python",
+      "max_relative_path": 187,
+      "files": [
+        {
+          "name": "rinne-python-r2.7z",
+          "size": 206374014,
+          "sha256": "5c5dcd4fddf2eaf533b0cb5448df885f480febaa787e90d062a8ee647f95770d",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ],
+      "extracted": {
+        "files": 34090,
+        "bytes": 1090332988
+      },
+      "ready_file": "python.exe"
+    },
+    {
+      "id": "voice",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "first",
+      "target": "voice",
+      "max_relative_path": 166,
+      "files": [
+        {
+          "name": "rinne-voice-r1.7z.001",
+          "size": 1992294400,
+          "sha256": "1f00f4cf1ff4dc365fd4cc3bc031ae9dbcd7e5a6f0883adae5c0d76175353fb1",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            }
+          ]
+        },
+        {
+          "name": "rinne-voice-r1.7z.002",
+          "size": 324573522,
+          "sha256": "e0e32942e30a971acc59f0136914181409a00f5628aa2f6ed74f6551412cafe4",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            }
+          ]
+        }
+      ],
+      "extracted": {
+        "files": 58236,
+        "bytes": 5042510474
+      },
+      "ready_file": "runtime/python.exe"
+    },
+    {
+      "id": "asr",
+      "version": "2365baeacb507f821a0c8120fcee3d484dba7a07",
+      "kind": "files",
+      "stage": "first",
+      "target": "models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+      "max_relative_path": 68,
+      "files": [
+        {
+          "path": "model.onnx",
+          "size": 937617178,
+          "sha256": "977016bd9c79f9eb343430b5cc305e07ab64d5212dff41b0dcfa1694bee9a8cb",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/repo?Revision=73eca47697f980daa3d16112404174b6b950b514&FilePath=model.onnx"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.onnx"
+            },
+            {
+              "host": "github",
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2",
+              "form": "tar.bz2",
+              "archive_size": 1047870769,
+              "member": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.onnx"
+            }
+          ]
+        },
+        {
+          "path": "tokens.txt",
+          "size": 315894,
+          "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/repo?Revision=73eca47697f980daa3d16112404174b6b950b514&FilePath=tokens.txt"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/tokens.txt"
+            },
+            {
+              "host": "github",
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2",
+              "form": "tar.bz2",
+              "archive_size": 1047870769,
+              "member": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tokens.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bge-embedding",
+      "version": "f03589ceff5aac7111bd60cfc7d497ca17ecac65",
+      "kind": "files",
+      "stage": "background",
+      "target": "models/huggingface/models--BAAI--bge-base-zh-v1.5",
+      "max_relative_path": 134,
+      "files": [
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/1_Pooling/config.json",
+          "size": 190,
+          "sha256": "c9bef85e8bbf4b2eab4941b3fb62bd33f88686748b478f2e264d256472d9643b",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=1_Pooling/config.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/1_Pooling/config.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/1_Pooling/config.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/README.md",
+          "size": 27758,
+          "sha256": "7f8d638125f442bc2409edf5958dbce3086d91133e79831eff760c6ea2398740",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=README.md"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/README.md"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/README.md"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/config.json",
+          "size": 998,
+          "sha256": "6675c035d945dffc89f77a04a254b87cc193a9185a098bb505fe4963b6ddbac1",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=config.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/config.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/config.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/config_sentence_transformers.json",
+          "size": 124,
+          "sha256": "940d5f50db195fa6e5e6a4f122c095f77880de259d74b14a65779ed48bdd7c56",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=config_sentence_transformers.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/config_sentence_transformers.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/config_sentence_transformers.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/modules.json",
+          "size": 349,
+          "sha256": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=modules.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/modules.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/modules.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/pytorch_model.bin",
+          "size": 409138989,
+          "sha256": "731cf5d88ed555a21ff2f2d9fa4db43b10489173ddd9178db3eecfd7a2bae044",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=pytorch_model.bin"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/pytorch_model.bin"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/pytorch_model.bin"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/sentence_bert_config.json",
+          "size": 52,
+          "sha256": "84e39fda68ccbff05bfa723ae9c0e70e23e2ec373b76e0f8c6e71af72a693cbf",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=sentence_bert_config.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/sentence_bert_config.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/sentence_bert_config.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/special_tokens_map.json",
+          "size": 125,
+          "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=special_tokens_map.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/special_tokens_map.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/special_tokens_map.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/tokenizer.json",
+          "size": 439124,
+          "sha256": "7dfbf1966ebf99d471c3796e9b457329d2b2182b817e144f1e904b957745c839",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=tokenizer.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/tokenizer.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/tokenizer.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/tokenizer_config.json",
+          "size": 366,
+          "sha256": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=tokenizer_config.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/tokenizer_config.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/tokenizer_config.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/f03589ceff5aac7111bd60cfc7d497ca17ecac65/vocab.txt",
+          "size": 109540,
+          "sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-base-zh-v1.5/repo?Revision=b01c51d19538ffc43e68b84619c19604325b4e15&FilePath=vocab.txt"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/vocab.txt"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-base-zh-v1.5/resolve/f03589ceff5aac7111bd60cfc7d497ca17ecac65/vocab.txt"
+            }
+          ]
+        }
+      ],
+      "hub_ref": {
+        "path": "models/huggingface/models--BAAI--bge-base-zh-v1.5/refs/main",
+        "value": "f03589ceff5aac7111bd60cfc7d497ca17ecac65"
+      }
+    },
+    {
+      "id": "bge-reranker",
+      "version": "2cfc18c9415c912f9d8155881c133215df768a70",
+      "kind": "files",
+      "stage": "background",
+      "target": "models/huggingface/models--BAAI--bge-reranker-base",
+      "max_relative_path": 125,
+      "files": [
+        {
+          "path": "snapshots/2cfc18c9415c912f9d8155881c133215df768a70/config.json",
+          "size": 799,
+          "sha256": "289adf7ada1eb6b4afa7589a48a032d45a076cf2e46dcdb3b4cabc33be14f708",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo?Revision=313e6ba57eab108a5b2e9e3c6810840755528349&FilePath=config.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/config.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/config.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/2cfc18c9415c912f9d8155881c133215df768a70/model.safetensors",
+          "size": 1112206140,
+          "sha256": "ced967c45fd1902eb92716c9ceeca7c95a936770ea9db611f5a841b926e33fbd",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo?Revision=313e6ba57eab108a5b2e9e3c6810840755528349&FilePath=model.safetensors"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/model.safetensors"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/model.safetensors"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/2cfc18c9415c912f9d8155881c133215df768a70/sentencepiece.bpe.model",
+          "size": 5069051,
+          "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo?Revision=313e6ba57eab108a5b2e9e3c6810840755528349&FilePath=sentencepiece.bpe.model"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/sentencepiece.bpe.model"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/sentencepiece.bpe.model"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/2cfc18c9415c912f9d8155881c133215df768a70/special_tokens_map.json",
+          "size": 279,
+          "sha256": "d5469a60db23249c7f8945013d78df30b44b6bf686c6bb4740f4223f77b1b535",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo?Revision=313e6ba57eab108a5b2e9e3c6810840755528349&FilePath=special_tokens_map.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/special_tokens_map.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/special_tokens_map.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/2cfc18c9415c912f9d8155881c133215df768a70/tokenizer.json",
+          "size": 17098107,
+          "sha256": "9eb652ac4e40cc093272bbbe0f55d521cf67570060227109b5cdc20945a4489e",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo?Revision=313e6ba57eab108a5b2e9e3c6810840755528349&FilePath=tokenizer.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/tokenizer.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/tokenizer.json"
+            }
+          ]
+        },
+        {
+          "path": "snapshots/2cfc18c9415c912f9d8155881c133215df768a70/tokenizer_config.json",
+          "size": 443,
+          "sha256": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": "https://www.modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo?Revision=313e6ba57eab108a5b2e9e3c6810840755528349&FilePath=tokenizer_config.json"
+            },
+            {
+              "host": "hf-mirror",
+              "url": "https://hf-mirror.com/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/tokenizer_config.json"
+            },
+            {
+              "host": "huggingface",
+              "url": "https://huggingface.co/BAAI/bge-reranker-base/resolve/2cfc18c9415c912f9d8155881c133215df768a70/tokenizer_config.json"
+            }
+          ]
+        }
+      ],
+      "hub_ref": {
+        "path": "models/huggingface/models--BAAI--bge-reranker-base/refs/main",
+        "value": "2cfc18c9415c912f9d8155881c133215df768a70"
+      }
+    },
+    {
+      "id": "deepseek-search",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "first",
+      "target": "tools/deepseek-search",
+      "ready_file": "site-packages/duckduckgo_mcp_server/server.py",
+      "extracted": {
+        "files": 6257,
+        "bytes": 120816114
+      },
+      "max_relative_path": 130,
+      "files": [
+        {
+          "name": "rinne-deepseek-search-r1.7z",
+          "size": 29094696,
+          "sha256": "7e056d77355b8c09746116d801f84a37c9dcdd743f698f352707249a99c324d2",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outfit-mp-dark-navy-winter-uniform",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "background",
+      "target": "outfits/mp_dark_navy_winter_uniform",
+      "ready_file": "outfit-manifest.json",
+      "extracted": {
+        "files": 151,
+        "bytes": 980264252
+      },
+      "max_relative_path": 74,
+      "files": [
+        {
+          "name": "rinne-outfit-mp_dark_navy_winter_uniform-r1.7z",
+          "size": 23397231,
+          "sha256": "4aa7f23cf8a3419e2a2432677d0c42db570bd59f7eec6739b6b249a06b892972",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outfit-mp-red-cardigan-brown-skirt",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "background",
+      "target": "outfits/mp_red_cardigan_brown_skirt",
+      "ready_file": "outfit-manifest.json",
+      "extracted": {
+        "files": 151,
+        "bytes": 980265645
+      },
+      "max_relative_path": 74,
+      "files": [
+        {
+          "name": "rinne-outfit-mp_red_cardigan_brown_skirt-r1.7z",
+          "size": 23616177,
+          "sha256": "247c7d858dc4df706f41457b9d5ea50872f5a0a989bdc75e9bad4173c666063c",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outfit-mp-red-white-ruffled-casual",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "background",
+      "target": "outfits/mp_red_white_ruffled_casual",
+      "ready_file": "outfit-manifest.json",
+      "extracted": {
+        "files": 151,
+        "bytes": 1020509705
+      },
+      "max_relative_path": 74,
+      "files": [
+        {
+          "name": "rinne-outfit-mp_red_white_ruffled_casual-r1.7z",
+          "size": 22251178,
+          "sha256": "55eaf524f92ab3384968e58e9d484248c11c8b1672d1929099f16b20ad912604",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outfit-mp-spirit-dress",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "background",
+      "target": "outfits/mp_spirit_dress",
+      "ready_file": "spirit-expression-preview.json",
+      "extracted": {
+        "files": 74,
+        "bytes": 833163940
+      },
+      "max_relative_path": 62,
+      "files": [
+        {
+          "name": "rinne-outfit-mp_spirit_dress-r1.7z",
+          "size": 22461183,
+          "sha256": "06ff64216ee4dd5104e9f718189caf809d58f5cba76aa79e600203592ce74ad2",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outfit-mp-summer-uniform",
+      "version": "r1",
+      "kind": "archive",
+      "stage": "first",
+      "target": "outfits/mp_summer_uniform",
+      "ready_file": "first-outfit-manifest.json",
+      "extracted": {
+        "files": 151,
+        "bytes": 960295467
+      },
+      "max_relative_path": 64,
+      "files": [
+        {
+          "name": "rinne-outfit-mp_summer_uniform-r1.7z",
+          "size": 22733749,
+          "sha256": "300b1d9f80da356f16241d497a3ea46969d334291c9f54b2c5d84d621f617f12",
+          "sources": [
+            {
+              "host": "modelscope",
+              "url": null
+            },
+            {
+              "host": "github",
+              "url": null
+            },
+            {
+              "host": "hf-mirror",
+              "url": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

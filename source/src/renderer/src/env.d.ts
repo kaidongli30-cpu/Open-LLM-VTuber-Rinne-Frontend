@@ -1,5 +1,6 @@
 interface Window {
   api?: {
+    rinneFirstRun: import('../../shared/first-run').RinneFirstRunApi;
     setIgnoreMouseEvents: (ignore: boolean) => void;
     showContextMenu?: () => void;
     onModeChanged: (callback: (mode: string) => void) => void;
@@ -38,5 +39,6 @@ interface Window {
         error?: string;
       }>;
     };
+    rinneLauncher?: RinneLauncherApi;
   };
 }

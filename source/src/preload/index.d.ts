@@ -1,9 +1,11 @@
 import { ElectronAPI } from "@electron-toolkit/preload";
+import type { RinneFirstRunApi } from "../shared/first-run";
 
 declare global {
   interface Window {
     electron: ElectronAPI;
     api: {
+      rinneFirstRun: RinneFirstRunApi;
       setIgnoreMouseEvents: (ignore: boolean) => void;
       toggleForceIgnoreMouse: () => void;
       onForceIgnoreMouseChanged: (
@@ -53,6 +55,24 @@ declare global {
           offlineAcceptance?: boolean;
           error?: string;
         }>;
+      };
+      rinneLauncher: {
+        getState: () => Promise<unknown>;
+        onState: (callback: (state: unknown) => void) => () => void;
+        saveDiary: (memoryDay: string, text: string) => Promise<{ ok: boolean; changed?: boolean; error?: string }>;
+        approveDiary: (memoryDay: string, text: string) => Promise<{ ok: boolean; error?: string }>;
+        retry: () => Promise<void>;
+        restart: () => Promise<{ ok: boolean; error?: string }>;
+        openLogs: () => Promise<boolean>;
+        info: () => Promise<{ active: boolean; logsDir?: string | null; canRestart?: boolean }>;
+        openDevConsole: () => Promise<{ ok: boolean; error?: string }>;
+        close: () => void;
+        quit: () => void;
+        minimize: () => void;
+      };
+      rinneFiles: {
+        open: (path: string) => Promise<{ ok: boolean; error?: string; shownInFolder?: boolean }>;
+        thumbnail: (path: string, size: number) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>;
       };
     };
   }

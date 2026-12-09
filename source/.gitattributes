@@ -1,2 +1,21 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep the approved runtime manifest byte-for-byte, including on autocrlf checkouts.
+/resources/rinne-runtime-manifest.json -text
+
+# Preserve exact SDK bytes for the vendored files checked by vendor-manifest.json.
+/src/renderer/src/vendor/rinne-legacy-runtime/bundle-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/desktop-runtime.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/desktop-stability.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/dynamic-bundle-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/eye-dynamic-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/first-outfit-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/outfit-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/runtime-control-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/spirit-desktop-runtime.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/spirit-expression-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/timeline-loader.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/idle-motion-render.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/idle-motion.mjs -text
+/src/renderer/src/vendor/rinne-legacy-runtime/webgl2-renderer.mjs -text

@@ -1,7 +1,7 @@
 /* eslint-disable global-require */
 /* eslint-disable @typescript-eslint/no-var-requires */
 /* eslint-disable no-use-before-define */
-import { Subject } from "rxjs";
+import { BehaviorSubject, Subject } from "rxjs";
 import { ModelInfo } from "@/context/live2d-config-context";
 import { HistoryInfo } from "@/context/websocket-context";
 import { ConfigFile } from "@/context/character-config-context";
@@ -85,6 +85,12 @@ export interface MessageEvent {
   message?: string;
   description?: string;
   level?: "success" | "error";
+  /** Memory reminder: "open-memory" adds a button that opens that day. */
+  action?: string;
+  memory_day?: string;
+  /** Memory reminder kind, e.g. "diary_missing" (MON-134). */
+  code?: string;
+  sticky?: boolean;
   members?: string[];
   is_owner?: boolean;
   client_uid?: string;
@@ -98,6 +104,7 @@ export interface MessageEvent {
   profile_id?: string;
   error?: string;
   profiles?: Array<{
+    ready?: boolean;
     profile_id: string;
     menu_label: string;
     group: "game" | "custom";
@@ -137,9 +144,9 @@ class WebSocketService {
 
   private messageSubject = new Subject<MessageEvent>();
 
-  private stateSubject = new Subject<
+  private stateSubject = new BehaviorSubject<
     "CONNECTING" | "OPEN" | "CLOSING" | "CLOSED"
-  >();
+  >("CLOSED");
 
   private currentState: "CONNECTING" | "OPEN" | "CLOSING" | "CLOSED" = "CLOSED";
 
@@ -174,19 +181,28 @@ class WebSocketService {
     }
 
     try {
-      this.ws = new WebSocket(url);
+      const socket = new WebSocket(url);
+      this.ws = socket;
       this.currentState = "CONNECTING";
       this.stateSubject.next("CONNECTING");
 
-      this.ws.onopen = () => {
-        this.currentState = "OPEN";
-        this.stateSubject.next("OPEN");
+      socket.onopen = () => {
+        if (this.ws !== socket) return;
         this.initializeConnection();
       };
 
-      this.ws.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.ws !== socket) return;
         try {
           const message = JSON.parse(event.data);
+          // These request replies arrive after backend session/memory setup;
+          // opening the transport or receiving the initial model does not.
+          if (this.currentState === "CONNECTING" && [
+            "background-files", "config-files", "history-list", "new-history-created",
+          ].includes(message.type)) {
+            this.currentState = "OPEN";
+            this.stateSubject.next("OPEN");
+          }
           this.messageSubject.next(message);
         } catch (error) {
           console.error("Failed to parse WebSocket message:", error);
@@ -198,12 +214,14 @@ class WebSocketService {
         }
       };
 
-      this.ws.onclose = () => {
+      socket.onclose = () => {
+        if (this.ws !== socket) return;
         this.currentState = "CLOSED";
         this.stateSubject.next("CLOSED");
       };
 
-      this.ws.onerror = () => {
+      socket.onerror = () => {
+        if (this.ws !== socket) return;
         this.currentState = "CLOSED";
         this.stateSubject.next("CLOSED");
       };
@@ -218,7 +236,9 @@ class WebSocketService {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(message));
     } else {
-      console.warn("WebSocket is not open. Unable to send message:", message);
+      if ('type' in message && typeof message.type === 'string' && message.type.startsWith('settings-')) {
+        console.warn('WebSocket is not open. Settings request was not sent.');
+      } else console.warn("WebSocket is not open. Unable to send message:", message);
       toaster.create({
         title: getTranslation()("error.websocketNotOpen"),
         type: "error",
@@ -238,8 +258,11 @@ class WebSocketService {
   }
 
   disconnect() {
-    this.ws?.close();
+    const socket = this.ws;
     this.ws = null;
+    this.currentState = "CLOSED";
+    this.stateSubject.next("CLOSED");
+    socket?.close();
   }
 
   getCurrentState() {

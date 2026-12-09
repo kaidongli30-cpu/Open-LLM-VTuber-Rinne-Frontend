@@ -1,3 +1,8 @@
+import {
+  createRinneHairDraw,
+  withRinneHairMotion,
+} from "./idle-motion-render.mjs";
+
 function compileShader(gl, type, source) {
   const shader = gl.createShader(type);
   if (shader === null) {
@@ -482,7 +487,9 @@ export class RinneWebGl2ReferenceRenderer {
     gl.disable(gl.STENCIL_TEST);
     this.meshProgram = createProgram(
       gl,
-      MESH_VERTEX_SHADER,
+      outputSize?.hairFamily
+        ? withRinneHairMotion(MESH_VERTEX_SHADER)
+        : MESH_VERTEX_SHADER,
       MESH_FRAGMENT_SHADER,
     );
     this.compositorProgram = createProgram(
@@ -515,6 +522,16 @@ export class RinneWebGl2ReferenceRenderer {
         ),
       ]),
     );
+    this.hairMotion =
+      outputSize?.hairFamily && runtimeBundle !== null
+        ? createRinneHairDraw(
+            gl,
+            this.meshProgram,
+            this.passes,
+            runtimeBundle.manifest.opacity.records,
+            outputSize.hairFamily,
+          )
+        : null;
     this.controlCount = dynamicBundle?.manifest.deformation.control_count ?? 0;
     this.coefficients = new Float32Array(64);
     this.eyeControls = {
@@ -976,7 +993,9 @@ export class RinneWebGl2ReferenceRenderer {
     gl.uniform4fv(this.neckColumn1Uniform, this.runtimeControls.neckColumns[1]);
     gl.uniform4fv(this.neckColumn2Uniform, this.runtimeControls.neckColumns[2]);
     setLegacyBlend(gl);
+    this.hairMotion?.beginPass();
     for (const mesh of meshes) {
+      this.hairMotion?.apply(mesh);
       gl.uniform1i(
         this.filterModeUniform,
         mesh.descriptor.texture_filter === "linear" ? 1 : 0,

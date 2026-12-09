@@ -8,24 +8,25 @@ const commonStyles = {
       width: '4px',
     },
     '&::-webkit-scrollbar-track': {
-      bg: 'whiteAlpha.100',
-      borderRadius: 'full',
+      bg: 'rinne.panel',
+      borderRadius: 'rinne.pill',
     },
     '&::-webkit-scrollbar-thumb': {
-      bg: 'whiteAlpha.300',
-      borderRadius: 'full',
+      bg: 'rinne.muted',
+      borderRadius: 'rinne.pill',
     },
   },
   panel: {
     border: '1px solid',
-    borderColor: 'whiteAlpha.200',
-    borderRadius: 'lg',
-    bg: 'blackAlpha.400',
+    borderColor: 'rinne.line',
+    borderRadius: 'rinne.card',
+    bg: 'rinne.surface',
   },
   title: {
     fontSize: 'lg',
-    fontWeight: 'semibold',
-    color: 'white',
+    fontFamily: 'heading',
+    fontWeight: '600',
+    color: 'rinne.ink',
     mb: 4,
   },
 };
@@ -38,7 +39,9 @@ export const sidebarStyles = {
       top: 0,
       height: '100%',
       width: '440px',
-      bg: 'gray.900',
+      bg: 'rinne.panel',
+      color: 'rinne.ink',
+      fontFamily: 'body',
       transform: isCollapsed
         ? 'translateX(calc(-100% + 24px))'
         : 'translateX(0)',
@@ -59,8 +62,8 @@ export const sidebarStyles = {
       alignItems: 'center',
       justifyContent: 'center',
       cursor: 'pointer',
-      color: 'whiteAlpha.700',
-      _hover: { color: 'white' },
+      color: 'rinne.muted',
+      _hover: { color: 'rinne.ink' },
       bg: 'transparent',
       transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
       zIndex: 1,
@@ -121,14 +124,14 @@ export const sidebarStyles = {
       p: 4,
       height: '200px',
       overflowY: 'auto',
-      fontFamily: 'mono',
+      fontFamily: 'body',
       css: commonStyles.scrollbar,
     },
     entry: {
       p: 2,
-      borderRadius: 'md',
+      borderRadius: 'rinne.control',
       _hover: {
-        bg: 'whiteAlpha.50',
+        bg: 'rinne.blush',
       },
     },
   },
@@ -138,11 +141,11 @@ export const sidebarStyles = {
       display: 'flex',
       position: 'relative',
       _hover: {
-        bg: 'whiteAlpha.50',
+        bg: 'rinne.blush',
       },
       py: 1,
       px: 2,
-      borderRadius: 'md',
+      borderRadius: 'rinne.control',
     },
     message: {
       maxW: '90%',
@@ -151,14 +154,14 @@ export const sidebarStyles = {
     },
     text: {
       fontSize: 'xs',
-      color: 'whiteAlpha.900',
+      color: 'rinne.ink',
     },
     dot: {
       position: 'absolute',
       w: '2',
       h: '2',
-      borderRadius: 'full',
-      bg: 'white',
+      borderRadius: 'rinne.pill',
+      bg: 'rinne.ink',
       top: '2',
     },
   },
@@ -174,18 +177,18 @@ export const sidebarStyles = {
     historyItem: {
       mb: 4,
       p: 3,
-      borderRadius: 'md',
-      bg: 'whiteAlpha.50',
+      borderRadius: 'rinne.control',
+      bg: 'rinne.blush',
       cursor: 'pointer',
       transition: 'all 0.2s',
       _hover: {
-        bg: 'whiteAlpha.100',
+        bg: 'rinne.panel',
       },
     },
     historyItemSelected: {
-      bg: 'whiteAlpha.200',
+      bg: 'rinne.blush',
       borderLeft: '3px solid',
-      borderColor: 'blue.500',
+      borderColor: 'rinne.accent',
     },
     historyHeader: {
       display: 'flex',
@@ -195,43 +198,48 @@ export const sidebarStyles = {
     },
     timestamp: {
       fontSize: 'sm',
-      color: 'whiteAlpha.700',
-      fontFamily: 'mono',
+      color: 'rinne.muted',
+      fontFamily: 'body',
     },
     deleteButton: {
       variant: 'ghost' as const,
-      colorScheme: 'red' as const,
+      colorPalette: 'accent' as const,
       size: 'sm' as const,
-      color: 'red.300',
-      opacity: 0.8,
+      color: 'rinne.accent',
+      opacity: 1,
       _hover: {
         opacity: 1,
-        bg: 'whiteAlpha.200',
+        bg: 'rinne.line',
       },
     },
     messagePreview: {
       fontSize: 'sm',
-      color: 'whiteAlpha.900',
+      color: 'rinne.ink',
       noOfLines: 2,
       overflow: 'hidden',
       textOverflow: 'ellipsis',
     },
     drawer: {
       content: {
-        background: 'var(--chakra-colors-gray-900)',
+        background: 'var(--chakra-colors-rinne-bg)',
+        color: 'var(--chakra-colors-rinne-ink)',
         maxWidth: '440px',
         marginTop: isElectron ? '30px' : '0',
         height: isElectron ? 'calc(100vh - 30px)' : '100vh',
       },
       title: {
-        color: 'white',
+        color: 'var(--chakra-colors-rinne-ink)',
+        fontFamily: 'var(--chakra-fonts-heading)',
+        fontWeight: 600,
       },
       closeButton: {
-        color: 'white',
+        color: 'var(--chakra-colors-rinne-accent)',
       },
       actionButton: {
-        color: 'white',
-        borderColor: 'white',
+        color: 'rinne.accent',
+        borderColor: 'rinne.line',
+        borderRadius: 'rinne.control',
+        _hover: { bg: 'rinne.blush' },
         variant: 'outline' as const,
       },
     },
@@ -253,6 +261,7 @@ export const sidebarStyles = {
     title: commonStyles.title,
     videoContainer: {
       ...commonStyles.panel,
+      color: 'rinne.ink',
       width: '100%',
       height: '240px',
       display: 'flex',
@@ -266,7 +275,7 @@ export const sidebarStyles = {
       height: '100%',
       objectFit: 'cover' as const,
       transform: 'scaleX(-1)',
-      borderRadius: '8px',
+      borderRadius: 'var(--chakra-radii-rinne-control)',
       display: 'block',
     } as const,
   },
@@ -287,6 +296,7 @@ export const sidebarStyles = {
     title: commonStyles.title,
     screenContainer: {
       ...commonStyles.panel,
+      color: 'rinne.ink',
       width: '100%',
       height: '240px',
       display: 'flex',
@@ -299,7 +309,7 @@ export const sidebarStyles = {
       width: '100%',
       height: '100%',
       objectFit: 'cover' as const,
-      borderRadius: '8px',
+      borderRadius: 'var(--chakra-radii-rinne-control)',
       display: 'block',
     } as const,
   },
@@ -321,6 +331,7 @@ export const sidebarStyles = {
     title: commonStyles.title,
     browserContainer: {
       ...commonStyles.panel,
+      color: 'rinne.ink',
       width: '100%',
       height: '240px',
       display: 'flex',
@@ -330,14 +341,14 @@ export const sidebarStyles = {
       transition: 'all 0.2s',
       cursor: 'pointer',
       _hover: {
-        bg: 'whiteAlpha.100',
+        bg: 'rinne.panel',
       },
     },
     iframe: {
       width: '100%',
       height: '100%',
       border: 'none',
-      borderRadius: '8px',
+      borderRadius: 'var(--chakra-radii-rinne-control)',
     } as const,
   },
 
@@ -350,8 +361,8 @@ export const sidebarStyles = {
     },
     tabs: {
       width: '100%',
-      bg: 'whiteAlpha.50',
-      borderRadius: 'lg',
+      bg: 'rinne.blush',
+      borderRadius: 'rinne.card',
       p: '1',
     },
     list: {
@@ -359,20 +370,21 @@ export const sidebarStyles = {
       gap: '2',
     },
     trigger: {
-      color: 'whiteAlpha.700',
+      boxShadow: 'inset 0 0 0 1px var(--chakra-colors-rinne-line)',
+      color: 'rinne.muted',
       display: 'flex',
       alignItems: 'center',
       gap: 2,
       px: 3,
       py: 2,
-      borderRadius: 'md',
+      borderRadius: 'rinne.control',
       _hover: {
-        color: 'white',
-        bg: 'whiteAlpha.50',
+        color: 'rinne.ink',
+        bg: 'rinne.blush',
       },
       _selected: {
-        color: 'white',
-        bg: 'whiteAlpha.200',
+        color: 'rinne.accent',
+        bg: 'rinne.blush',
       },
     },
   },
@@ -383,8 +395,9 @@ export const sidebarStyles = {
     },
     sectionTitle: {
       fontSize: 'lg',
-      fontWeight: 'semibold',
-      color: 'white',
+      fontFamily: 'heading',
+      fontWeight: '600',
+      color: 'rinne.ink',
       mb: 3,
     },
     inviteBox: {
@@ -392,11 +405,13 @@ export const sidebarStyles = {
       gap: 2,
     },
     input: {
-      bg: 'whiteAlpha.100',
+      bg: 'rinne.surface',
       border: 'none',
-      color: 'white',
+      boxShadow: 'inset 0 0 0 1px var(--chakra-colors-rinne-line-strong)',
+      borderRadius: 'rinne.control',
+      color: 'rinne.ink',
       _placeholder: {
-        color: 'whiteAlpha.400',
+        color: 'rinne.muted',
       },
     },
     memberList: {
@@ -409,33 +424,34 @@ export const sidebarStyles = {
       justifyContent: 'space-between',
       alignItems: 'center',
       p: 2,
-      borderRadius: 'md',
-      bg: 'whiteAlpha.100',
+      borderRadius: 'rinne.control',
+      bg: 'rinne.panel',
     },
     memberText: {
-      color: 'white',
+      color: 'rinne.ink',
       fontSize: 'sm',
     },
     removeButton: {
       size: 'sm',
-      color: 'red.300',
+      color: 'rinne.accent',
       bg: 'transparent',
       _hover: {
-        bg: 'whiteAlpha.200',
+        bg: 'rinne.line',
       },
     },
     button: {
-      color: 'white',
-      bg: 'whiteAlpha.100',
+      color: 'rinne.surface',
+      bg: 'rinne.accent',
+      borderRadius: 'rinne.control',
       _hover: {
-        bg: 'whiteAlpha.200',
+        bg: 'rinne.accentHover',
       },
     },
     clipboardButton: {
-      color: 'white',
+      color: 'rinne.ink',
       bg: 'transparent',
       _hover: {
-        bg: 'whiteAlpha.200',
+        bg: 'rinne.line',
       },
       size: 'sm',
     },
@@ -454,26 +470,26 @@ export const sidebarStyles = {
       justifyContent: 'center', // Center items horizontally
     },
     icon: {
-      color: 'blue.300',
+      color: 'rinne.accent',
       boxSize: '14px',
     },
     text: {
       fontSize: 'xs',
-      color: 'whiteAlpha.700',
+      color: 'rinne.muted',
       fontStyle: 'italic',
     },
     spinner: {
       size: 'xs',
-      color: 'blue.300',
+      color: 'rinne.accent',
       ml: 0,
     },
     completedIcon: {
-      color: 'green.300',
+      color: 'rinne.ok',
       boxSize: '14px',
       ml: 0,
     },
     errorIcon: {
-      color: 'red.300',
+      color: 'rinne.accent',
       boxSize: '14px',
       ml: 0,
     },
@@ -482,7 +498,7 @@ export const sidebarStyles = {
 
 export const chatPanelStyles = css`
   .cs-message-list {
-    background: var(--chakra-colors-gray-900) !important;
+    background: var(--chakra-colors-rinne-panel) !important;
     padding: var(--chakra-space-4);
   }
   
@@ -492,10 +508,12 @@ export const chatPanelStyles = css`
   }
 
   .cs-message__content {
-    background-color: var(--chakra-colors-gray-700) !important;
-    border-radius: var(--chakra-radii-md);
+    background-color: var(--chakra-colors-rinne-surface) !important;
+    border-radius: var(--chakra-radii-rinne-bubble) !important;
+    border-bottom-left-radius: var(--chakra-radii-rinne-bubble-tail) !important;
+    box-shadow: inset 0 0 0 1px var(--chakra-colors-rinne-line);
     padding: 8px !important;
-    color: var(--chakra-colors-white) !important;
+    color: var(--chakra-colors-rinne-ink) !important;
     font-size: 0.95rem !important;
     line-height: 1.5 !important;
     margin-top: 4px !important;
@@ -506,13 +524,16 @@ export const chatPanelStyles = css`
   }
 
   .cs-message--outgoing .cs-message__content {
-    background-color: var(--chakra-colors-gray-600) !important;
+    background-color: var(--chakra-colors-rinne-cream) !important;
+    border-bottom-left-radius: var(--chakra-radii-rinne-bubble) !important;
+    border-bottom-right-radius: var(--chakra-radii-rinne-bubble-tail) !important;
+    box-shadow: none;
   }
 
   .cs-chat-container {
     background: transparent !important;
-    border: 1px solid var(--chakra-colors-whiteAlpha-200);
-    border-radius: var(--chakra-radii-lg);
+    border: 1px solid var(--chakra-colors-rinne-line);
+    border-radius: var(--chakra-radii-rinne-card);
     padding: var(--chakra-space-2);
   }
 
@@ -529,7 +550,8 @@ export const chatPanelStyles = css`
     left: 36px !important;
     font-size: 0.875rem !important;
     font-weight: 600 !important;
-    color: var(--chakra-colors-whiteAlpha-900) !important;
+    font-family: var(--chakra-fonts-heading) !important;
+    color: var(--chakra-colors-rinne-ink) !important;
   }
 
   .cs-message__content-wrapper {
@@ -538,8 +560,9 @@ export const chatPanelStyles = css`
   }
 
   .cs-avatar {
-    background-color: var(--chakra-colors-blue-500) !important;
-    color: white !important;
+    box-shadow: 0 0 0 2px var(--chakra-colors-rinne-hair);
+    background-color: var(--chakra-colors-rinne-blush) !important;
+    color: var(--chakra-colors-rinne-accent) !important;
     width: 28px !important;
     height: 28px !important;
     font-size: 14px !important;
@@ -550,7 +573,8 @@ export const chatPanelStyles = css`
   }
 
   .cs-message--outgoing .cs-avatar {
-    background-color: var(--chakra-colors-green-500) !important;
+    box-shadow: inset 0 0 0 2px var(--chakra-colors-rinne-hair);
+    background-color: var(--chakra-colors-rinne-blush) !important;
   }
 
   .cs-message__header {

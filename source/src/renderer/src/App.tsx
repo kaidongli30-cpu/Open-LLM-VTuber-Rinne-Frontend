@@ -1,10 +1,13 @@
 /* eslint-disable no-shadow */
 // import { StrictMode } from 'react';
-import { Box, Flex, ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { useState, useEffect, useRef } from "react";
+import { Box, Flex } from "@chakra-ui/react";
+import { Provider } from "./components/ui/provider";
+import { useState, useEffect, useRef, useCallback } from "react";
 // import Canvas from './components/canvas/canvas'; // Likely unused now
 import Sidebar from "./components/sidebar/sidebar";
 import Footer from "./components/footer/footer";
+import AIStateIndicator from "./components/footer/ai-state-indicator";
+import { StageControls } from "./components/canvas/stage-controls";
 import { AiStateProvider } from "./context/ai-state-context";
 import { Live2DConfigProvider } from "./context/live2d-config-context";
 import { SubtitleProvider } from "./context/subtitle-context";
@@ -31,11 +34,57 @@ import Subtitle from "./components/canvas/subtitle";
 import { ModeProvider, useMode } from "./context/mode-context";
 import { AttachmentProvider } from "./context/attachment-context";
 import { RinneOutfitProvider } from "./context/rinne-outfit-context";
+import { UsageTodayProvider } from "./context/usage-today-context";
+import { UsageTodayButton } from "./components/usage/usage-today-button";
+import { ConnectedSettingsWindow as SettingsWindow, type SettingsOpenRequest } from "./components/settings-window/connected-settings-window";
+import { OPEN_SETTINGS_EVENT, readOpenSettingsDetail } from "./utils/open-settings-event";
+
+import { useRouteMenu } from './hooks/electron/use-route-menu';
+import { useWatchSpeechStart } from './hooks/electron/use-watch-speech-start';
+import { RestartButton } from './components/canvas/restart-button';
+import { watchRestartNeeded } from './utils/rinne-restart';
+import { wsService } from './services/websocket-service';
+import { FirstRunWindow } from './components/first-run/first-run-window';
 
 function AppContent(): JSX.Element {
+  useRouteMenu();
+  useWatchSpeechStart();
+  // Whether saved settings still wait for 「重启凛祢」 (MON-135).
+  useEffect(() => watchRestartNeeded(wsService), []);
   const [showSidebar, setShowSidebar] = useState(true);
   const [isFooterCollapsed, setIsFooterCollapsed] = useState(false);
-  const { mode } = useMode();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRequest, setSettingsRequest] = useState<SettingsOpenRequest | null>(null);
+  const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRequest(null); }, []);
+  const { mode, setMode } = useMode();
+  // The memory reminder's "去看看" opens settings on the memory page; the
+  // desktop pet first turns back into the window.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const setModeRef = useRef(setMode);
+  setModeRef.current = setMode;
+  useEffect(() => {
+    const open = (event: Event) => {
+      const detail = readOpenSettingsDetail(event);
+      if (!detail) return;
+      if (modeRef.current !== "window") setModeRef.current("window");
+      setSettingsRequest((previous) => ({ page: detail.page, day: detail.day, nonce: (previous?.nonce ?? 0) + 1 }));
+      setSettingsOpen(true);
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, open);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [footerHeight, setFooterHeight] = useState(88);
+  useEffect(() => {
+    const element = footerRef.current;
+    if (mode !== "window" || !element) return undefined;
+    const measure = () => setFooterHeight(Math.ceil(element.getBoundingClientRect().height));
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, [mode]);
   const isElectron = window.api !== undefined;
   const live2dContainerRef = useRef<HTMLDivElement>(null);
 
@@ -119,24 +168,30 @@ function AppContent(): JSX.Element {
               <Sidebar
                 isCollapsed={!showSidebar}
                 onToggle={() => setShowSidebar(!showSidebar)}
+                onSettingsOpen={() => setSettingsOpen(true)}
               />
             </Box>
             <Box {...layoutStyles.mainContent}>
               <Background />
-              <Box position="absolute" top="20px" left="20px" zIndex={10}>
+              <Flex position="absolute" top="20px" left="20px" zIndex={10} align="center" gap="2">
                 <WebSocketStatus />
-              </Box>
+                <RestartButton />
+                <AIStateIndicator />
+                <UsageTodayButton />
+              </Flex>
+              <StageControls />
               <Box
                 position="absolute"
-                bottom={isFooterCollapsed ? "39px" : "135px"}
-                left="50%"
-                transform="translateX(-50%)"
+                bottom={isFooterCollapsed ? "39px" : `${footerHeight + 15}px`}
+                left="0"
                 zIndex={10}
-                width="60%"
+                width="100%"
               >
                 <Subtitle />
               </Box>
               <Box
+                ref={footerRef}
+                data-window-footer="true"
                 {...layoutStyles.footer}
                 zIndex={10}
                 {...(isFooterCollapsed && layoutStyles.collapsedFooter)}
@@ -153,18 +208,22 @@ function AppContent(): JSX.Element {
 
       {/* Conditional Rendering of Pet Mode UI */}
       {mode === "pet" && <InputSubtitle />}
+      {mode === "window" && settingsOpen && <SettingsWindow onClose={closeSettings} request={settingsRequest} />}
     </>
   );
 }
 
 function App(): JSX.Element {
   return (
-    <ChakraProvider value={defaultSystem}>
-      {/* ModeProvider needs to wrap AppContent to provide mode to getGlobalStyles */}
-      <ModeProvider>
-        <AppWithGlobalStyles />
-      </ModeProvider>
-    </ChakraProvider>
+    <Provider>
+      {window.api?.rinneFirstRun?.initialMode ? (
+        <FirstRunWindow api={window.api.rinneFirstRun} />
+      ) : (
+        <ModeProvider>
+          <AppWithGlobalStyles />
+        </ModeProvider>
+      )}
+    </Provider>
   );
 }
 
@@ -187,8 +246,10 @@ function AppWithGlobalStyles(): JSX.Element {
                               <BrowserProvider>
                                 <WebSocketHandler>
                                   <RinneOutfitProvider>
+                                    <UsageTodayProvider>
                                     <Toaster />
                                     <AppContent />
+                                    </UsageTodayProvider>
                                   </RinneOutfitProvider>
                                 </WebSocketHandler>
                               </BrowserProvider>

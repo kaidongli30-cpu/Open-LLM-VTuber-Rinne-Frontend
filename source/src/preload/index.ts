@@ -3,6 +3,24 @@ import electron from "electron";
 const { contextBridge, ipcRenderer, desktopCapturer } = electron;
 import { electronAPI } from "@electron-toolkit/preload";
 import { ConfigFile } from "../main/menu-manager";
+import type { FirstRunState, RinneFirstRunApi } from "../shared/first-run";
+
+// This must be known before either exposing the API or touching backend URLs.
+const firstRunInitialMode = ipcRenderer.sendSync("rinne-first-run:mode-sync") === true;
+const rinneFirstRun: RinneFirstRunApi = {
+  initialMode: firstRunInitialMode,
+  getState: () => ipcRenderer.invoke("rinne-first-run:get-state"),
+  onState: (callback) => {
+    const handler = (_event: unknown, state: FirstRunState) => callback(state);
+    ipcRenderer.on("rinne-first-run:state", handler);
+    return () => { ipcRenderer.removeListener("rinne-first-run:state", handler); };
+  },
+  saveKey: (key) => ipcRenderer.invoke("rinne-first-run:save-key", key),
+  testKey: (key) => ipcRenderer.invoke("rinne-first-run:test-key", key),
+  pickFolder: () => ipcRenderer.invoke("rinne-first-run:pick-folder"),
+  retry: () => ipcRenderer.invoke("rinne-first-run:retry"),
+  meet: () => ipcRenderer.invoke("rinne-first-run:meet"),
+};
 
 declare global {
   interface Window {
@@ -12,7 +30,10 @@ declare global {
   }
 }
 
+let contextMenuRequested: (() => void) | undefined;
+
 const api = {
+  rinneFirstRun,
   setIgnoreMouseEvents: (ignore: boolean) => {
     ipcRenderer.send("set-ignore-mouse-events", ignore);
   },
@@ -26,9 +47,31 @@ const api = {
       ipcRenderer.removeListener("force-ignore-mouse-changed", handler);
   },
   showContextMenu: () => {
-    console.log("Preload showContextMenu");
-    ipcRenderer.send("show-context-menu");
+    if (contextMenuRequested) contextMenuRequested();
+    else ipcRenderer.send("show-context-menu", []);
   },
+  onContextMenuRequested: (callback: () => void) => {
+    contextMenuRequested = callback;
+    return () => { if (contextMenuRequested === callback) contextMenuRequested = undefined; };
+  },
+  showContextMenuWithRoutes: (
+    items: { value: string; label: string; checked: boolean }[],
+    watch: { label: string; enabled: boolean; watching: boolean } | null = null,
+  ) => {
+    ipcRenderer.send("show-context-menu", items, watch);
+  },
+  onWatchSelected: (callback: (watching: boolean) => void) => {
+    const handler = (_event: unknown, watching: boolean) => callback(watching);
+    ipcRenderer.on("watch-selected", handler);
+    return () => ipcRenderer.removeListener("watch-selected", handler);
+  },
+  showWatchSwitchError: () => ipcRenderer.send("watch-switch-error"),
+  onRouteSelected: (callback: (route: string) => void) => {
+    const handler = (_event: unknown, route: string) => callback(route);
+    ipcRenderer.on("route-selected", handler);
+    return () => ipcRenderer.removeListener("route-selected", handler);
+  },
+  showRouteSwitchError: () => ipcRenderer.send("route-switch-error"),
   onModeChanged: (callback: (mode: string) => void) => {
     ipcRenderer.on("mode-changed", (_, mode) => callback(mode));
   },
@@ -79,7 +122,61 @@ const api = {
     refresh: (emotion?: string) =>
       ipcRenderer.invoke("rinne-legacy:refresh", emotion),
   },
+  rinneLauncher: {
+    getState: () => ipcRenderer.invoke("rinne-launcher:get-state"),
+    onState: (callback: (state: unknown) => void) => {
+      const handler = (_event: unknown, state: unknown) => callback(state);
+      ipcRenderer.on("rinne-launcher:state", handler);
+      return () => ipcRenderer.removeListener("rinne-launcher:state", handler);
+    },
+    saveDiary: (memoryDay: string, text: string) =>
+      ipcRenderer.invoke("rinne-launcher:diary-save", memoryDay, text),
+    approveDiary: (memoryDay: string, text: string) =>
+      ipcRenderer.invoke("rinne-launcher:diary-approve", memoryDay, text),
+    retry: () => ipcRenderer.invoke("rinne-launcher:retry"),
+    restart: () => ipcRenderer.invoke("rinne-launcher:restart"),
+    openLogs: () => ipcRenderer.invoke("rinne-launcher:open-logs"),
+    info: () => ipcRenderer.invoke("rinne-launcher:info"),
+    openDevConsole: () => ipcRenderer.invoke("rinne-launcher:open-dev-console"),
+    close: () => ipcRenderer.send("rinne-launcher:close"),
+    quit: () => ipcRenderer.send("rinne-launcher:quit"),
+    minimize: () => ipcRenderer.send("rinne-launcher:minimize"),
+  },
+  rinneFiles: {
+    open: (path: string) => ipcRenderer.invoke("rinne-files:open", path),
+    thumbnail: (path: string, size: number) =>
+      ipcRenderer.invoke("rinne-files:thumbnail", path, size),
+  },
 };
+
+/**
+ * When the client started Rinne itself, point the page at the backend it
+ * started; its port can differ from the default. Without the launcher the
+ * answer is empty and the saved addresses stay as they are.
+ */
+function applyLauncherBackendUrls(): void {
+  let urls: unknown;
+  try {
+    urls = ipcRenderer.sendSync("rinne-launcher:backend-urls-sync");
+  } catch {
+    return;
+  }
+  if (!urls || typeof urls !== "object") return;
+  const { wsUrl, baseUrl } = urls as { wsUrl?: unknown; baseUrl?: unknown };
+  if (typeof wsUrl !== "string" || typeof baseUrl !== "string") return;
+  try {
+    for (const [key, value] of [["wsUrl", wsUrl], ["baseUrl", baseUrl]]) {
+      const stored = JSON.stringify(value);
+      if (window.localStorage.getItem(key) !== stored) {
+        window.localStorage.setItem(key, stored);
+      }
+    }
+  } catch {
+    // Without storage the page keeps the addresses it already has.
+  }
+}
+
+if (!firstRunInitialMode) applyLauncherBackendUrls();
 
 if (process.contextIsolated) {
   try {

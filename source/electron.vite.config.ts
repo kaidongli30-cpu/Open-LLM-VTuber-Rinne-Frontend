@@ -53,6 +53,11 @@ export default defineConfig({
     ],
     build: {
       rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          // The small window shown while the client starts Rinne itself.
+          launcher: resolve(__dirname, 'src/renderer/launcher.html'),
+        },
         onwarn(warning, warn) {
           if (warning.message.includes('onnxruntime')) {
             return;

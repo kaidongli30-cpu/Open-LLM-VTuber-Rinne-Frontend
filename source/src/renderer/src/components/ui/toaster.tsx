@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import {
   Toaster as ChakraToaster,
   Portal,
@@ -15,6 +16,20 @@ export const toaster = createToaster({
   max: 5,
 });
 
+function setPetHover(id: string, hovering: boolean) {
+  (window.api as any)?.updateComponentHover?.(id, hovering);
+}
+
+/**
+ * The desktop pet lets clicks through everywhere except registered parts.
+ * A reminder with a button registers itself while the mouse is on it, and
+ * always lets go when it disappears.
+ */
+function PetHoverRelease({ id }: { id: string }) {
+  useEffect(() => () => setPetHover(id, false), [id]);
+  return null;
+}
+
 export function Toaster() {
   return (
     <Portal>
@@ -22,6 +37,8 @@ export function Toaster() {
         {(toast) => {
           const isDailyChildEvent = toast.meta?.source === 'daily-child-events';
           const statusBackground = toast.type === 'error' ? 'red.600' : 'green.600';
+          const petClickable = toast.meta?.petClickable === true && typeof window !== 'undefined' && !!window.api;
+          const hoverId = `toast-${toast.id}`;
           return (
             <Toast.Root
               width={{ md: 'sm' }}
@@ -29,7 +46,12 @@ export function Toaster() {
               color={isDailyChildEvent ? 'white' : undefined}
               borderColor={isDailyChildEvent ? 'whiteAlpha.400' : undefined}
               boxShadow={isDailyChildEvent ? 'lg' : undefined}
+              {...(petClickable ? {
+                onMouseEnter: () => setPetHover(hoverId, true),
+                onMouseLeave: () => setPetHover(hoverId, false),
+              } : {})}
             >
+              {petClickable && <PetHoverRelease id={hoverId} />}
               {toast.type === 'loading' ? (
                 <Spinner size="sm" color="blue.solid" />
               ) : (
@@ -39,8 +61,19 @@ export function Toaster() {
                 {toast.title && <Toast.Title>{toast.title}</Toast.Title>}
                 {toast.description && <Toast.Description>{toast.description}</Toast.Description>}
               </Stack>
-              {toast.action && <Toast.ActionTrigger>{toast.action.label}</Toast.ActionTrigger>}
-              {toast.meta?.closable && <Toast.CloseTrigger />}
+              {toast.action && (
+                <Toast.ActionTrigger
+                  color={isDailyChildEvent ? 'white' : undefined}
+                  borderColor={isDailyChildEvent ? 'whiteAlpha.700' : undefined}
+                  _hover={isDailyChildEvent ? { bg: 'whiteAlpha.300' } : undefined}
+                >
+                  {toast.action.label}
+                </Toast.ActionTrigger>
+              )}
+              {toast.meta?.closable && (
+                <Toast.CloseTrigger color={isDailyChildEvent ? 'white' : undefined}
+                  _hover={isDailyChildEvent ? { bg: 'whiteAlpha.300' } : undefined} />
+              )}
             </Toast.Root>
           );
         }}

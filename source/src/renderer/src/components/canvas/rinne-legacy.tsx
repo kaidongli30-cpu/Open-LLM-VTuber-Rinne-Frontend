@@ -2,9 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive2DConfig } from "@/context/live2d-config-context";
 import { useMode } from "@/context/mode-context";
 import { useDraggable } from "@/hooks/electron/use-draggable";
+import { PortraitHitArea, usePortraitHitArea } from "./portrait-hit-area";
+import type { PortraitHitTransition } from "./portrait-hit-handoff";
 import { useForceIgnoreMouse } from "@/hooks/utils/use-force-ignore-mouse";
 import { registerRinneLegacyRendererDriver } from "@/services/rinne-legacy-renderer-bridge";
-import { RinneLegacyDesktopRuntime } from "@/vendor/rinne-legacy-runtime/desktop-runtime.mjs";
+import {
+  canSwayRinneOutfitHair,
+  RinneLegacyDesktopRuntime,
+} from "@/vendor/rinne-legacy-runtime/desktop-runtime.mjs";
 import { RinneLegacyAcceptancePanel } from "@/components/canvas/rinne-legacy-acceptance";
 
 interface RinneLegacyProps {
@@ -13,6 +18,7 @@ interface RinneLegacyProps {
   outfitDisplayName: string;
   offlineAcceptance: boolean;
   onFatal: (error: Error) => void;
+  hitTransition?: PortraitHitTransition;
 }
 
 const MIN_DISPLAY_SCALE = 0.25;
@@ -289,9 +295,11 @@ export function RinneLegacy({
   outfitDisplayName,
   offlineAcceptance,
   onFatal,
+  hitTransition,
 }: RinneLegacyProps) {
   const portraitFamily = defaultPortraitId - (defaultPortraitId % 100);
   const formalShyMouthPortraitId = portraitFamily + 4;
+  const idleMotionGroupRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rearHairCanvasRef = useRef<HTMLCanvasElement>(null);
   const rearHairDragSnapshotRef = useRef<HTMLCanvasElement>(null);
@@ -316,6 +324,8 @@ export function RinneLegacy({
   const [nativeMouthOverlayActive, setNativeMouthOverlayActive] =
     useState(false);
   const { mode } = useMode();
+  const isPet = mode === "pet";
+  const { hitAreaRef, updateHitArea } = usePortraitHitArea(isPet, hitTransition);
   const { modelInfo } = useLive2DConfig();
   const { forceIgnoreMouse } = useForceIgnoreMouse();
   const endCustomOutfitDragSnapshot = useCallback(() => {
@@ -360,6 +370,7 @@ export function RinneLegacy({
       return;
     }
     const primaryWasRunning = primaryRuntime.snapshot().running;
+    if (!primaryWasRunning) return;
     const mouthWasRunning = mouthRuntime.snapshot().running;
     dragRuntimeStateRef.current = {
       primary: primaryWasRunning,
@@ -398,16 +409,24 @@ export function RinneLegacy({
     componentId: "rinne-legacy-avatar",
     onDragStart: beginCustomOutfitDragSnapshot,
     onDragEnd: endCustomOutfitDragSnapshot,
+    hitAreaRef,
   });
-  const isPet = mode === "pet";
 
   useEffect(() => {
+    const idleMotionGroup = idleMotionGroupRef.current;
     const canvas = canvasRef.current;
     const rearHairCanvas = rearHairCanvasRef.current;
     const customBody = customBodyRef.current;
     const shySmileCanvas = shySmileCanvasRef.current;
     const api = window.api?.rinneLegacy;
-    if (!canvas || !rearHairCanvas || !customBody || !shySmileCanvas || !api) {
+    if (
+      !idleMotionGroup ||
+      !canvas ||
+      !rearHairCanvas ||
+      !customBody ||
+      !shySmileCanvas ||
+      !api
+    ) {
       onFatal(new Error("Rinne legacy Electron bridge is unavailable"));
       return undefined;
     }
@@ -469,9 +488,20 @@ export function RinneLegacy({
         underlayVisibleDrawTypes: semanticLayeredOutfit
           ? [...CUSTOM_OUTFIT_REAR_HAIR_DRAW_TYPES]
           : [],
+        hairSwayEnabled: canSwayRinneOutfitHair(
+          customManifest?.composition ?? null,
+        ),
+        onIdleMotion: (scaleY) => {
+          if (cancelled) return;
+          idleMotionGroup.style.transform =
+            scaleY === 1 ? "" : `scaleY(${scaleY})`;
+        },
         onFrame: ({ breathGain }) => {
           if (customManifest !== null) {
             applyCustomBodyBreath(customBody, customManifest, breathGain);
+          }
+          if (!cancelled && !dragSnapshotActiveRef.current) {
+            updateHitArea(rearHairCanvas, customBody, canvas);
           }
         },
         onFatal: (error) => {
@@ -480,6 +510,7 @@ export function RinneLegacy({
       });
       const shyRuntime = new RinneLegacyDesktopRuntime({
         canvas: shySmileCanvas,
+        idleMotion: "off",
         loadCatalog: api.loadCatalog,
         loadPortrait: api.loadPortrait,
         width: canvasSize,
@@ -613,6 +644,7 @@ export function RinneLegacy({
 
     return () => {
       cancelled = true;
+      idleMotionGroup.style.transform = "";
       unregisterDriver();
       selectEmotionRef.current = null;
       nativeMouthOverlayActiveRef.current = false;
@@ -631,6 +663,7 @@ export function RinneLegacy({
     offlineAcceptance,
     onFatal,
     endCustomOutfitDragSnapshot,
+    updateHitArea,
   ]);
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -715,6 +748,12 @@ export function RinneLegacy({
     }
   }, []);
 
+  const leavePortrait = () => {
+    runtimeRef.current?.setPointer(0, 0);
+    shySmileRuntimeRef.current?.setPointer(0, 0);
+    handlePointerLeave();
+  };
+
   return (
     <>
       <div
@@ -730,15 +769,13 @@ export function RinneLegacy({
           aspectRatio: "1 / 1",
           transform: "translateX(-50%)",
           pointerEvents: "none",
+          // Dragging the pet can otherwise select the frozen portrait layers.
+          userSelect: isPet ? "none" : undefined,
           cursor: isDragging ? "grabbing" : "grab",
         }}
         onPointerDown={handlePointerDown}
-        onPointerEnter={handlePointerEnter}
-        onPointerLeave={() => {
-          runtimeRef.current?.setPointer(0, 0);
-          shySmileRuntimeRef.current?.setPointer(0, 0);
-          handlePointerLeave();
-        }}
+        onPointerEnter={isPet ? undefined : handlePointerEnter}
+        onPointerLeave={isPet ? undefined : leavePortrait}
         onPointerMove={handlePointerMove}
         onContextMenu={handleContextMenu}
       >
@@ -753,111 +790,131 @@ export function RinneLegacy({
             clipPath: bodyExtensionPercent
               ? `inset(10% 24% -${bodyExtensionPercent + 0.2}% 24%)`
               : INTERACTION_CLIP_PATH,
-            pointerEvents: isPet && forceIgnoreMouse ? "none" : "auto",
+            pointerEvents: isPet ? "none" : "auto",
             cursor: isDragging ? "grabbing" : "grab",
           }}
         >
-          <canvas
-            ref={rearHairCanvasRef}
-            width={canvasSize}
-            height={canvasSize}
-            aria-label="Rinne native rear hair under custom outfit"
-            style={{
-              position: "absolute",
-              zIndex: 0,
-              inset: 0,
-              display: rearHairLayerActive ? "block" : "none",
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-            }}
-          />
-          <canvas
-            ref={rearHairDragSnapshotRef}
-            width={canvasSize}
-            height={canvasSize}
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              zIndex: 0,
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-            }}
-          />
-          <img
-            ref={customBodyRef}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            style={{
-              position: "absolute",
-              zIndex: 1,
-              inset: 0,
-              display: "none",
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-            }}
-          />
-          <canvas
-            ref={canvasRef}
-            width={canvasSize}
-            height={canvasSize}
+          <div
+            ref={idleMotionGroupRef}
             style={{
               position: "relative",
-              zIndex: 2,
-              display: "block",
               width: "100%",
               height: "100%",
+              // Extended outfit art ends below the square canvas.
+              transformOrigin: `50% ${100 + bodyExtensionPercent}%`,
             }}
-          />
-          <canvas
-            ref={primaryDragSnapshotRef}
-            width={canvasSize}
-            height={canvasSize}
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              zIndex: 2,
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-            }}
-          />
-          <canvas
-            ref={shySmileCanvasRef}
-            width={canvasSize}
-            height={canvasSize}
-            aria-label="Rinne native mouth overlay"
-            style={{
-              position: "absolute",
-              zIndex: 3,
-              inset: 0,
-              display: nativeMouthOverlayActive ? "block" : "none",
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-              WebkitMaskImage: NATIVE_MOUTH_OVERLAY_MASK,
-              maskImage: NATIVE_MOUTH_OVERLAY_MASK,
-            }}
-          />
-          <canvas
-            ref={mouthDragSnapshotRef}
-            width={canvasSize}
-            height={canvasSize}
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              zIndex: 3,
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-            }}
-          />
+          >
+            <canvas
+              ref={rearHairCanvasRef}
+              width={canvasSize}
+              height={canvasSize}
+              aria-label="Rinne native rear hair under custom outfit"
+              style={{
+                position: "absolute",
+                zIndex: 0,
+                inset: 0,
+                display: rearHairLayerActive ? "block" : "none",
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            />
+            <canvas
+              ref={rearHairDragSnapshotRef}
+              width={canvasSize}
+              height={canvasSize}
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                zIndex: 0,
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            />
+            <img
+              ref={customBodyRef}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              style={{
+                position: "absolute",
+                zIndex: 1,
+                inset: 0,
+                display: "none",
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            />
+            <canvas
+              ref={canvasRef}
+              width={canvasSize}
+              height={canvasSize}
+              style={{
+                position: "relative",
+                zIndex: 2,
+                display: "block",
+                width: "100%",
+                height: "100%",
+              }}
+            />
+            <canvas
+              ref={primaryDragSnapshotRef}
+              width={canvasSize}
+              height={canvasSize}
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                zIndex: 2,
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            />
+            <canvas
+              ref={shySmileCanvasRef}
+              width={canvasSize}
+              height={canvasSize}
+              aria-label="Rinne native mouth overlay"
+              style={{
+                position: "absolute",
+                zIndex: 3,
+                inset: 0,
+                display: nativeMouthOverlayActive ? "block" : "none",
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+                WebkitMaskImage: NATIVE_MOUTH_OVERLAY_MASK,
+                maskImage: NATIVE_MOUTH_OVERLAY_MASK,
+              }}
+            />
+            <canvas
+              ref={mouthDragSnapshotRef}
+              width={canvasSize}
+              height={canvasSize}
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                zIndex: 3,
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            />
+            {isPet && (
+              <PortraitHitArea
+                hitAreaRef={hitAreaRef}
+                height={`${100 + bodyExtensionPercent}%`}
+                disabled={forceIgnoreMouse}
+                onEnter={handlePointerEnter}
+                onLeave={leavePortrait}
+              />
+            )}
+          </div>
         </div>
       </div>
       {offlineAcceptance && (

@@ -1,22 +1,23 @@
 /* eslint-disable react/require-default-props */
 import { Box, Button, Menu } from '@chakra-ui/react';
 import {
-  FiSettings, FiClock, FiPlus, FiChevronLeft, FiUsers, FiLayers
+  FiSettings, FiClock, FiPlus, FiChevronLeft, FiLayers, FiSun, FiMoon, FiMonitor
 } from 'react-icons/fi';
 import { memo } from 'react';
+import { useTheme } from 'next-themes';
 import { sidebarStyles } from './sidebar-styles';
-import SettingUI from './setting/setting-ui';
+import { useTranslation } from 'react-i18next';
 import ChatHistoryPanel from './chat-history-panel';
 import BottomTab from './bottom-tab';
 import HistoryDrawer from './history-drawer';
 import { useSidebar } from '@/hooks/sidebar/use-sidebar';
-import GroupDrawer from './group-drawer';
 import { ModeType } from '@/context/mode-context';
 
 // Type definitions
 interface SidebarProps {
   isCollapsed?: boolean
   onToggle: () => void
+  onSettingsOpen: () => void
 }
 
 interface HeaderButtonsProps {
@@ -51,18 +52,19 @@ const ModeMenu = memo(({ setMode, currentMode, isElectron }: {
   isElectron: boolean
 }) => (
   <Menu.Root>
-    <Menu.Trigger as={Button} aria-label="Mode Menu" title="Change Mode">
+    <Menu.Trigger as={Button} bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line" borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }} aria-label="Mode Menu" title="Change Mode">
       <FiLayers />
     </Menu.Trigger>
     <Menu.Positioner>
-      <Menu.Content>
+      <Menu.Content bg="rinne.surface" color="rinne.ink" borderColor="rinne.line" borderRadius="rinne.control">
         <Menu.RadioItemGroup value={currentMode}>
-          <Menu.RadioItem value="window" onClick={() => setMode('window')}>
+          <Menu.RadioItem _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }} value="window" onClick={() => setMode('window')}>
             <Menu.ItemIndicator />
             Live Mode
           </Menu.RadioItem>
           <Menu.RadioItem 
             value="pet" 
+            _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }}
             onClick={() => {
               if (isElectron) {
                 setMode('pet');
@@ -82,31 +84,69 @@ const ModeMenu = memo(({ setMode, currentMode, isElectron }: {
 
 ModeMenu.displayName = 'ModeMenu';
 
-const HeaderButtons = memo(({ onSettingsOpen, onNewHistory, setMode, currentMode, isElectron }: HeaderButtonsProps) => (
+const appearanceOptions = [
+  { value: 'light', label: 'common.themeLight', Icon: FiSun },
+  { value: 'dark', label: 'common.themeDark', Icon: FiMoon },
+  { value: 'system', label: 'common.themeSystem', Icon: FiMonitor },
+];
+
+function AppearanceMenu() {
+  const { t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  const selected = appearanceOptions.find((option) => option.value === theme) ?? appearanceOptions[0];
+  const { Icon } = selected;
+  return (
+    <Menu.Root lazyMount unmountOnExit>
+      <Menu.Trigger as={Button}
+        bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line"
+        borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }}
+        aria-label={t('common.theme')} title={t('common.theme')}
+      >
+        <Icon />
+      </Menu.Trigger>
+      <Menu.Positioner>
+        <Menu.Content bg="rinne.surface" color="rinne.ink" borderColor="rinne.line" borderRadius="rinne.control">
+          <Menu.RadioItemGroup value={selected.value} onValueChange={({ value }) => setTheme(value)}>
+            {appearanceOptions.map(({ value, label, Icon: OptionIcon }) => (
+              <Menu.RadioItem key={value} value={value}
+                _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }}
+              >
+                <OptionIcon aria-hidden="true" />
+                <Box flex="1">{t(label)}</Box>
+                <Menu.ItemIndicator />
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioItemGroup>
+        </Menu.Content>
+      </Menu.Positioner>
+    </Menu.Root>
+  );
+}
+
+const HeaderButtons = memo(({ onSettingsOpen, onNewHistory, setMode, currentMode, isElectron }: HeaderButtonsProps) => {
+  const { t } = useTranslation();
+  return (
   <Box display="flex" gap={1}>
-    <Button onClick={onSettingsOpen}>
+    <Button aria-label={t('common.settings')} bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line" borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }} onClick={onSettingsOpen}>
       <FiSettings />
     </Button>
 
-    <GroupDrawer>
-      <Button>
-        <FiUsers />
-      </Button>
-    </GroupDrawer>
+    <AppearanceMenu />
 
     <HistoryDrawer>
-      <Button>
+      <Button bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line" borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }}>
         <FiClock />
       </Button>
     </HistoryDrawer>
 
-    <Button onClick={onNewHistory}>
+    <Button bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line" borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }} onClick={onNewHistory}>
       <FiPlus />
     </Button>
 
     <ModeMenu setMode={setMode} currentMode={currentMode} isElectron={isElectron} />
   </Box>
-));
+  );
+});
 
 HeaderButtons.displayName = 'HeaderButtons';
 
@@ -135,11 +175,8 @@ const SidebarContent = memo(({
 SidebarContent.displayName = 'SidebarContent';
 
 // Main component
-function Sidebar({ isCollapsed = false, onToggle }: SidebarProps): JSX.Element {
+function Sidebar({ isCollapsed = false, onToggle, onSettingsOpen }: SidebarProps): JSX.Element {
   const {
-    settingsOpen,
-    onSettingsOpen,
-    onSettingsClose,
     createNewHistory,
     setMode,
     currentMode,
@@ -150,7 +187,7 @@ function Sidebar({ isCollapsed = false, onToggle }: SidebarProps): JSX.Element {
     <Box {...sidebarStyles.sidebar.container(isCollapsed)}>
       <ToggleButton isCollapsed={isCollapsed} onToggle={onToggle} />
 
-      {!isCollapsed && !settingsOpen && (
+      {!isCollapsed && (
         <SidebarContent
           onSettingsOpen={onSettingsOpen}
           onNewHistory={createNewHistory}
@@ -160,13 +197,6 @@ function Sidebar({ isCollapsed = false, onToggle }: SidebarProps): JSX.Element {
         />
       )}
 
-      {!isCollapsed && settingsOpen && (
-        <SettingUI
-          open={settingsOpen}
-          onClose={onSettingsClose}
-          onToggle={onToggle}
-        />
-      )}
     </Box>
   );
 }

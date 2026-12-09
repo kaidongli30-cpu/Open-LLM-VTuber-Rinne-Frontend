@@ -1,9 +1,13 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import {
-  Tray, nativeImage, Menu, BrowserWindow, ipcMain, screen, MenuItemConstructorOptions, app,
+  Tray, nativeImage, Menu, BrowserWindow, ipcMain, screen, MenuItemConstructorOptions, app, dialog,
 } from 'electron';
+import { routeMenuItems } from './route-menu';
+import { watchMenuItems } from './watch-menu';
 // @ts-expect-error
-import trayIcon from '../../resources/icon.png?asset';
+import trayIco from '../../resources/icon.ico?asset';
+// @ts-expect-error
+import trayPng from '../../resources/tray-32.png?asset';
 
 export interface ConfigFile {
   filename: string;
@@ -11,6 +15,8 @@ export interface ConfigFile {
 }
 
 export class MenuManager {
+  private firstRun = false;
+  setFirstRun(value: boolean): void { this.firstRun = value; this.updateTrayMenu(); }
   private tray: Tray | null = null;
 
   private currentMode: 'window' | 'pet' = 'window';
@@ -22,13 +28,9 @@ export class MenuManager {
   }
 
   createTray(): void {
-    const icon = nativeImage.createFromPath(trayIcon);
-    const trayIconResized = icon.resize({
-      width: process.platform === 'win32' ? 16 : 18,
-      height: process.platform === 'win32' ? 16 : 18,
-    });
-
-    this.tray = new Tray(trayIconResized);
+    const icon = process.platform === 'win32' ? trayIco
+      : nativeImage.createFromPath(trayPng).resize({ width: 18, height: 18 });
+    this.tray = new Tray(icon);
     this.updateTrayMenu();
   }
 
@@ -45,6 +47,7 @@ export class MenuManager {
       },
       {
         label: 'Pet Mode',
+        enabled: !this.firstRun,
         type: 'radio' as const,
         checked: this.currentMode === 'pet',
         click: () => {
@@ -102,20 +105,24 @@ export class MenuManager {
       },
     ]);
 
-    this.tray.setToolTip('Open LLM VTuber');
+    this.tray.setToolTip("Rinne's Eden");
     this.tray.setContextMenu(contextMenu);
   }
 
-  private getContextMenuItems(event: Electron.IpcMainEvent): MenuItemConstructorOptions[] {
+  private getContextMenuItems(event: Electron.IpcMainEvent, routes: unknown = [], watch: unknown = null): MenuItemConstructorOptions[] {
+    const routeItems = routeMenuItems(routes, (route) => event.sender.send('route-selected', route));
+    const watchItems = watchMenuItems(watch, (watching) => event.sender.send('watch-selected', watching));
     const template: MenuItemConstructorOptions[] = [
       {
         label: 'Toggle Microphone',
+        enabled: !this.firstRun,
         click: () => {
           event.sender.send('mic-toggle');
         },
       },
       {
         label: 'Interrupt',
+        enabled: !this.firstRun,
         click: () => {
           event.sender.send('interrupt');
         },
@@ -154,6 +161,7 @@ export class MenuManager {
       { type: 'separator' as const },
       {
         label: 'Switch Character',
+        enabled: !this.firstRun,
         visible: this.currentMode === 'pet',
         submenu: this.configFiles.map((config) => ({
           label: config.name,
@@ -163,6 +171,10 @@ export class MenuManager {
         })),
       },
       { type: 'separator' as const },
+      ...routeItems,
+      ...(routeItems.length ? [{ type: 'separator' as const }] : []),
+      ...watchItems,
+      ...(watchItems.length ? [{ type: 'separator' as const }] : []),
       {
         label: 'Hide',
         click: () => {
@@ -183,11 +195,22 @@ export class MenuManager {
   }
 
   private setupContextMenu(): void {
-    ipcMain.on('show-context-menu', (event) => {
+    ipcMain.on('route-switch-error', (event) => {
+      if (!BrowserWindow.fromWebContents(event.sender)) return;
+      void dialog.showMessageBox({ type: 'error', title: '凛祢',
+        message: '通道没有切换成功，请重新打开右键菜单确认后再试。' });
+    });
+    ipcMain.on('watch-switch-error', (event) => {
+      if (!BrowserWindow.fromWebContents(event.sender)) return;
+      void dialog.showMessageBox({ type: 'error', title: '凛祢',
+        message: '陪看没有切换成功，请重新打开右键菜单确认后再试。' });
+    });
+    ipcMain.on('show-context-menu', (event, routes: unknown = [], watch: unknown = null) => {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (win) {
         const screenPoint = screen.getCursorScreenPoint();
-        const menu = Menu.buildFromTemplate(this.getContextMenuItems(event));
+        if (win.isDestroyed()) return;
+        const menu = Menu.buildFromTemplate(this.getContextMenuItems(event, routes, watch));
         menu.popup({
           window: win,
           x: Math.round(screenPoint.x),

@@ -1,6 +1,8 @@
 import {
-  createContext, useState, useMemo, useContext, memo,
+  createContext, useState, useMemo, useContext, useCallback, memo,
 } from 'react';
+
+type SubtitleKind = 'character' | 'system';
 
 /**
  * Subtitle context state interface
@@ -10,8 +12,17 @@ interface SubtitleState {
   /** Current subtitle text */
   subtitleText: string
 
+  /** The complete current reply, used only by Live Mode. */
+  dialogueText: string
+
+  subtitleKind: SubtitleKind
+
   /** Set subtitle text */
-  setSubtitleText: (text: string) => void
+  setSubtitleText: (text: string, kind?: SubtitleKind) => void
+
+  appendSubtitleText: (text: string) => void
+
+  beginSubtitleTurn: () => void
 
   /** Whether to show subtitle */
   showSubtitle: boolean
@@ -24,8 +35,7 @@ interface SubtitleState {
  * Default values and constants
  */
 const DEFAULT_SUBTITLE = {
-  text: "Hi, I'm some random AI VTuber. Who the hell are ya? "
-        + 'Ahh, you must be amazed by my awesomeness, right? right?',
+  text: '',
 };
 
 /**
@@ -42,18 +52,39 @@ export const SubtitleContext = createContext<SubtitleState | null>(null);
  */
 export const SubtitleProvider = memo(({ children }: { children: React.ReactNode }) => {
   // State management
-  const [subtitleText, setSubtitleText] = useState<string>(DEFAULT_SUBTITLE.text);
+  const [subtitle, setSubtitle] = useState({
+    text: DEFAULT_SUBTITLE.text,
+    dialogueText: DEFAULT_SUBTITLE.text,
+    kind: 'system' as SubtitleKind,
+  });
+  const setSubtitleText = useCallback((text: string, kind: SubtitleKind = 'character') => {
+    setSubtitle({ text, dialogueText: text, kind });
+  }, []);
+  const appendSubtitleText = useCallback((text: string) => {
+    setSubtitle((previous) => ({
+      text,
+      dialogueText: (previous.kind === 'character' ? previous.dialogueText : '') + text,
+      kind: 'character',
+    }));
+  }, []);
+  const beginSubtitleTurn = useCallback(() => {
+    setSubtitle({ text: '', dialogueText: '', kind: 'system' });
+  }, []);
   const [showSubtitle, setShowSubtitle] = useState<boolean>(true);
 
   // Memoized context value
   const contextValue = useMemo(
     () => ({
-      subtitleText,
+      subtitleText: subtitle.text,
+      dialogueText: subtitle.dialogueText,
+      subtitleKind: subtitle.kind,
       setSubtitleText,
+      appendSubtitleText,
+      beginSubtitleTurn,
       showSubtitle,
       setShowSubtitle,
     }),
-    [subtitleText, showSubtitle],
+    [subtitle, showSubtitle, setSubtitleText, appendSubtitleText, beginSubtitleTurn],
   );
 
   return (

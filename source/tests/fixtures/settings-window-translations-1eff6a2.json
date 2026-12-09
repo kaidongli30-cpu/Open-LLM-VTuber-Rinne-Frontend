@@ -1,0 +1,212 @@
+{
+  "sourceCommit": "1eff6a24d40ba9ba978695ab1b24cf64140a989d",
+  "zh": {
+    "settings": {
+      "tabs": {
+        "general": "常规",
+        "live2d": "Live2D",
+        "asr": "识别",
+        "tts": "合成",
+        "agent": "代理",
+        "about": "关于"
+      },
+      "general": {
+        "language": "语言",
+        "useCameraBackground": "使用摄像头背景",
+        "showSubtitle": "显示字幕",
+        "backgroundImage": "背景图片",
+        "customBgUrlPlaceholder": "输入图片URL",
+        "customBgUrl": "或输入自定义背景URL",
+        "characterPreset": "角色预设",
+        "wsUrl": "WebSocket地址",
+        "baseUrl": "基础URL",
+        "imageCompressionQuality": "图片压缩质量",
+        "imageCompressionQualityHelp": "JPEG压缩质量(0.1-1.0)。默认为0.8以减小文件体积，因为我们在向AI模型传输图片时没有进行压缩，可能导致文件过大。",
+        "imageMaxWidth": "图片最大宽度",
+        "imageMaxWidthHelp": "图片缩放的最大宽度。超过此宽度的图片会按比例缩小。设为0表示不限制大小。此功能存在的原因是某些AI模型在处理超大尺寸图片时可能存在限制。但是大部分AI模型都能自动处理图片，因此默认值为0（不限制），以保持您原始图片的完整性。"
+      },
+      "live2d": {
+        "pointerInteractive": "鼠标交互",
+        "scrollToResize": "启用滚轮缩放"
+      },
+      "asr": {
+        "manualInputMode": "手动语音输入（F8）",
+        "manualInputModeDesc": "开启后，只有麦克风开启并按下F8开始本轮输入时才会收集语音；停顿不会自动提交",
+        "autoStopMic": "AI开始说话时自动关闭麦克风",
+        "autoStopMicDesc": "当AI开始说话时自动关闭麦克风，防止音频反馈",
+        "autoStartMicOnConvEnd": "对话结束时自动开启麦克风",
+        "autoStartMicOnConvEndDesc": "AI说话结束时自动重新开启麦克风，实现无缝对话",
+        "autoStartMicOn": "AI被打断时自动开启麦克风",
+        "autoStartMicOnDesc": "当您打断AI时自动重新开启麦克风，保持连续交互",
+        "positiveSpeechThreshold": "语音识别阈值",
+        "positiveSpeechThresholdDesc": "检测语音所需的最低置信度(1-100)，数值越高越能减少误检测",
+        "negativeSpeechThreshold": "负面语音阈值",
+        "negativeSpeechThresholdDesc": "停止语音检测的置信度下限(0-100)，数值越低检测越不敏感",
+        "redemptionFrames": "验证帧数",
+        "redemptionFramesDesc": "确认语音检测所需的连续帧数(1-100)，数值越高越能减少噪音触发"
+      },
+      "agent": {
+        "allowProactiveSpeak": "允许AI主动发言",
+        "idleSecondsToSpeak": "空闲多少秒后AI可发言",
+        "allowButtonTrigger": "通过举手按钮提示AI发言"
+      },
+      "about": {
+        "title": "Open LLM VTuber 前端",
+        "version": "版本",
+        "projectLinks": "项目链接",
+        "github": "GitHub",
+        "documentation": "文档",
+        "copyright": "版权",
+        "viewLicense": "查看许可证"
+      }
+    },
+    "usage": {
+      "pill": "今天 {{amounts}}",
+      "title": "今天（凌晨 3 点起）",
+      "updated": "{{time}} 更新",
+      "partialError": "有一项没读到，点开看",
+      "balance": "余额 {{amount}}",
+      "readError": "没读到（{{reason}}）",
+      "readErrorPrevious": "没读到（{{reason}}），用的是 {{time}} 的数",
+      "since": "从 {{time}} 起记",
+      "count": "{{label}} {{calls}} 次",
+      "note": "中转站和 DeepSeek 的数来自它们的查询接口，官方的数来自凛祢自己的账本；大约每分钟更新。",
+      "currencies": {
+        "cny": "人民币",
+        "usd": "美元"
+      },
+      "lines": {
+        "cny": "提醒线 {{amount}}",
+        "usd": "美元提醒线 {{amount}}"
+      },
+      "reminders": {
+        "cny": "今天已用 {{total}}，到提醒线 {{line}} 了",
+        "usd": "官方今天已用 {{total}}，到美元提醒线 {{line}} 了"
+      },
+      "errors": {
+        "timeout": "超时",
+        "connection": "连不上",
+        "invalidKey": "密钥无效",
+        "unavailable": "读不到"
+      },
+      "sources": {
+        "relay": "中转站",
+        "relay_chat": "聊天",
+        "relay_media": "看图看视频",
+        "deepseek": "DeepSeek",
+        "anthropic": "Anthropic 官方",
+        "openai": "OpenAI 官方",
+        "openai_chat": "聊天",
+        "openai_diary_edit": "日记删改",
+        "bocha": "博查搜索",
+        "oldKey": "旧钥匙"
+      }
+    }
+  },
+  "en": {
+    "settings": {
+      "tabs": {
+        "general": "General",
+        "live2d": "Live2D",
+        "asr": "ASR",
+        "tts": "TTS",
+        "agent": "Agent",
+        "about": "About"
+      },
+      "general": {
+        "language": "Language",
+        "useCameraBackground": "Use Camera Background",
+        "showSubtitle": "Show Subtitle",
+        "backgroundImage": "Background Image",
+        "customBgUrlPlaceholder": "Enter image URL",
+        "customBgUrl": "Or enter a custom background URL",
+        "characterPreset": "Character Preset",
+        "wsUrl": "WebSocket URL",
+        "baseUrl": "Base URL",
+        "imageCompressionQuality": "Image Compression Quality",
+        "imageCompressionQualityPlaceholder": "Enter compression quality (0-100)",
+        "imageCompressionQualityHelp": "JPEG compression quality (0.1-1.0). Default is 0.8 to reduce file size when transmitting images to AI models, as we don't compress images during API transmission which could result in large file sizes.",
+        "imageMaxWidth": "Image Max Width",
+        "imageMaxWidthPlaceholder": "Enter maximum width in pixels",
+        "imageMaxWidthHelp": "Maximum width for image resizing. Images exceeding this width will be proportionally scaled down. Set to 0 for no size limit. This feature exists because some AI models may have limitations when processing very large images. However, most AI models can handle images automatically, so the default is 0 (no restriction) to preserve your original images."
+      },
+      "live2d": {
+        "pointerInteractive": "Pointer Interactive",
+        "scrollToResize": "Enable Scroll to Resize"
+      },
+      "asr": {
+        "manualInputMode": "Manual Voice Input (F8)",
+        "manualInputModeDesc": "When enabled, audio is collected only after the microphone is on and F8 starts a segment; pauses never submit it automatically",
+        "autoStopMic": "Auto Stop Mic When AI Start Speaking",
+        "autoStopMicDesc": "Automatically stops microphone when AI begins speaking to prevent audio feedback",
+        "autoStartMicOnConvEnd": "Auto Start Mic When Conversation End",
+        "autoStartMicOnConvEndDesc": "Automatically restarts microphone when AI finishes speaking for seamless conversation",
+        "autoStartMicOn": "Auto Start Mic When AI Interrupted",
+        "autoStartMicOnDesc": "Automatically restarts microphone when you interrupt AI for continuous interaction",
+        "positiveSpeechThreshold": "Speech Prob Threshold",
+        "positiveSpeechThresholdDesc": "Minimum confidence level (1-100) required to detect speech. Higher values reduce false positives",
+        "negativeSpeechThreshold": "Negative Speech Threshold",
+        "negativeSpeechThresholdDesc": "Confidence level (0-100) below which speech detection stops. Lower values make detection less sensitive",
+        "redemptionFrames": "Redemption Frames",
+        "redemptionFramesDesc": "Number of consecutive frames (1-100) needed to confirm speech detection. Higher values reduce noise triggers"
+      },
+      "agent": {
+        "allowProactiveSpeak": "Allow AI to Speak Proactively",
+        "idleSecondsToSpeak": "Idle seconds allow AI to speak",
+        "allowButtonTrigger": "Prompt AI to Speak via Raise Hand Button"
+      },
+      "about": {
+        "title": "Open LLM VTuber Frontend",
+        "version": "Version",
+        "projectLinks": "Project Links",
+        "github": "GitHub",
+        "documentation": "Documentation",
+        "license": "License",
+        "copyright": "Copyright",
+        "viewLicense": "View License"
+      }
+    },
+    "usage": {
+      "pill": "Today {{amounts}}",
+      "title": "Today (since 3 AM)",
+      "updated": "Updated {{time}}",
+      "partialError": "One source could not be read; open for details",
+      "balance": "Balance {{amount}}",
+      "readError": "Could not read ({{reason}})",
+      "readErrorPrevious": "Could not read ({{reason}}); using the value from {{time}}",
+      "since": "Tracked since {{time}}",
+      "count": "{{label}}: {{calls}} calls",
+      "note": "Relay and DeepSeek figures come from their query APIs; official figures come from Rinne's own ledger. Updated about once a minute.",
+      "currencies": {
+        "cny": "CNY",
+        "usd": "USD"
+      },
+      "lines": {
+        "cny": "Reminder line {{amount}}",
+        "usd": "USD reminder line {{amount}}"
+      },
+      "reminders": {
+        "cny": "Spent {{total}} today, reaching the reminder line of {{line}}",
+        "usd": "Spent {{total}} on official APIs today, reaching the USD reminder line of {{line}}"
+      },
+      "errors": {
+        "timeout": "timed out",
+        "connection": "could not connect",
+        "invalidKey": "invalid key",
+        "unavailable": "unavailable"
+      },
+      "sources": {
+        "relay": "Relay",
+        "relay_chat": "Chat",
+        "relay_media": "Images & video",
+        "deepseek": "DeepSeek",
+        "anthropic": "Anthropic (official)",
+        "openai": "OpenAI (official)",
+        "openai_chat": "Chat",
+        "openai_diary_edit": "Diary edits",
+        "bocha": "Bocha search",
+        "oldKey": "Old key"
+      }
+    }
+  }
+}

@@ -9,13 +9,14 @@ import {
 } from "electron";
 import { RinneSpiritAssetSource } from "./rinne-spirit-asset-source";
 import { RinneCustomOutfitAssetSource } from "./rinne-custom-outfit-asset-source";
+import { resolveRendererSettingsPath } from "./renderer-settings-path";
 
 const FAMILY_MANIFEST_NAMES = Object.freeze([
   "outfit-manifest.json",
   "first-outfit-manifest.json",
 ]);
 const FAMILY_MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
-const USER_SETTINGS_NAME = "rinne-legacy-renderer.json";
+
 const CHANNELS = Object.freeze({
   status: "rinne-legacy:status",
   catalog: "rinne-legacy:load-catalog",
@@ -168,12 +169,7 @@ interface RinneLegacyRuntimeConfiguration {
 }
 
 function loadRinneLegacyUserSettings(): RinneLegacyUserSettings {
-  const configuredSettingsPath =
-    process.env.RINNE_LEGACY_SETTINGS_PATH?.trim() ||
-    process.env.RINNE_RENDERER_SETTINGS_PATH?.trim();
-  const settingsPath =
-    configuredSettingsPath ||
-    resolve(app.getPath("userData"), USER_SETTINGS_NAME);
+  const settingsPath = resolveRendererSettingsPath(() => app.getPath("userData"));
   try {
     const parsed: unknown = JSON.parse(readFileSync(settingsPath, "utf8"));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -472,7 +468,7 @@ class RinneLegacyAssetSource {
 
 export function registerRinneLegacyIpc(
   expectedSender: WebContents,
-): () => void {
+) {
   let configuration = loadRinneLegacyRuntimeConfiguration();
   const offlineAcceptance =
     !app.isPackaged &&
@@ -570,12 +566,10 @@ export function registerRinneLegacyIpc(
       ? source.loadCustomOutfit()
       : null;
   });
-  ipcMain.handle(CHANNELS.refresh, async (
-    event,
+  const useCandidateSource = async (
+    candidate: RinneLegacyRuntimeConfiguration,
     emotion?: string,
   ): Promise<RinneLegacyStatus> => {
-    assertSender(event);
-    const candidate = loadRinneLegacyRuntimeConfiguration();
     const candidateSource = await createCandidateSource(candidate, emotion);
     // Commit the new source only after every manifest and required asset has
     // passed the same validation used during startup. A failed refresh leaves
@@ -586,14 +580,31 @@ export function registerRinneLegacyIpc(
       ...candidateSource.status(),
       offlineAcceptance,
     };
+  };
+
+  ipcMain.handle(CHANNELS.refresh, async (event, emotion?: string) => {
+    assertSender(event);
+    return useCandidateSource(loadRinneLegacyRuntimeConfiguration(), emotion);
   });
 
-  return () => {
-    ipcMain.removeHandler(CHANNELS.status);
-    ipcMain.removeHandler(CHANNELS.catalog);
-    ipcMain.removeHandler(CHANNELS.portrait);
-    ipcMain.removeHandler(CHANNELS.overlay);
-    ipcMain.removeHandler(CHANNELS.customOutfit);
-    ipcMain.removeHandler(CHANNELS.refresh);
+  return {
+    async refreshForFirstRun(): Promise<void> {
+      // The window can register these handlers before the backend saves the outfit.
+      const candidate = loadRinneLegacyRuntimeConfiguration();
+      if (candidate.rendererMode !== "rinne") {
+        configuration = candidate;
+        sourcePromise = null;
+        return;
+      }
+      await useCandidateSource(candidate);
+    },
+    dispose() {
+      ipcMain.removeHandler(CHANNELS.status);
+      ipcMain.removeHandler(CHANNELS.catalog);
+      ipcMain.removeHandler(CHANNELS.portrait);
+      ipcMain.removeHandler(CHANNELS.overlay);
+      ipcMain.removeHandler(CHANNELS.customOutfit);
+      ipcMain.removeHandler(CHANNELS.refresh);
+    },
   };
 }

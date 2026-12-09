@@ -6,8 +6,10 @@ import { wsService, type MessageEvent } from '@/services/websocket-service';
 import { useAiState } from '@/context/ai-state-context';
 import { audioTaskQueue } from '@/utils/task-queue';
 import { getLastSelectedRinneEmotion } from '@/services/rinne-legacy-renderer-bridge';
+import { outfitReady } from '@/utils/outfit-ready';
 
 export interface RinneOutfitProfile {
+  ready?: boolean;
   profile_id: string;
   menu_label: string;
   group: 'game' | 'custom';
@@ -68,6 +70,8 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
 
   const requestSwitch = useCallback((profileId: string) => {
     if (!available || isSwitching || profileId === currentProfileRef.current) return;
+    const profile = profiles.find((item) => item.profile_id === profileId);
+    if (profile && !outfitReady(profile)) return;
     const busy = aiState !== 'idle' || backendSynthComplete || audioTaskQueue.hasTask();
     if (busy) {
       setPendingProfileId(profileId);
@@ -79,7 +83,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
       return;
     }
     beginSwitch(profileId);
-  }, [aiState, available, backendSynthComplete, beginSwitch, isSwitching]);
+  }, [aiState, available, backendSynthComplete, beginSwitch, isSwitching, profiles]);
 
   useEffect(() => {
     if (!pendingProfileId || isSwitching) return undefined;

@@ -95,6 +95,12 @@ interface VADState {
   /** Toggle the manual F8 segment state */
   toggleManualCapture: () => Promise<void>;
 
+  toggleDictation: () => Promise<void>;
+  registerDictationSink: (sink: (text: string) => void) => () => void;
+  subscribeAudioLevel: (listener: (level: number) => void) => () => void;
+  manualCaptureStarting: boolean;
+  manualTranscriptionInFlight: boolean;
+
   /** Handle a completed manual transcription from the backend */
   handleManualTranscription: (segmentId: string, text: string) => void;
 }
@@ -139,31 +145,18 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
   const [micOn, setMicOn] = useLocalStorage("micOn", DEFAULT_VAD_STATE.micOn);
   const micDesiredOnRef = useRef(micOn);
   const vadInitializationRef = useRef<Promise<void> | null>(null);
-  const [autoStopMic, setAutoStopMicState] = useLocalStorage(
-    "autoStopMic",
-    DEFAULT_VAD_STATE.autoStopMic,
-  );
-  const autoStopMicRef = useRef(autoStopMic);
-  const [manualInputMode, setManualInputModeState] = useLocalStorage(
-    "manualInputMode",
-    DEFAULT_VAD_STATE.manualInputMode,
-  );
-  const manualInputModeRef = useRef(manualInputMode);
+  // These product settings are fixed, regardless of older localStorage values.
+  const autoStopMic = false;
+  const autoStopMicRef = useRef(false);
+  const manualInputMode = true;
+  const manualInputModeRef = useRef(true);
   const [settings, setSettings] = useLocalStorage<VADSettings>(
-    "vadSettings",
-    DEFAULT_VAD_SETTINGS,
+    "vadSettings", DEFAULT_VAD_SETTINGS,
   );
-  const [autoStartMicOn, setAutoStartMicOnState] = useLocalStorage(
-    "autoStartMicOn",
-    DEFAULT_VAD_STATE.autoStartMicOn,
-  );
-  const autoStartMicRef = useRef(autoStartMicOn);
-  const [autoStartMicOnConvEnd, setAutoStartMicOnConvEndState] =
-    useLocalStorage(
-      "autoStartMicOnConvEnd",
-      DEFAULT_VAD_STATE.autoStartMicOnConvEnd,
-    );
-  const autoStartMicOnConvEndRef = useRef(autoStartMicOnConvEnd);
+  const autoStartMicOn = false;
+  const autoStartMicRef = useRef(false);
+  const autoStartMicOnConvEnd = false;
+  const autoStartMicOnConvEndRef = useRef(false);
 
   // Force update mechanism for ref updates
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
@@ -195,6 +188,30 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
   const manualSegmentIdRef = useRef<string | null>(null);
   const manualPendingTextRef = useRef<string[]>([]);
   const manualSessionPreviousStateRef = useRef<AiState | null>(null);
+  const manualCaptureStartingRef = useRef(false);
+  const manualDestinationRef = useRef<"chat" | "dictation" | null>(null);
+  const transcriptionDestinationRef = useRef<"chat" | "dictation" | null>(null);
+  const queuedDestinationRef = useRef<"chat" | "dictation" | null>(null);
+  const dictationSinkRef = useRef<{ receive: (text: string) => void } | null>(null);
+  const bufferedDictationRef = useRef<string[]>([]);
+  const audioLevelListenersRef = useRef(new Set<(level: number) => void>());
+
+  const registerDictationSink = useCallback((receive: (text: string) => void) => {
+    const entry = { receive };
+    dictationSinkRef.current = entry;
+    const buffered = bufferedDictationRef.current.splice(0);
+    buffered.forEach((text) => receive(text));
+    return () => {
+      if (dictationSinkRef.current === entry) dictationSinkRef.current = null;
+    };
+  }, []);
+
+  const subscribeAudioLevel = useCallback((listener: (level: number) => void) => {
+    audioLevelListenersRef.current.add(listener);
+    return () => { audioLevelListenersRef.current.delete(listener); };
+  }, []);
+
+  const manualStartGenerationRef = useRef(0);
   const [manualStateVersion, forceManualUpdate] = useReducer((x) => x + 1, 0);
 
   // Update refs when dependencies change
@@ -318,8 +335,14 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     if (manualInputModeRef.current) {
       if (manualCaptureActiveRef.current) {
         manualAudioBufferRef.current.push(frame.slice());
+        // Audio frames never schedule React renders. Waveforms subscribe directly.
+        let energy = 0;
+        for (const sample of frame) energy += Number.isFinite(sample) ? sample * sample : 0;
+        const rms = frame.length ? Math.sqrt(energy / frame.length) : 0;
+        const level = Math.min(1, Math.max(0, Math.sqrt(rms) * 2.5));
+        audioLevelListenersRef.current.forEach((listener) => listener(level));
         if (probs.isSpeech > previousTriggeredProbabilityRef.current) {
-          setPreviousTriggeredProbability(probs.isSpeech);
+          previousTriggeredProbabilityRef.current = probs.isSpeech;
         }
       }
       return;
@@ -363,7 +386,7 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
 
     // Restore previous AI state and show helpful misfire message
     setAiStateRef.current(previousAiStateRef.current);
-    setSubtitleTextRef.current(t("error.vadMisfire"));
+    setSubtitleTextRef.current(t("error.vadMisfire"), 'system');
   }, [t]);
 
   /**
@@ -459,6 +482,7 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
   }, [t]);
 
   const closeMic = useCallback(() => {
+    manualStartGenerationRef.current += 1;
     console.log("Stopping microphone input");
     micDesiredOnRef.current = false;
 
@@ -476,6 +500,8 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     isProcessingRef.current = false;
     manualCaptureActiveRef.current = false;
     manualCaptureQueuedRef.current = false;
+    queuedDestinationRef.current = null;
+    manualDestinationRef.current = null;
     manualAudioBufferRef.current = [];
     forceManualUpdate();
 
@@ -490,6 +516,8 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const destination = manualDestinationRef.current || "chat";
+    manualDestinationRef.current = null;
     manualCaptureActiveRef.current = false;
     isProcessingRef.current = false;
     const audio = concatManualAudio(manualAudioBufferRef.current);
@@ -500,6 +528,7 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     if (audio.length === 0) {
       manualSegmentIdRef.current = null;
       manualSessionPreviousStateRef.current = null;
+      transcriptionDestinationRef.current = null;
       setAiStateRef.current("idle");
       forceManualUpdate();
       if (closeMicAfter) closeMic();
@@ -509,6 +538,7 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     const segmentId = makeManualSegmentId();
     manualSegmentIdRef.current = segmentId;
     manualTranscriptionInFlightRef.current = true;
+    transcriptionDestinationRef.current = destination;
     setAiStateRef.current("recognizing");
     forceManualUpdate();
 
@@ -519,35 +549,60 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     }
   }, [closeMic, setPreviousTriggeredProbability]);
 
-  const startManualCapture = useCallback(async () => {
+  const startManualCapture = useCallback(async (destination: "chat" | "dictation" = "chat") => {
     if (!manualInputModeRef.current) return;
 
     if (manualTranscriptionInFlightRef.current) {
       manualCaptureQueuedRef.current = true;
+      queuedDestinationRef.current = destination;
       forceManualUpdate();
       return;
     }
 
-    if (!micDesiredOnRef.current) {
-      await startMic();
-      if (!micDesiredOnRef.current) return;
-    }
-
-    manualAudioBufferRef.current = [];
-    manualSegmentIdRef.current = null;
-    manualCaptureActiveRef.current = true;
-    if (manualSessionPreviousStateRef.current === null) {
-      manualSessionPreviousStateRef.current = aiStateRef.current;
-    }
-    previousAiStateRef.current = manualSessionPreviousStateRef.current;
-    isProcessingRef.current = false;
-    vadRef.current?.start();
-    setPreviousTriggeredProbability(0);
-    setAiStateRef.current("listening");
+    if (manualCaptureStartingRef.current || manualCaptureActiveRef.current) return;
+    manualCaptureStartingRef.current = true;
+    manualDestinationRef.current = destination;
     forceManualUpdate();
+    const generation = manualStartGenerationRef.current;
+    try {
+      if (generation !== manualStartGenerationRef.current) return;
+
+      if (!micDesiredOnRef.current || !vadRef.current) {
+        await startMic();
+        if (!micDesiredOnRef.current) return;
+      }
+
+      manualAudioBufferRef.current = [];
+      manualSegmentIdRef.current = null;
+      manualCaptureActiveRef.current = true;
+      if (manualSessionPreviousStateRef.current === null) {
+        manualSessionPreviousStateRef.current = aiStateRef.current;
+      }
+      previousAiStateRef.current = manualSessionPreviousStateRef.current;
+      isProcessingRef.current = false;
+      vadRef.current?.start();
+      setPreviousTriggeredProbability(0);
+      setAiStateRef.current("listening");
+      forceManualUpdate();
+    } finally {
+      manualCaptureStartingRef.current = false;
+      if (!manualCaptureActiveRef.current) manualDestinationRef.current = null;
+      forceManualUpdate();
+    }
   }, [setPreviousTriggeredProbability, startMic]);
 
-  const finalizeManualText = useCallback(async (text: string) => {
+  const finalizeManualText = useCallback(async (text: string, destination: "chat" | "dictation" = "chat") => {
+    if (destination === "dictation") {
+      manualSessionPreviousStateRef.current = null;
+      const recognized = text.trim();
+      if (recognized) {
+        const sink = dictationSinkRef.current;
+        if (sink) sink.receive(recognized);
+        else bufferedDictationRef.current.push(recognized);
+      }
+      setAiStateRef.current(recognized ? "waiting" : "idle");
+      return;
+    }
     const trimmedText = text.trim();
     manualPendingTextRef.current = [];
     manualSessionPreviousStateRef.current = null;
@@ -558,7 +613,12 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     }
 
     setAiStateRef.current("thinking-speaking");
-    await sendTextInputRef.current(trimmedText);
+    try {
+      await sendTextInputRef.current(trimmedText);
+    } catch (error) {
+      setSubtitleTextRef.current(error instanceof Error ? error.message : '语音消息尚未确认送达。', 'system');
+      setAiStateRef.current('idle');
+    }
   }, []);
 
   const handleManualTranscription = useCallback((segmentId: string, text: string) => {
@@ -569,8 +629,20 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const destination = transcriptionDestinationRef.current || "chat";
+    transcriptionDestinationRef.current = null;
     manualTranscriptionInFlightRef.current = false;
     manualSegmentIdRef.current = null;
+    const nextDestination = queuedDestinationRef.current || "chat";
+    queuedDestinationRef.current = null;
+    if (destination === "dictation") {
+      const shouldContinue = manualCaptureQueuedRef.current;
+      manualCaptureQueuedRef.current = false;
+      void finalizeManualText(text, "dictation");
+      forceManualUpdate();
+      if (shouldContinue) void startManualCapture(nextDestination);
+      return;
+    }
     if (text.trim()) {
       manualPendingTextRef.current.push(text.trim());
     }
@@ -579,13 +651,14 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     manualCaptureQueuedRef.current = false;
     forceManualUpdate();
 
-    if (shouldContinue) {
+    if (shouldContinue && nextDestination === "chat") {
       void startManualCapture();
       return;
     }
 
     const finalText = manualPendingTextRef.current.join("\n");
     void finalizeManualText(finalText);
+    if (shouldContinue) void startManualCapture(nextDestination);
   }, [finalizeManualText, startManualCapture]);
 
   const toggleManualCapture = useCallback(async () => {
@@ -593,6 +666,7 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
 
     if (manualTranscriptionInFlightRef.current) {
       manualCaptureQueuedRef.current = true;
+      queuedDestinationRef.current = "chat";
       forceManualUpdate();
       return;
     }
@@ -602,6 +676,17 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     } else {
       await startManualCapture();
     }
+  }, [finishManualCapture, startManualCapture]);
+
+  const toggleDictation = useCallback(async () => {
+    if (manualTranscriptionInFlightRef.current) {
+      manualCaptureQueuedRef.current = true;
+      queuedDestinationRef.current = "dictation";
+      forceManualUpdate();
+      return;
+    }
+    if (manualCaptureActiveRef.current) await finishManualCapture();
+    else await startManualCapture("dictation");
   }, [finishManualCapture, startManualCapture]);
 
   /**
@@ -630,32 +715,11 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
   /**
    * Set Auto stop mic state
    */
-  const setAutoStopMic = useCallback((value: boolean) => {
-    autoStopMicRef.current = value;
-    setAutoStopMicState(value);
-    forceUpdate();
-  }, []);
-
-  const setAutoStartMicOn = useCallback((value: boolean) => {
-    autoStartMicRef.current = value;
-    setAutoStartMicOnState(value);
-    forceUpdate();
-  }, []);
-
-  const setAutoStartMicOnConvEnd = useCallback((value: boolean) => {
-    autoStartMicOnConvEndRef.current = value;
-    setAutoStartMicOnConvEndState(value);
-    forceUpdate();
-  }, []);
-
-  const setManualInputMode = useCallback((value: boolean) => {
-    if (manualCaptureActiveRef.current || manualTranscriptionInFlightRef.current) {
-      return;
-    }
-    manualInputModeRef.current = value;
-    setManualInputModeState(value);
-    forceManualUpdate();
-  }, []);
+  // Legacy callers can still call these setters, but cannot re-enable automatic capture.
+  const setAutoStopMic = useCallback((_value: boolean) => {}, []);
+  const setAutoStartMicOn = useCallback((_value: boolean) => {}, []);
+  const setAutoStartMicOnConvEnd = useCallback((_value: boolean) => {}, []);
+  const setManualInputMode = useCallback((_value: boolean) => {}, []);
 
   // Memoized context value
   const contextValue = useMemo(
@@ -676,8 +740,13 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
       setAutoStartMicOnConvEnd,
       manualInputMode: manualInputModeRef.current,
       setManualInputMode,
-      manualCaptureActive: manualCaptureActiveRef.current,
-      manualCaptureQueued: manualCaptureQueuedRef.current,
+      get manualCaptureActive() { return manualCaptureActiveRef.current; },
+      get manualCaptureQueued() { return manualCaptureQueuedRef.current; },
+      get manualCaptureStarting() { return manualCaptureStartingRef.current; },
+      get manualTranscriptionInFlight() { return manualTranscriptionInFlightRef.current; },
+      toggleDictation,
+      registerDictationSink,
+      subscribeAudioLevel,
       toggleManualCapture,
       handleManualTranscription,
     }),

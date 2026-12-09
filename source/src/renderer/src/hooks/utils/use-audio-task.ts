@@ -38,7 +38,7 @@ interface AudioTaskOptions {
 export const useAudioTask = () => {
   const { t } = useTranslation();
   const { aiState, backendSynthComplete, setBackendSynthComplete } = useAiState();
-  const { setSubtitleText } = useSubtitle();
+  const { appendSubtitleText } = useSubtitle();
   const { appendResponse, appendAIMessage } = useChatHistory();
   const { sendMessage } = useWebSocket();
   const { setExpression } = useLive2DExpression();
@@ -47,7 +47,7 @@ export const useAudioTask = () => {
   // State refs to avoid stale closures
   const stateRef = useRef({
     aiState,
-    setSubtitleText,
+    appendSubtitleText,
     appendResponse,
     appendAIMessage,
   });
@@ -56,7 +56,7 @@ export const useAudioTask = () => {
 
   stateRef.current = {
     aiState,
-    setSubtitleText,
+    appendSubtitleText,
     appendResponse,
     appendAIMessage,
   };
@@ -74,7 +74,7 @@ export const useAudioTask = () => {
   const handleAudioPlayback = (options: AudioTaskOptions): Promise<void> => new Promise((resolve) => {
     const {
       aiState: currentAiState,
-      setSubtitleText: updateSubtitle,
+      appendSubtitleText: updateSubtitle,
       appendResponse: appendText,
       appendAIMessage: appendAI,
     } = stateRef.current;

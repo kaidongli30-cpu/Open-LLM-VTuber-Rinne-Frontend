@@ -19,7 +19,7 @@ function BrowserPlaceholder() {
       gap={2}
     >
       <FiGlobe size={24} />
-      <Text color="whiteAlpha.600" fontSize="sm" textAlign="center">
+      <Text color="rinne.muted" fontSize="sm" textAlign="center">
         {t('sidebar.noBrowserSession')}
       </Text>
     </Box>
@@ -38,12 +38,13 @@ function BrowserPanel(): JSX.Element {
     <Box {...sidebarStyles.browserPanel.container}>
       <Box {...sidebarStyles.browserPanel.header}>
         {browserViewData && (
-          <Text fontSize="sm" color="blue.300">{t('sidebar.browserSession')}</Text>
+          <Text fontSize="sm" color="rinne.accent">{t('sidebar.browserSession')}</Text>
         )}
       </Box>
 
       <Tooltip
         showArrow
+        contentProps={{ bg: 'rinne.surface', color: 'rinne.ink', borderRadius: 'rinne.control', boxShadow: '0 0 0 1px var(--chakra-colors-rinne-line)' }}
         content={
           browserViewData
             ? "Interactive browser view"

@@ -36,22 +36,6 @@ export const canvasStyles = {
       pointerEvents: 'auto',
     },
   },
-  subtitle: {
-    container: {
-      backgroundColor: 'rgba(0, 0, 0, 0.7)',
-      padding: '15px 30px',
-      borderRadius: '12px',
-      minWidth: '60%',
-      maxWidth: '95%',
-    },
-    text: {
-      color: 'white',
-      fontSize: '1.5rem',
-      textAlign: 'center',
-      lineHeight: '1.4',
-      whiteSpace: 'pre-wrap',
-    },
-  },
   wsStatus: {
     container: {
       position: 'relative',

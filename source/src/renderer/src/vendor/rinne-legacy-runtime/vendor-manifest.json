@@ -5,16 +5,18 @@
   "contains_game_assets": false,
   "files": {
     "bundle-loader.mjs": "c6231ce0edee604ae25c083553943795164360729e79eb3b260ebaa23b322a22",
-    "desktop-runtime.mjs": "f82c8d25a9e450ea4c9262b75210942190af761210a77ce26250138fabf8b3d9",
+    "desktop-runtime.mjs": "6d658f7087cda37ec1e768c435dbeb0d604f5f1028f300f631ccf0088f071003",
     "desktop-stability.mjs": "0d36ad92e880096df6479f9c78e57734b528f3fc1f5f3bd68a291b22752f389b",
     "dynamic-bundle-loader.mjs": "e95dcdbc0b2c1e1ded09e6b9b9223f754ffa32e181d301a835046e9cfee89282",
     "eye-dynamic-loader.mjs": "13e8ecb60b9ec86f67593eefa98f164477c83f1e6a6f8b85a9455998895c02b7",
     "first-outfit-loader.mjs": "5611cef05fd4a3d261d7d7537f82424ab82bee24309c0daf9977879f391969d7",
+    "idle-motion-render.mjs": "8dd05dc152a9cf238c0fbd8e3a46f245fd7afa1943c51f4c199d5c0a39331059",
+    "idle-motion.mjs": "28f95a414aff470a6818d45494c4cac0c532288503a23fe59b2444dcfab2ef1d",
     "outfit-loader.mjs": "a22341082cf7fdbe727a58a796edbe1a8c9a8e8c572d72465171ffdb61ff1b14",
     "runtime-control-loader.mjs": "4b91a2ce2c89073510b3d0c565d7e3f69a07d12bc66fb45f15508e1691ef9bb3",
-    "spirit-desktop-runtime.mjs": "9fc155273f099e643d186b239d2d1658d1c38fa954058edc958b224cad4547b3",
+    "spirit-desktop-runtime.mjs": "f7e8a9d76e8ffc239524ccc76dee9805e5bc9fe0a1552a1b7643759956bc7b6b",
     "spirit-expression-loader.mjs": "937fc901493ba62f69616eeb5d4f92b0d9dd75d3469a9db341adcca2d9daadd4",
-    "timeline-loader.mjs": "6ec2202d93386817207b72ca3a66fef317557f135e60369d2e2ba5674825f08b",
-    "webgl2-renderer.mjs": "16d4e04b6e1688d5f67e28c4e8d2fd28bf190484aef847050c00b90867d7cdda"
+    "timeline-loader.mjs": "ae6d4bb555f85fff5cbc4fe1797ccddc810bdcb96cb0f9a5bcd9e3305cf9c59b",
+    "webgl2-renderer.mjs": "9a5948ed06529c9ff62021cf53d32d0c18d3c628f576f1486efd994a7d52502a"
   }
 }

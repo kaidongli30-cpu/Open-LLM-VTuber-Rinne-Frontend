@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive2DConfig } from "@/context/live2d-config-context";
 import { useMode } from "@/context/mode-context";
 import { useDraggable } from "@/hooks/electron/use-draggable";
+import { PortraitHitArea, usePortraitHitArea } from "./portrait-hit-area";
+import type { PortraitHitTransition } from "./portrait-hit-handoff";
 import { useForceIgnoreMouse } from "@/hooks/utils/use-force-ignore-mouse";
 import { registerRinneLegacyRendererDriver } from "@/services/rinne-legacy-renderer-bridge";
 import { RinneSpiritDressDesktopRuntime } from "@/vendor/rinne-legacy-runtime/spirit-desktop-runtime.mjs";
@@ -10,6 +12,7 @@ interface RinneSpiritDressProps {
   canvasSize: number;
   outfitDisplayName: string;
   onFatal: (error: Error) => void;
+  hitTransition?: PortraitHitTransition;
 }
 
 const MIN_DISPLAY_SCALE = 0.25;
@@ -24,7 +27,9 @@ export function RinneSpiritDress({
   canvasSize,
   outfitDisplayName,
   onFatal,
+  hitTransition,
 }: RinneSpiritDressProps) {
+  const idleMotionGroupRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const mouthCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -32,6 +37,8 @@ export function RinneSpiritDress({
   const scaleRef = useRef(1);
   const [displayScale, setDisplayScale] = useState(1);
   const { mode } = useMode();
+  const isPet = mode === "pet";
+  const { hitAreaRef, updateHitArea } = usePortraitHitArea(isPet, hitTransition);
   const { modelInfo } = useLive2DConfig();
   const { forceIgnoreMouse } = useForceIgnoreMouse();
   const {
@@ -40,15 +47,21 @@ export function RinneSpiritDress({
     handlePointerDown,
     handlePointerEnter,
     handlePointerLeave,
-  } = useDraggable({ componentId: "rinne-spirit-dress-avatar" });
-  const isPet = mode === "pet";
+  } = useDraggable({ componentId: "rinne-spirit-dress-avatar", hitAreaRef });
 
   useEffect(() => {
+    const idleMotionGroup = idleMotionGroupRef.current;
     const canvas = canvasRef.current;
     const mouthCanvas = mouthCanvasRef.current;
     const overlayCanvas = overlayCanvasRef.current;
     const api = window.api?.rinneLegacy;
-    if (!canvas || !mouthCanvas || !overlayCanvas || !api) {
+    if (
+      !idleMotionGroup ||
+      !canvas ||
+      !mouthCanvas ||
+      !overlayCanvas ||
+      !api
+    ) {
       onFatal(new Error("Rinne spirit Electron bridge is unavailable"));
       return undefined;
     }
@@ -66,6 +79,14 @@ export function RinneSpiritDress({
       // The main process verifies all 7 portrait bundles and 3 accepted
       // overlays against the approved manifest before returning their bytes.
       preverifiedAssetSource: true,
+      onIdleMotion: (scaleY) => {
+        if (cancelled) return;
+        idleMotionGroup.style.transform =
+          scaleY === 1 ? "" : `scaleY(${scaleY})`;
+      },
+      onFrame: () => {
+        if (!cancelled) updateHitArea(canvas, overlayCanvas);
+      },
       onFatal: (error) => {
         if (!cancelled) onFatal(error);
       },
@@ -96,11 +117,12 @@ export function RinneSpiritDress({
 
     return () => {
       cancelled = true;
+      idleMotionGroup.style.transform = "";
       unregisterDriver();
       runtime.dispose();
       runtimeRef.current = null;
     };
-  }, [canvasSize, onFatal]);
+  }, [canvasSize, onFatal, updateHitArea]);
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -141,6 +163,11 @@ export function RinneSpiritDress({
     return () => element.removeEventListener("wheel", handleWheel);
   }, [elementRef, handleWheel]);
 
+  const leavePortrait = () => {
+    runtimeRef.current?.setPointer(0, 0);
+    handlePointerLeave();
+  };
+
   return (
     <div
       ref={elementRef}
@@ -158,11 +185,8 @@ export function RinneSpiritDress({
         cursor: isDragging ? "grabbing" : "grab",
       }}
       onPointerDown={handlePointerDown}
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={() => {
-        runtimeRef.current?.setPointer(0, 0);
-        handlePointerLeave();
-      }}
+      onPointerEnter={isPet ? undefined : handlePointerEnter}
+      onPointerLeave={isPet ? undefined : leavePortrait}
       onPointerMove={handlePointerMove}
       onContextMenu={handleContextMenu}
     >
@@ -175,44 +199,62 @@ export function RinneSpiritDress({
           transformOrigin: "50% 100%",
           transition: "transform 120ms ease-out",
           clipPath: INTERACTION_CLIP_PATH,
-          pointerEvents: isPet && forceIgnoreMouse ? "none" : "auto",
+          pointerEvents: isPet ? "none" : "auto",
           cursor: isDragging ? "grabbing" : "grab",
         }}
       >
-        <canvas
-          ref={canvasRef}
-          width={canvasSize}
-          height={canvasSize}
-          style={{ display: "block", width: "100%", height: "100%" }}
-        />
-        <canvas
-          ref={overlayCanvasRef}
-          width={canvasSize}
-          height={canvasSize}
-          aria-label="Rinne spirit approved expression overlay"
+        <div
+          ref={idleMotionGroupRef}
           style={{
-            position: "absolute",
-            inset: 0,
-            display: "none",
+            position: "relative",
             width: "100%",
             height: "100%",
-            pointerEvents: "none",
+            transformOrigin: "50% 100%",
           }}
-        />
-        <canvas
-          ref={mouthCanvasRef}
-          width={canvasSize}
-          height={canvasSize}
-          aria-label="Rinne spirit approved mouth override"
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "none",
-            width: "100%",
-            height: "100%",
-            pointerEvents: "none",
-          }}
-        />
+        >
+          <canvas
+            ref={canvasRef}
+            width={canvasSize}
+            height={canvasSize}
+            style={{ display: "block", width: "100%", height: "100%" }}
+          />
+          <canvas
+            ref={overlayCanvasRef}
+            width={canvasSize}
+            height={canvasSize}
+            aria-label="Rinne spirit approved expression overlay"
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "none",
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none",
+            }}
+          />
+          <canvas
+            ref={mouthCanvasRef}
+            width={canvasSize}
+            height={canvasSize}
+            aria-label="Rinne spirit approved mouth override"
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "none",
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none",
+            }}
+          />
+          {isPet && (
+            <PortraitHitArea
+              hitAreaRef={hitAreaRef}
+              disabled={forceIgnoreMouse}
+              onEnter={handlePointerEnter}
+              onLeave={leavePortrait}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

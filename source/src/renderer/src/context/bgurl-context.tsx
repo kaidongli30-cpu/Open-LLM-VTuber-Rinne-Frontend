@@ -1,8 +1,8 @@
 import {
-  createContext, useMemo, useContext, useState, useCallback,
+  createContext, useMemo, useContext, useState, useCallback, useEffect,
 } from 'react';
 import { useLocalStorage } from '@/hooks/utils/use-local-storage';
-import { useWebSocket } from './websocket-context';
+import { rendererBackendUrls, resolveBackgroundUrl } from '@/utils/backend-urls';
 
 /**
  * Background file interface
@@ -41,14 +41,18 @@ const BgUrlContext = createContext<BgUrlContextState | null>(null);
  * @param {React.ReactNode} props.children - Child components
  */
 export function BgUrlProvider({ children }: { children: React.ReactNode }) {
-  const { baseUrl } = useWebSocket();
+  const { baseUrl } = rendererBackendUrls();
   const DEFAULT_BACKGROUND = `${baseUrl}/bg/ceiling-window-room-night.jpeg`;
 
   // Local storage for persistent background URL
-  const [backgroundUrl, setBackgroundUrl] = useLocalStorage<string>(
+  const [storedBackgroundUrl, setBackgroundUrl] = useLocalStorage<string>(
     'backgroundUrl',
     DEFAULT_BACKGROUND,
   );
+  const backgroundUrl = resolveBackgroundUrl(storedBackgroundUrl, baseUrl);
+  useEffect(() => {
+    if (backgroundUrl !== storedBackgroundUrl) setBackgroundUrl(backgroundUrl);
+  }, [backgroundUrl, storedBackgroundUrl, setBackgroundUrl]);
 
   // State for background files list
   const [backgroundFiles, setBackgroundFiles] = useState<BackgroundFile[]>([]);

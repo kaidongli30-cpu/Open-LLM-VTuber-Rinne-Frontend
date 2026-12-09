@@ -12,6 +12,10 @@ export interface RinneSpiritDressDesktopRuntimeOptions {
   width?: number;
   height?: number;
   preverifiedAssetSource?: boolean;
+  idleMotion?: "off" | "light" | "medium" | "strong";
+  /** Receives the bottom-anchored body scale after each draw with idle motion enabled. */
+  onIdleMotion?: (scaleY: number) => void;
+  onFrame?: () => void;
   onFatal?: (error: Error) => void;
 }
 

@@ -7,6 +7,7 @@ files:
   - 'dist/**/*'
   - 'out/**/*'
   - 'resources/**/*'
+  - '!resources/installer.nsh'
   - '!**/.vscode/*'
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
@@ -15,17 +16,28 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+extraResources:
+  - from: resources/7zip/7z.exe
+    to: 7zip/7z.exe
+  - from: resources/7zip/7z.dll
+    to: 7zip/7z.dll
+  - from: resources/7zip/License.txt
+    to: 7zip/License.txt
+  - from: resources/rinne-runtime-manifest.json
+    to: rinne-runtime-manifest.json
 win:
   executableName: open-llm-vtuber-electron
   icon: resources/icon.ico
-  target:
-    - nsis
 nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  allowElevation: false
+  installerLanguages: [zh_CN]
+  language: '2052'
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
-  oneClick: false
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   differentialPackage: false
 mac:

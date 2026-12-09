@@ -4,103 +4,65 @@ interface FooterStyles {
   container: (isCollapsed: boolean) => SystemStyleObject
   toggleButton: SystemStyleObject
   actionButton: SystemStyleObject
+  sendButton: SystemStyleObject
+  capsule: SystemStyleObject & { css?: SystemStyleObject }
   input: SystemStyleObject
-  attachButton: SystemStyleObject
 }
-
 interface AIIndicatorStyles {
   container: SystemStyleObject
   text: SystemStyleObject
 }
 
-export const footerStyles: {
-  footer: FooterStyles
-  aiIndicator: AIIndicatorStyles
-} = {
+export const footerStyles: { footer: FooterStyles; aiIndicator: AIIndicatorStyles } = {
   footer: {
     container: (isCollapsed) => ({
-      bg: isCollapsed ? 'transparent' : 'gray.800',
-      borderTopRadius: isCollapsed ? 'none' : 'lg',
-      transform: isCollapsed ? 'translateY(calc(100% - 24px))' : 'translateY(0)',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      height: '100%',
+      bg: isCollapsed ? 'transparent' : 'rinne.bg',
+      borderTopRadius: isCollapsed ? 'none' : 'rinne.card',
+      fontFamily: 'body',
       position: 'relative',
-      overflow: isCollapsed ? 'visible' : 'hidden',
-      pb: '4',
+      overflow: 'visible',
     }),
     toggleButton: {
       height: '24px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      cursor: 'pointer',
-      color: 'whiteAlpha.700',
-      _hover: { color: 'white' },
-      bg: 'transparent',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      cursor: 'pointer', color: 'rinne.muted',
+      _hover: { color: 'rinne.accent' }, bg: 'transparent',
+      transition: 'transform 0.2s',
     },
     actionButton: {
-      borderRadius: '10px',
-      width: '40px',
-      height: '40px',
-      minW: '40px',
+      borderRadius: 'rinne.pill',
+      width: '40px', height: '40px', minW: '40px', flexShrink: 0,
+    },
+    sendButton: {
+      width: '40px', height: '40px', minW: '40px', flexShrink: 0,
+      borderRadius: 'rinne.pill', bg: 'rinne.accent', color: 'rinne.surface',
+      _hover: { bg: 'rinne.accentHover' },
+    },
+    capsule: {
+      minH: '52px', width: '100%',
+      p: '5px', gap: '1', alignItems: 'flex-end',
+      border: '1px solid', borderColor: 'rinne.line',
+      borderRadius: '26px', bg: 'rinne.surface',
+      css: { '&:has(> textarea[data-multiline="true"])': { borderRadius: '16px' } },
     },
     input: {
-      bg: 'gray.700',
-      border: 'none',
-      height: '80px',
-      borderRadius: '12px',
-      fontSize: '18px',
-      pl: '12',
-      pr: '4',
-      color: 'whiteAlpha.900',
-      _placeholder: {
-        color: 'whiteAlpha.500',
-      },
-      _focus: {
-        border: 'none',
-        bg: 'gray.700',
-      },
-      resize: 'none',
-      minHeight: '80px',
-      maxHeight: '80px',
-      py: '0',
-      display: 'flex',
-      alignItems: 'center',
-      paddingTop: '28px',
-      lineHeight: '1.4',
-    },
-    attachButton: {
-      position: 'absolute',
-      left: '1',
-      top: '50%',
-      transform: 'translateY(-50%)',
-      color: 'whiteAlpha.700',
-      zIndex: 2,
-      _hover: {
-        bg: 'transparent',
-        color: 'white',
-      },
+      flex: 1, minW: '0', bg: 'transparent', color: 'rinne.ink',
+      border: 'none', outline: 'none', boxShadow: 'none',
+      borderRadius: '0', fontFamily: 'body', fontSize: '16px',
+      lineHeight: '24px', minH: '24px', height: '24px',
+      px: '2', py: '0', my: '8px', resize: 'none', overflowY: 'hidden',
+      _placeholder: { color: 'rinne.muted', opacity: 1 },
+      _focus: { outline: 'none', boxShadow: 'none' },
     },
   },
   aiIndicator: {
     container: {
-      bg: '#7C5CFF',
-      color: 'white',
-      width: '128px',
-      height: '30px',
-      borderRadius: '12px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
-      overflow: 'hidden',
+      bg: 'rinne.surface/82', color: 'rinne.ink',
+      borderRadius: 'rinne.pill', border: '1px solid', borderColor: 'rinne.line',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: '8px 16px', height: '38px', whiteSpace: 'nowrap',
+      fontFamily: 'body', fontSize: '14px', fontWeight: 'medium',
     },
-    text: {
-      fontSize: '12px',
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-    },
+    text: { fontSize: '14px', lineHeight: '20px' },
   },
 };

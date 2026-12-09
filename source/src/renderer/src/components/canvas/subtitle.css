@@ -1,0 +1,89 @@
+.live-dialogue {
+  --dialogue-inset: clamp(22px, 9%, 160px);
+  width: 100%;
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+
+.live-dialogue__nameplate {
+  width: min(48%, 420px);
+  min-width: 180px;
+  margin-left: max(0px, calc(var(--dialogue-inset) - 24px));
+  padding: 5px 24px 7px;
+  background: linear-gradient(90deg, transparent, rgba(105, 65, 128, .57) 12%, rgba(114, 80, 139, .47) 70%, transparent);
+}
+
+.live-dialogue__name {
+  color: #fff;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: .08em;
+  -webkit-text-stroke: 4px #b62e70;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 5px rgba(115, 24, 78, .35);
+}
+
+.live-dialogue__body {
+  position: relative;
+  isolation: isolate;
+  min-height: 104px;
+  padding: 16px var(--dialogue-inset) 20px;
+  background:
+    radial-gradient(ellipse at 14% 70%, rgba(255, 237, 173, .25), transparent 38%),
+    linear-gradient(180deg, rgba(246, 245, 255, 0), rgba(246, 245, 255, .57) 18%, rgba(237, 231, 249, .51) 80%, rgba(237, 231, 249, .08));
+}
+
+.live-dialogue__body::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .42;
+  background: url('./dialogue-circuit.svg') center bottom / 360px 160px repeat-x;
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+
+.dark .live-dialogue__body {
+  background: linear-gradient(180deg, transparent, rgba(39, 29, 48, .86) 18%, rgba(39, 29, 48, .86) 80%, transparent);
+}
+
+.dark .live-dialogue__body::before {
+  opacity: .24;
+}
+
+.live-dialogue__text {
+  max-height: max(80px, calc(100dvh - 265px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: .07em;
+  text-align: left;
+  text-indent: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: 2.5px #25212c;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px rgba(30, 20, 34, .3);
+}
+
+.live-dialogue__text p {
+  margin: 0;
+  text-indent: 0;
+}
+
+.live-dialogue__text p + p {
+  margin-top: .4em;
+}
+
+.live-dialogue--system .live-dialogue__body {
+  min-height: 80px;
+}
+
+@media (max-width: 480px) {
+  .live-dialogue { --dialogue-inset: 22px; }
+  .live-dialogue__nameplate { min-width: 160px; }
+}

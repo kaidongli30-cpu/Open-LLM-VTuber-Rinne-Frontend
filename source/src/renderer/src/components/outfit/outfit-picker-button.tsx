@@ -1,5 +1,7 @@
 import { Box, Button, IconButton, Text, VStack } from '@chakra-ui/react';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { outfitReady, outfitVisible } from '@/utils/outfit-ready';
 import { LuShirt } from 'react-icons/lu';
 import {
   PopoverBody,
@@ -18,6 +20,7 @@ interface OutfitPickerButtonProps {
 const PET_OUTFIT_POPOVER_COMPONENT_ID = 'outfit-picker-popover';
 
 export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
+  const { t } = useTranslation();
   const {
     available,
     profiles,
@@ -58,7 +61,7 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
   return (
     <PopoverRoot
       open={open}
-      positioning={{ placement: mode === 'pet' ? 'top-end' : 'top-start' }}
+      positioning={{ placement: mode === 'pet' ? 'top-end' : 'left-start' }}
       onOpenChange={(details) => {
         setOpen(details.open);
         if (details.open) refreshCatalog();
@@ -73,8 +76,14 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
           {...(mode === 'pet'
             ? inputSubtitleStyles.iconButton
             : footerStyles.footer.actionButton)}
-          bg={mode === 'window' ? 'purple.500' : undefined}
-          color={mode === 'window' ? 'white' : 'whiteAlpha.800'}
+          width={mode === 'window' ? '44px' : undefined}
+          height={mode === 'window' ? '44px' : undefined}
+          minW={mode === 'window' ? '44px' : undefined}
+          bg="rinne.surface/82"
+          borderRadius="rinne.pill"
+          boxShadow="inset 0 0 0 1px var(--chakra-colors-rinne-line)"
+          _hover={{ bg: 'rinne.blush', color: 'rinne.accentHover' }}
+          color="rinne.accent"
           _disabled={{ opacity: 1, cursor: 'not-allowed' }}
         >
           <LuShirt size={mode === 'window' ? 21 : 16} />
@@ -88,50 +97,55 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
         w="310px"
         maxW="calc(100vw - 24px)"
         overflow="hidden"
-        bg="gray.800"
-        color="white"
-        borderColor="whiteAlpha.300"
+        bg="rinne.surface"
+        borderRadius="rinne.card"
+        color="rinne.ink"
+        borderColor="rinne.line"
         zIndex={1500}
       >
         <PopoverBody p="3" display="flex" flexDirection="column" maxH="360px">
-          <Text fontWeight="semibold" mb="2">给凛祢换衣服</Text>
+          <Text fontFamily="heading" fontWeight="600" mb="2">给凛祢换衣服</Text>
           {!available && (
-            <Text fontSize="sm" color="whiteAlpha.600">后端连接后才能换装</Text>
+            <Text fontSize="sm" color="rinne.muted">后端连接后才能换装</Text>
           )}
           <Box minH="0" overflowY="auto" pr="1">
             {groups.map((group) => {
-              const items = profiles.filter((profile) => profile.group === group.id);
+              const items = profiles.filter((profile) => profile.group === group.id && outfitVisible(profile));
               if (items.length === 0) return null;
               return (
                 <Box key={group.id} mb="3">
-                  <Text fontSize="xs" color="whiteAlpha.600" mb="1">
+                  <Text fontSize="xs" color="rinne.muted" mb="1">
                     {group.label}
                   </Text>
                   <VStack align="stretch" gap="1">
                     {items.map((profile) => {
                       const current = profile.profile_id === currentProfileId;
+                      const ready = outfitReady(profile);
                       const pending = profile.profile_id === pendingProfileId;
                       return (
                         <Button
                           key={profile.profile_id}
                           size="xs"
                           variant={current || pending ? 'solid' : 'ghost'}
-                          colorPalette={pending ? 'orange' : 'purple'}
-                          color="pink.100"
+                          colorPalette="accent"
+                          bg={pending ? 'rinne.cream' : current ? 'rinne.blush' : 'transparent'}
+                          borderRadius="rinne.control"
+                          color="rinne.accent"
                           justifyContent="flex-start"
                           whiteSpace="normal"
                           height="auto"
                           minH="8"
                           py="1.5"
-                          disabled={current || isSwitching}
-                          _hover={{ bg: 'whiteAlpha.100', color: 'pink.100' }}
-                          _disabled={{ opacity: 1, color: 'pink.100', cursor: 'default' }}
+                          disabled={current || isSwitching || !ready}
+                          _hover={{ bg: 'rinne.blush', color: 'rinne.accentHover' }}
+                          _disabled={{ opacity: 1, color: 'rinne.accent', cursor: 'default',
+                            ...(!ready && !current ? { color: 'rinne.muted', cursor: 'not-allowed' } : {}) }}
                           onClick={() => {
                             closePopover();
                             requestSwitch(profile.profile_id);
                           }}
                         >
-                          {profile.menu_label}{current ? '（当前）' : pending ? '（已排队）' : ''}
+                          {profile.menu_label}{!ready ? t('outfit.notReady') : ''}{current ? '（当前）' : pending ? '（已排队）' : ''}
                         </Button>
                       );
                     })}

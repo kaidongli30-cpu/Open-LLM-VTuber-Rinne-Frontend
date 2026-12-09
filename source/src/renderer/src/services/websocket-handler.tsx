@@ -21,6 +21,8 @@ import { useLocalStorage } from '@/hooks/utils/use-local-storage';
 import { useGroup } from '@/context/group-context';
 import { useInterrupt } from '@/hooks/utils/use-interrupt';
 import { useBrowser } from '@/context/browser-context';
+import { requestOpenSettings } from '@/utils/open-settings-event';
+import { isDiaryMissingNotice, memoryNoticeDate } from '@/utils/memory-notice';
 
 function WebSocketHandler({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
@@ -29,7 +31,7 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
   const [baseUrl, setBaseUrl] = useLocalStorage<string>('baseUrl', defaultBaseUrl);
   const { aiState, setAiState, backendSynthComplete, setBackendSynthComplete } = useAiState();
   const { setModelInfo } = useLive2DConfig();
-  const { setSubtitleText } = useSubtitle();
+  const { setSubtitleText, appendSubtitleText, beginSubtitleTurn } = useSubtitle();
   const { clearResponse, setForceNewMessage, appendHumanMessage, appendOrUpdateToolCallMessage } = useChatHistory();
   const { addAudioTask } = useAudioTask();
   const bgUrlContext = useBgUrl();
@@ -72,6 +74,7 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         stopMic();
         break;
       case 'conversation-chain-start':
+        beginSubtitleTurn();
         setAiState('thinking-speaking');
         audioTaskQueue.clearQueue();
         clearResponse();
@@ -94,10 +97,10 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
       default:
         console.warn('Unknown control command:', controlText);
     }
-  }, [setAiState, clearResponse, setForceNewMessage, startMic, stopMic]);
+  }, [setAiState, clearResponse, setForceNewMessage, startMic, stopMic, beginSubtitleTurn]);
 
   const handleWebSocketMessage = useCallback((message: MessageEvent) => {
-    console.log('Received message from server:', message);
+    if (!message.type.startsWith('settings-')) console.log('Received message from server:', message);
     switch (message.type) {
       case 'control':
         if (message.text) {
@@ -129,7 +132,11 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         break;
       case 'full-text':
         if (message.text) {
-          setSubtitleText(message.text);
+          if (message.text === 'Thinking...' || message.text === 'Connection established') {
+            setSubtitleText(message.text, 'system');
+          } else {
+            appendSubtitleText(message.text);
+          }
         }
         break;
       case 'config-files':
@@ -139,7 +146,7 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         break;
       case 'config-switched':
         setAiState('idle');
-        setSubtitleText(t('notification.characterLoaded'));
+        setSubtitleText(t('notification.characterLoaded'), 'system');
 
         toaster.create({
           title: t('notification.characterSwitched'),
@@ -184,7 +191,7 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         break;
       case 'new-history-created':
         setAiState('idle');
-        setSubtitleText(t('notification.newConversation'));
+        setSubtitleText(t('notification.newConversation'), 'system');
         // No need to open mic here
         if (message.history_uid) {
           setCurrentHistoryUid(message.history_uid);
@@ -238,14 +245,36 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         });
         break;
       case 'memory-notification': {
+        if (isDiaryMissingNotice(message)) {
+          // Stays on the home screen until it is closed: Rinne has no memory of that day.
+          const date = memoryNoticeDate(message.memory_day);
+          toaster.create({
+            id: `diary-missing-${typeof message.memory_day === 'string' ? message.memory_day : 'unknown'}`,
+            title: date ? t('notification.diaryMissing', { date: t('notification.diaryMissingDate', date) }) : message.message,
+            description: t('notification.diaryMissingDetail'),
+            type: 'error',
+            duration: Infinity,
+            meta: { source: 'daily-child-events', petClickable: true, closable: true, diaryMissing: true },
+          });
+          break;
+        }
         const isError = message.level === 'error';
+        // "去看看" opens the memory page of that day; keep the reminder long enough to click.
+        const canOpen = message.action === 'open-memory';
+        const memoryDay = typeof message.memory_day === 'string' ? message.memory_day : undefined;
         toaster.create({
           id: `daily-child-event-${isError ? 'error' : 'success'}`,
           title: message.message,
           description: message.description,
           type: isError ? 'error' : 'success',
-          duration: isError ? 5000 : 3000,
-          meta: { source: 'daily-child-events' },
+          duration: canOpen ? 20000 : isError ? 5000 : 3000,
+          meta: { source: 'daily-child-events', petClickable: canOpen },
+          ...(canOpen ? {
+            action: {
+              label: t('settings.memory.toastAction'),
+              onClick: () => requestOpenSettings({ page: 'memory', day: memoryDay }),
+            },
+          } : {}),
         });
         break;
       }
@@ -269,6 +298,15 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         setBackendSynthComplete(true);
         break;
       case 'rinne-outfit-catalog':
+      case 'usage-today':
+      case 'settings-snapshot':
+      case 'settings-test-result':
+      case 'settings-saved':
+      case 'settings-error':
+      case 'settings-memory-snapshot':
+      case 'settings-memory-applied':
+      case 'settings-library-snapshot':
+      case 'settings-library-applied':
       case 'rinne-outfit-switch-result':
         // The outfit provider owns the transactional renderer refresh.
         break;
@@ -315,7 +353,7 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
       default:
         console.warn('Unknown message type:', message.type);
     }
-  }, [aiState, addAudioTask, appendHumanMessage, baseUrl, bgUrlContext, setAiState, setConfName, setConfUid, setConfigFiles, setCurrentHistoryUid, setHistoryList, setMessages, setModelInfo, setSubtitleText, startMic, stopMic, setSelfUid, setGroupMembers, setIsOwner, backendSynthComplete, setBackendSynthComplete, clearResponse, handleControlMessage, handleManualTranscription, appendOrUpdateToolCallMessage, interrupt, setBrowserViewData, t]);
+  }, [aiState, addAudioTask, appendHumanMessage, appendSubtitleText, baseUrl, bgUrlContext, setAiState, setConfName, setConfUid, setConfigFiles, setCurrentHistoryUid, setHistoryList, setMessages, setModelInfo, setSubtitleText, startMic, stopMic, setSelfUid, setGroupMembers, setIsOwner, backendSynthComplete, setBackendSynthComplete, clearResponse, handleControlMessage, handleManualTranscription, appendOrUpdateToolCallMessage, interrupt, setBrowserViewData, t]);
 
   useEffect(() => {
     wsService.connect(wsUrl);

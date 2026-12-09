@@ -1,34 +1,37 @@
-import { Box, Text } from '@chakra-ui/react';
 import { memo } from 'react';
-import { canvasStyles } from './canvas-styles';
-import { useSubtitleDisplay } from '@/hooks/canvas/use-subtitle-display';
 import { useSubtitle } from '@/context/subtitle-context';
-
-// Type definitions
-interface SubtitleTextProps {
-  text: string
-}
-
-// Reusable components
-const SubtitleText = memo(({ text }: SubtitleTextProps) => (
-  <Text {...canvasStyles.subtitle.text}>
-    {text}
-  </Text>
-));
-
-SubtitleText.displayName = 'SubtitleText';
+import { useLive2DConfig } from '@/context/live2d-config-context';
+import { splitDialogueByEmotion } from './subtitle-text';
+import './subtitle.css';
 
 // Main component
 const Subtitle = memo((): JSX.Element | null => {
-  const { subtitleText, isLoaded } = useSubtitleDisplay();
-  const { showSubtitle } = useSubtitle();
+  const { dialogueText, showSubtitle, subtitleKind } = useSubtitle();
+  const { modelInfo } = useLive2DConfig();
 
-  if (!isLoaded || !subtitleText || !showSubtitle) return null;
+  if (!showSubtitle) return null;
+  const paragraphs = subtitleKind === 'character'
+    ? splitDialogueByEmotion(dialogueText, Object.keys(modelInfo?.emotionMap ?? {}))
+    : [dialogueText];
 
   return (
-    <Box {...canvasStyles.subtitle.container}>
-      <SubtitleText text={subtitleText} />
-    </Box>
+    <section
+      className={`live-dialogue live-dialogue--${subtitleKind}`}
+      aria-label={subtitleKind === 'character' ? '凛祢的对话' : '系统提示'}
+    >
+      <div className="live-dialogue__nameplate">
+        <span className="live-dialogue__name">凛祢</span>
+      </div>
+      <div className="live-dialogue__body">
+        <div className="live-dialogue__text">
+          {paragraphs.map((paragraph, index) => (
+            // Paragraphs can grow during playback; their order is stable within a turn.
+            // eslint-disable-next-line react/no-array-index-key
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 });
 

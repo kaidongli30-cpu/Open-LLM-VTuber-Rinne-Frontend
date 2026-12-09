@@ -1,5 +1,6 @@
+import { openExternal } from './test-quiet-windows';
 import {
-  BrowserWindow, screen, shell, ipcMain,
+  BrowserWindow, screen, ipcMain,
 } from 'electron';
 import { join } from 'path';
 import { is } from '@electron-toolkit/utils';
@@ -145,7 +146,7 @@ export class WindowManager {
     });
 
     this.window.webContents.setWindowOpenHandler((details) => {
-      shell.openExternal(details.url);
+      openExternal(details.url).catch(() => console.warn('External URL could not be opened'));
       return { action: 'deny' };
     });
   }

@@ -1,4 +1,5 @@
 import { IpcRenderer } from "electron";
+import type { RinneFirstRunApi } from '../../shared/first-run';
 
 declare global {
   interface Window {
@@ -12,6 +13,7 @@ declare global {
     };
     // Add other custom window properties if needed
     api?: {
+      rinneFirstRun: RinneFirstRunApi;
       setIgnoreMouseEvents: (ignore: boolean) => void;
       showContextMenu?: () => void;
       onModeChanged: (callback: (mode: string) => void) => void;
@@ -50,6 +52,7 @@ declare global {
           error?: string;
         }>;
       };
+      rinneLauncher?: RinneLauncherApi;
     };
   }
 }

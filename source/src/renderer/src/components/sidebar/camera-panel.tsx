@@ -11,8 +11,8 @@ function LiveIndicator() {
   const { t } = useTranslation();
 
   return (
-    <Box color="red.500" display="flex" alignItems="center" gap={2}>
-      <Box w="8px" h="8px" borderRadius="full" bg="red.500" animation="pulse 2s infinite" />
+    <Box color="rinne.accent" display="flex" alignItems="center" gap={2}>
+      <Box w="8px" h="8px" borderRadius="full" bg="rinne.accent" animation="pulse 2s infinite" />
       <Text fontSize="sm">{t('sidebar.live')}</Text>
     </Box>
   );
@@ -30,7 +30,7 @@ function CameraPlaceholder() {
       gap={2}
     >
       <FiCamera size={24} />
-      <Text color="whiteAlpha.600" fontSize="sm" textAlign="center">
+      <Text color="rinne.muted" fontSize="sm" textAlign="center">
         {t('footer.cameraControl')}
       </Text>
     </Box>
@@ -84,6 +84,7 @@ function CameraPanel(): JSX.Element {
 
       <Tooltip
         showArrow
+        contentProps={{ bg: 'rinne.surface', color: 'rinne.ink', borderRadius: 'rinne.control', boxShadow: '0 0 0 1px var(--chakra-colors-rinne-line)' }}
         content={isStreaming ? t('footer.cameraStopping') : t('footer.cameraControl')}
         open={isHovering && !error}
       >
@@ -95,11 +96,11 @@ function CameraPanel(): JSX.Element {
           cursor="pointer"
           position="relative"
           _hover={{
-            bg: 'whiteAlpha.100',
+            bg: 'rinne.blush',
           }}
         >
           {error ? (
-            <Text color="red.300" fontSize="sm" textAlign="center">
+            <Text color="rinne.accent" fontSize="sm" textAlign="center">
               {error}
             </Text>
           ) : (

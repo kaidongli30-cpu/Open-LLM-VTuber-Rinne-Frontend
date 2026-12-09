@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/noto-sans-sc';
+import '@fontsource-variable/noto-serif-sc';
 import './index.css';
 import App from './App';
 import { LAppAdapter } from '../WebSDK/src/lappadapter';
@@ -46,8 +48,10 @@ if (typeof window !== 'undefined') {
     });
   };
 
-  // Load the script and then render the app
-  loadLive2DCore()
+  // First-run settings do not need the character runtime, even to open the UI.
+  if (window.api?.rinneFirstRun?.initialMode) {
+    createRoot(document.getElementById('root')!).render(<App />);
+  } else loadLive2DCore()
     .then(() => {
       createRoot(document.getElementById('root')!).render(
         <App />,
