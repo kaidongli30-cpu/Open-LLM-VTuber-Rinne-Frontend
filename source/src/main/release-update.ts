@@ -8,6 +8,7 @@ import { orderedSources, orderedUpdateSources, parseManifest } from './first-run
 import { loadState } from './first-run/storage';
 import { assertTestUrl, readTestOptions } from './first-run/test-options';
 import { createRequestFile, type RequestFileOptions } from './first-run/transport';
+import { buildUpdateScript, CANCEL_NAME, startHelper, type HelperLimits } from './release-update-helper';
 
 /*
  * Self-update for the public desktop client (installed build, Windows only).
@@ -15,9 +16,13 @@ import { createRequestFile, type RequestFileOptions } from './first-run/transpor
  * A small `rinne-update.json` is fetched from the addresses in the bundled runtime manifest. When it names a
  * newer version, the user is asked twice: before downloading the installer and before closing Rinne to install.
  * The installer is run silently by a short helper script after the client has exited, and the helper always
- * reopens the client. Nothing here touches the backend: a new installer brings its own runtime manifest, and the
+ * reopens the client. The client closes only after the helper has shown that it is running (see
+ * release-update-helper.ts); if it does not, Rinne stays open, says so, and asks again at the next check.
+ * Nothing here touches the backend: a new installer brings its own runtime manifest, and the
  * first start of the new version re-downloads only the runtime pieces that changed.
  */
+
+export { buildUpdateScript };
 
 export const FEED_TIMEOUT_MS = 10_000;
 export const FEED_MAX_BYTES = 64 * 1024;
@@ -25,7 +30,6 @@ export const FIRST_CHECK_DELAY_MS = 60_000;
 export const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 export const SCRIPT_NAME = 'rinne-update.cmd';
 export const LOG_NAME = 'update.log';
-const HELPER_START_TIMEOUT_MS = 5_000;
 
 const INSTALLER_HOSTS = new Set(['modelscope.cn', 'www.modelscope.cn', 'github.com']);
 const PAGE_PREFIXES = [
@@ -147,16 +151,20 @@ export function compareVersions(a: string, b: string): number | null {
   return 0;
 }
 
-export type DialogKind = 'found' | 'ready' | 'failed' | 'mismatch';
+/** found, ready: the two questions; failed, mismatch, notstarted: the three ways an update can end without installing. */
+export type DialogKind = 'found' | 'ready' | 'failed' | 'mismatch' | 'notstarted';
 export interface DialogText { title: string; message: string; buttons: [string, string] }
 
-/** `language` is the dialog language; notes are used only in their own language. */
+/**
+ * `language` is the dialog language; notes are used only in their own language. English notes are followed by a
+ * space; Chinese notes are not (they end with their own full stop).
+ */
 export function dialogText(
   kind: DialogKind,
   language: 'zh' | 'en',
   values: { version: string; sizeMb: number; notes?: string },
 ): DialogText {
-  const notes = values.notes ? `${values.notes} ` : '';
+  const notes = values.notes ? (language === 'zh' ? values.notes : `${values.notes} `) : '';
   if (language === 'zh') {
     switch (kind) {
       case 'found': return {
@@ -174,9 +182,14 @@ export function dialogText(
         message: '网络不通或代理没开，这次没下载完。已经下好的部分会留着，下次接着下；也可以打开下载页自己下载。',
         buttons: ['知道了', '打开下载页'],
       };
-      default: return {
+      case 'mismatch': return {
         title: '这次更新没有安装',
         message: '下载的安装包和发布的不一致，已经丢掉了，没有安装。可以稍后再试，或者打开下载页自己下载。',
+        buttons: ['知道了', '打开下载页'],
+      };
+      case 'notstarted': return {
+        title: '这次没能更新',
+        message: '安装程序没能启动，这次没有更新，凛祢照常运行。下次会再提醒；也可以打开下载页自己下载安装。',
         buttons: ['知道了', '打开下载页'],
       };
     }
@@ -197,9 +210,14 @@ export function dialogText(
       message: 'The network or proxy may be down, so the download did not finish. What was already downloaded is kept and will continue next time. You can also open the download page and download it yourself.',
       buttons: ['OK', 'Open download page'],
     };
-    default: return {
+    case 'mismatch': return {
       title: 'The update was not installed',
       message: 'The downloaded installer does not match the published one, so it was discarded and nothing was installed. You can try again later, or open the download page and download it yourself.',
+      buttons: ['OK', 'Open download page'],
+    };
+    case 'notstarted': return {
+      title: 'The update did not start',
+      message: 'The installer could not be started, so nothing was updated and Rinne keeps running. You will be reminded next time, or you can open the download page and install it yourself.',
       buttons: ['OK', 'Open download page'],
     };
   }
@@ -209,59 +227,6 @@ const TRAY_TEXT = {
   zh: (percent: number) => `凛祢 - 更新下载中 ${percent}%`,
   en: (percent: number) => `Rinne - downloading update ${percent}%`,
 };
-
-/**
- * The helper that runs after the client has exited. Only ASCII goes into the script (cmd reads it in the system
- * code page); every path arrives through RINNE_UPDATE_* environment variables, which may hold any characters.
- * It waits for the client, runs the installer silently, and always reopens the client.
- * No --force-run: the installer only starts the app itself with it, from a shell that has none of our environment.
- * The system tools are called by their full path: a PATH that lists another find.exe first (a Git shell does) would
- * make the wait think the client is gone while it is still running. A missing installer file is checked first,
- * because `start` on a missing file waits on a message box nobody can see.
- */
-export function buildUpdateScript(): string {
-  return [
-    '@echo off',
-    'setlocal EnableExtensions EnableDelayedExpansion',
-    'rem Rinne self-update helper. Every path comes from RINNE_UPDATE_* environment variables.',
-    'set "WAITED=0"',
-    'call :log "helper started, waiting for the client to exit"',
-    ':wait',
-    '"%SystemRoot%\\System32\\tasklist.exe" /FI "PID eq %RINNE_UPDATE_PID%" /FO CSV /NH 2>nul | "%SystemRoot%\\System32\\find.exe" """%RINNE_UPDATE_PID%""" >nul',
-    'if errorlevel 1 goto exited',
-    'if !WAITED! GEQ 60 goto gaveup',
-    '"%SystemRoot%\\System32\\ping.exe" -n 2 127.0.0.1 >nul',
-    'set /a WAITED+=1',
-    'goto wait',
-    ':gaveup',
-    'call :log "the client is still running after 60 seconds, installing anyway"',
-    'goto install',
-    ':exited',
-    'call :log "the client has exited"',
-    ':install',
-    'if exist "!RINNE_UPDATE_INSTALLER!" goto run',
-    'call :log "the installer file is missing, nothing was installed"',
-    'goto reopen',
-    ':run',
-    'call :log "running the installer"',
-    'start "" /wait "!RINNE_UPDATE_INSTALLER!" /S --updated /D=!RINNE_UPDATE_APPDIR!',
-    'set "CODE=!ERRORLEVEL!"',
-    'call :log "installer exit code !CODE!"',
-    ':reopen',
-    'set "RINNE_UPDATE_INSTALLER="',
-    'set "RINNE_UPDATE_APPDIR="',
-    'set "RINNE_UPDATE_PID="',
-    'call :log "reopening the client"',
-    'start "" "!RINNE_UPDATE_EXE!" !RINNE_UPDATE_ARGS!',
-    'call :log "helper finished"',
-    'exit /b 0',
-    '',
-    ':log',
-    '>>"!RINNE_UPDATE_LOG!" echo %TIME% helper version=!RINNE_UPDATE_VERSION! %~1',
-    'exit /b 0',
-    '',
-  ].join('\r\n');
-}
 
 type SpawnFunction = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 type TimerFunction = (callback: () => unknown, delayMs: number) => () => void;
@@ -296,6 +261,8 @@ export interface ReleaseCheckDeps {
   showMessage: (options: Electron.MessageBoxOptions) => Promise<number>;
   openExternal: (url: string) => Promise<void>;
   spawn: SpawnFunction;
+  /** How long the helper may take to show that it runs; tests shorten it, the client uses the default. */
+  helperLimits?: HelperLimits;
   quit: () => void;
 }
 
@@ -437,17 +404,27 @@ export class ReleaseUpdater {
 
   private async flushLog(): Promise<void> { await this.logQueue; }
 
+  /** The install location the first setup saved; null while it is not known (or cannot be read). */
+  private readRoot(): string | null {
+    try { return this.deps.installRoot(this.deps.userDataDir); } catch { return null; }
+  }
+
+  private testNote(): string {
+    const test = this.test;
+    return `test feed active (RINNE_TEST_UPDATE_FEED${test?.answers.length ? ', RINNE_TEST_UPDATE_ANSWERS' : ''}${test?.delayMs !== undefined ? ', RINNE_TEST_UPDATE_DELAY_MS' : ''})`;
+  }
+
   /** Returns false when no check should be scheduled at all. */
   start(): boolean {
     const { deps } = this;
     if (deps.platform !== 'win32' || !deps.isPackaged) return false;
+    this.root = this.readRoot();
     try {
-      this.root = deps.installRoot(deps.userDataDir);
       this.test = readUpdateTestOptions(deps.env);
       if (this.test) {
         this.sources = [{ host: 'test', url: this.test.feed }];
         if (this.test.delayMs !== undefined) { this.firstDelayMs = this.test.delayMs; this.intervalMs = this.test.delayMs; }
-        this.log('start', `test feed active (RINNE_TEST_UPDATE_FEED${this.test.answers.length ? ', RINNE_TEST_UPDATE_ANSWERS' : ''}${this.test.delayMs !== undefined ? ', RINNE_TEST_UPDATE_DELAY_MS' : ''})`);
+        this.log('start', this.testNote());
       } else if (readTestOptions(deps.env).runtimeManifest !== undefined) {
         // A test runtime manifest never reaches the real addresses; only a test feed turns the check on.
         this.log('skip', 'test runtime manifest without a test update feed');
@@ -460,13 +437,27 @@ export class ReleaseUpdater {
       this.log('skip', `could not set up the update check: ${describe(error)}`);
       return false;
     }
-    if (this.root === null) return false;
     if (this.sources.length === 0) {
       this.log('skip', 'no update address in the manifest');
       return false;
     }
+    if (this.root === null) {
+      // The first setup has not saved the install location yet, so there is nowhere to keep a log or an installer.
+      // Look again soon, like while the setup runs; the first check happens once the location is known.
+      this.schedule(this.firstDelayMs);
+      return true;
+    }
     this.log('start', `sources=${this.sources.map((source) => source.host).join(',')}`);
     this.schedule(this.firstDelayMs);
+    return true;
+  }
+
+  /** Called while the install location was unknown at the start. True once it is known. */
+  private findRoot(): boolean {
+    this.root = this.readRoot();
+    if (this.root === null) return false;
+    if (this.test) this.log('start', this.testNote());
+    this.log('start', `sources=${this.sources.map((source) => source.host).join(',')} (the install location became known after the start)`);
     return true;
   }
 
@@ -490,6 +481,10 @@ export class ReleaseUpdater {
       this.log('skip', 'the setup or a repair is running, will look again soon');
       this.schedule(this.firstDelayMs);
       await this.flushLog();
+      return;
+    }
+    if (this.root === null && !this.findRoot()) {
+      this.schedule(this.firstDelayMs);
       return;
     }
     try {
@@ -638,40 +633,38 @@ export class ReleaseUpdater {
       RINNE_UPDATE_VERSION: feed.version,
       RINNE_UPDATE_ARGS: port ? `--remote-debugging-port=${port[1]}` : '',
     };
-    const command = deps.systemRoot ? join(deps.systemRoot, 'System32', 'cmd.exe') : 'cmd.exe';
     this.log('install', `starting the helper for ${feed.version}`);
     await this.flushLog();
-    let child: ChildProcess;
-    try {
-      child = deps.spawn(command, ['/d', '/c', script], { detached: true, stdio: 'ignore', windowsHide: true, env });
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('the helper did not report that it started')), HELPER_START_TIMEOUT_MS);
-        child.once('error', (error) => { clearTimeout(timer); reject(error); });
-        child.once('spawn', () => { clearTimeout(timer); resolve(); });
-      });
-    } catch (error) {
-      this.log('install', `the helper did not start: ${describe(error)}; will ask again next time`);
+    // The client closes only when the helper has shown that it runs. The log is flushed first because the proof is
+    // read from it: only lines written after this point count.
+    const proof = await startHelper(
+      { spawn: deps.spawn, systemRoot: deps.systemRoot, limits: deps.helperLimits },
+      { script, logPath: join(dir, LOG_NAME), cancelPath: join(dir, CANCEL_NAME), version: feed.version, env },
+    );
+    if (!proof.ok) {
+      this.log('install', `the helper did not start: ${describe(proof.reason)}; will ask again next time`);
+      await this.ask('notstarted', feed, true);
       return;
     }
-    child.unref();
-    this.log('install', 'helper started, closing the client');
+    this.log('install', `helper started, closing the client (launcher exited after ${proof.exitMs} ms; helper lines after ${proof.startedMs} and ${proof.watchingMs} ms)`);
     await this.flushLog();
     deps.quit();
   }
 
-  /** Installers of this version or older, left in updates\ by earlier updates, and the finished helper script. */
+  /** Installers of this version or older, left in updates\ by earlier updates, the finished helper script and a stand-down file. */
   private async cleanup(dir: string): Promise<void> {
     let names: string[];
     try { names = await readdir(dir); } catch { return; }
     for (const name of names) {
       const match = INSTALLER_FILE_PATTERN.exec(name);
       const old = match !== null && (compareVersions(match[1], this.deps.version) ?? 1) <= 0;
-      if (!old && name !== SCRIPT_NAME) continue;
+      if (!old && name !== SCRIPT_NAME && name !== CANCEL_NAME) continue;
+      const what = old ? 'an old installer' : name === SCRIPT_NAME ? 'the helper script' : 'the stand-down marker';
       try {
         await rm(join(dir, name), { force: true });
-        this.log('cleanup', old ? `removed the installer of version ${match![1]}` : 'removed the finished helper script');
+        this.log('cleanup', old ? `removed the installer of version ${match![1]}` : name === SCRIPT_NAME ? 'removed the finished helper script' : 'removed the stand-down marker');
       } catch (error) {
-        this.log('cleanup', `could not remove ${old ? 'an old installer' : 'the helper script'}: ${describe(error)}`);
+        this.log('cleanup', `could not remove ${what}: ${describe(error)}`);
       }
     }
   }
