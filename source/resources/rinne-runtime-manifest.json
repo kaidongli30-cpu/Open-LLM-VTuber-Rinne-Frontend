@@ -5,7 +5,7 @@
     "sources": [
       {
         "host": "modelscope",
-        "url": null
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=rinne-update.json"
       },
       {
         "host": "github",
@@ -29,11 +29,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-python-r2.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-python-r2.7z"
             },
             {
               "host": "hf-mirror",
@@ -63,11 +63,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-voice/repo?Revision=master&FilePath=rinne-voice-r1.7z.001"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-voice-r1.7z.001"
             }
           ]
         },
@@ -78,11 +78,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-voice/repo?Revision=master&FilePath=rinne-voice-r1.7z.002"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-voice-r1.7z.002"
             }
           ]
         }
@@ -518,11 +518,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-deepseek-search-r1.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-deepseek-search-r1.7z"
             },
             {
               "host": "hf-mirror",
@@ -552,11 +552,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-outfit-mp_dark_navy_winter_uniform-r1.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-outfit-mp_dark_navy_winter_uniform-r1.7z"
             },
             {
               "host": "hf-mirror",
@@ -586,11 +586,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-outfit-mp_red_cardigan_brown_skirt-r1.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-outfit-mp_red_cardigan_brown_skirt-r1.7z"
             },
             {
               "host": "hf-mirror",
@@ -620,11 +620,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-outfit-mp_red_white_ruffled_casual-r1.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-outfit-mp_red_white_ruffled_casual-r1.7z"
             },
             {
               "host": "hf-mirror",
@@ -654,11 +654,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-outfit-mp_spirit_dress-r1.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-outfit-mp_spirit_dress-r1.7z"
             },
             {
               "host": "hf-mirror",
@@ -688,11 +688,11 @@
           "sources": [
             {
               "host": "modelscope",
-              "url": null
+              "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-runtime/repo?Revision=master&FilePath=rinne-outfit-mp_summer_uniform-r1.7z"
             },
             {
               "host": "github",
-              "url": null
+              "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/releases/download/rinne-runtime-3.0.0-r3/rinne-outfit-mp_summer_uniform-r1.7z"
             },
             {
               "host": "hf-mirror",

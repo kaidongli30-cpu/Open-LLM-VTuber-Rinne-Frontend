@@ -64,7 +64,9 @@ test('loopback manifest validates without mutation, preserves null sources and t
   const before = JSON.stringify(manifest);
   validateTestManifestSources(manifest, options);
   assert.equal(JSON.stringify(manifest), before);
-  assert.equal(manifest.pieces[0].files[0].sources[0].url, null);
+  const nulls = (input) => input.pieces.flatMap((piece, i) => piece.files.flatMap((file, j) => file.sources
+    .flatMap((source, k) => (source.url === null ? [[i, j, k]] : []))));
+  assert.deepEqual(nulls(manifest), nulls(raw()));
   const asr = manifest.pieces[2];
   assert.equal(asr.files[0].sources[2].url, asr.files[1].sources[2].url);
   assert.notEqual(asr.files[0].sources[2].member, asr.files[1].sources[2].member);
@@ -98,5 +100,5 @@ test('the approved manifest is kept binary under autocrlf', () => {
   assert.match(fs.readFileSync('.gitattributes', 'utf8'),
     /^\/resources\/rinne-runtime-manifest\.json\s+-text\s*$/m);
   assert.equal(createHash('sha256').update(fs.readFileSync('resources/rinne-runtime-manifest.json')).digest('hex'),
-    '22e5c808afc73093a580c308c1828b660be7504d657bbcaaebe8a13bd876e88e');
+    '555c663e531f8b3807721fb764fd394738a5d2a71205ffe75c5a17825d2c714e');
 });

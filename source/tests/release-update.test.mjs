@@ -68,6 +68,14 @@ function loadUpdate(transport = { createRequestFile() { throw new Error('unexpec
 const update = loadUpdate();
 
 const REAL_MANIFEST = path.resolve('resources/rinne-runtime-manifest.json');
+/** The shipped manifest with only its GitHub notice address left. Most tests are about the update flow, not about which host answers. */
+function githubOnlyManifest(folder) {
+  const data = JSON.parse(fs.readFileSync(REAL_MANIFEST, 'utf8'));
+  data.update_feed.sources = data.update_feed.sources.map((source) => (source.host === 'github' ? source : { ...source, url: null }));
+  const file = path.join(folder, 'manifest-github-only.json');
+  fs.writeFileSync(file, JSON.stringify(data));
+  return file;
+}
 const FEED_URL = 'https://raw.githubusercontent.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/main/rinne-update.json';
 const MODELSCOPE_FEED_URL = 'https://www.modelscope.cn/models/example/resolve/master/rinne-update.json';
 const PAGE = 'https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.1-20270101';
@@ -122,13 +130,18 @@ function routeFor({ feed = goodFeed(), feedUrls = [FEED_URL, MODELSCOPE_FEED_URL
 }
 
 async function world(t, {
-  version = '3.0.0', languages = ['zh-CN'], env = {}, manifestPath = REAL_MANIFEST, route = routeFor(), answers = [],
+  version = '3.0.0', languages = ['zh-CN'], env = {}, manifestPath = null, route = routeFor(), answers = [],
   isBusy = () => false, installRoot = 'auto', platform = 'win32', packaged = true, spawnFails = false, helperMode = 'ok',
   helperLimits = { exitMs: 300, proofMs: 600, pollMs: 10 },
   argv = ['electron.exe', '--remote-debugging-port=23455'], createRequest = null, feedTimeoutMs = 10_000, updateModule = update,
 } = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-update-'));
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
+  if (manifestPath === null) {
+    const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-manifest-'));
+    t.after(() => fsp.rm(folder, { recursive: true, force: true }));
+    manifestPath = githubOnlyManifest(folder);
+  }
   const w = {
     root, updates: path.join(root, 'updates'), requests: [], transport: [], dialogs: [], opened: [], spawns: [],
     timers: [], tooltips: [], quits: 0, signals: [], answers: [...answers],
@@ -937,7 +950,7 @@ test('a start without an update address stays off even when the location is not 
   assert.equal(w.timers.length, 0, 'no address: nothing to look for, so nothing to wait for');
 });
 
-test('addresses that are all null mean no check; the shipped manifest checks through GitHub only until ModelScope is filled in', async (t) => {
+test('addresses that are all null mean no check; the shipped manifest asks ModelScope first for Chinese and GitHub first otherwise', async (t) => {
   const allNull = path.join(await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-manifest-')), 'manifest.json');
   t.after(() => fsp.rm(path.dirname(allNull), { recursive: true, force: true }));
   const data = JSON.parse(fs.readFileSync(REAL_MANIFEST, 'utf8'));
@@ -948,12 +961,14 @@ test('addresses that are all null mean no check; the shipped manifest checks thr
   assert.equal(none.timers.length, 0);
   await none.logged(/skip no update address in the manifest/u);
 
-  for (const languages of [['zh-CN'], ['en-US']]) {
-    const real = await world(t, { languages });
+  const shippedModelscope = JSON.parse(fs.readFileSync(REAL_MANIFEST, 'utf8')).update_feed.sources.find((source) => source.host === 'modelscope').url;
+  assert.match(shippedModelscope, /^https:\/\/www\.modelscope\.cn\//u);
+  for (const [languages, asked] of [[['zh-CN'], [shippedModelscope, FEED_URL]], [['en-US'], [FEED_URL]]]) {
+    const real = await world(t, { languages, manifestPath: REAL_MANIFEST });
     real.start();
     assert.equal(real.pending().length, 1, languages.join());
     await real.fire();
-    assert.deepEqual(real.requests.map((request) => request.url), [FEED_URL], 'the null ModelScope address is never requested');
+    assert.deepEqual(real.requests.map((request) => request.url), asked, 'ModelScope is asked first only for Chinese; the route does not know it, so GitHub answers');
   }
   const noFeedKey = path.join(path.dirname(allNull), 'no-feed.json');
   delete data.update_feed;

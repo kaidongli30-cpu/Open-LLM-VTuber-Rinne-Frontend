@@ -32,7 +32,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test('bundled r3 is byte-for-byte the approved manifest and has exact stage byte totals', () => {
   assert.equal(createHash('sha256').update(manifestBytes).digest('hex'),
-    '22e5c808afc73093a580c308c1828b660be7504d657bbcaaebe8a13bd876e88e');
+    '555c663e531f8b3807721fb764fd394738a5d2a71205ffe75c5a17825d2c714e');
   const input = raw();
   const manifest = parseManifest(input);
   assert.deepEqual(plain(manifest), input);
@@ -50,7 +50,9 @@ test('bundled r3 is byte-for-byte the approved manifest and has exact stage byte
 
 test('unuploaded null sources are skipped and an empty usable list remains valid', () => {
   const manifest = parseManifest(raw());
-  assert.deepEqual(plain(orderedSources(manifest.pieces[0].files[0].sources, 'zh-CN')), []);
+  const python = manifest.pieces[0].files[0].sources;
+  assert.deepEqual(plain(orderedSources(python, 'zh-CN')).map((source) => source.host), ['modelscope', 'github']);
+  assert.deepEqual(plain(orderedSources(python.map((source) => ({ ...source, url: null })), 'zh-CN')), []);
   const file = manifest.pieces[2].files[0];
   file.sources.splice(1, 0, { host: 'unuploaded', url: null });
   assert.equal(orderedSources(file.sources, 'en-US').length, 3);
@@ -301,14 +303,15 @@ test('active switches invoke one log callback containing only names, after compl
 
 const FEED_URL = 'https://raw.githubusercontent.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/main/rinne-update.json';
 
-test('the bundled manifest names where the newest release notice lives; ModelScope is not uploaded yet', () => {
+test('the bundled manifest names where the newest release notice lives: ModelScope first for Chinese, GitHub first otherwise', () => {
   const manifest = parseManifest(raw());
   assert.equal(manifest.schema_version, 1);
-  assert.deepEqual(plain(manifest.update_feed), { sources: [
-    { host: 'modelscope', url: null }, { host: 'github', url: FEED_URL }] });
-  for (const language of ['zh-CN', 'en-US']) {
-    assert.deepEqual(plain(orderedUpdateSources(manifest, language)), [{ host: 'github', url: FEED_URL }]);
-  }
+  const modelscope = plain(manifest.update_feed.sources[0]);
+  assert.equal(modelscope.host, 'modelscope');
+  assert.match(modelscope.url, /^https:\/\/www\.modelscope\.cn\/api\/v1\/models\/[^/]+\/rinne-desktop\/repo\?Revision=master&FilePath=rinne-update\.json$/);
+  assert.deepEqual(plain(manifest.update_feed), { sources: [modelscope, { host: 'github', url: FEED_URL }] });
+  assert.deepEqual(plain(orderedUpdateSources(manifest, 'zh-CN')), [modelscope, { host: 'github', url: FEED_URL }]);
+  assert.deepEqual(plain(orderedUpdateSources(manifest, 'en-US')), [{ host: 'github', url: FEED_URL }, modelscope]);
 });
 
 test('update_feed is optional: without it nothing is parsed or ordered, and the input stays untouched', () => {

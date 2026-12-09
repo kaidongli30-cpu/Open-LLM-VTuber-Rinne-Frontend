@@ -204,7 +204,8 @@ test('r2 archive readiness follows each ready_file and isolates a missing outfit
 
 test('r2 null download addresses produce a recoverable download error without any request', async () => {
   const h = controllerFixture();
-  const summer = h.manifest.pieces.find(p => p.id === 'outfit-mp-summer-uniform');
+  const summer = h.controller.manifest.pieces.find(p => p.id === 'outfit-mp-summer-uniform');
+  for (const file of summer.files) file.sources.forEach((source) => { source.url = null; });
   h.disk.rmSync(win.join(root, 'runtime', summer.target, summer.ready_file));
   await h.controller.start();
   await until(() => h.state().phase === 'error');
