@@ -1,5 +1,11 @@
 # 桌面客户端更新日志
 
+## [3.0.1] - 2026-12-11
+
+### 相比 3.0.0 更新了什么
+
+- 修好了第一次打开时密钥框打不进字、粘贴不进的问题。
+
 ## [3.0.0] - 2026-12-10
 
 ### 相比 2.2.0 更新了什么
@@ -102,3 +108,4 @@
 [2.1.3]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v2.1.3-20261026
 [2.2.0]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v2.2.0-20261101
 [3.0.0]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.0
+[3.0.1]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.1
