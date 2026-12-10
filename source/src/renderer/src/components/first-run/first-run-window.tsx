@@ -7,6 +7,9 @@ import { FirstRunCard } from './first-run-card';
 import { FirstRunSettings } from './first-run-settings';
 import type { RinneFirstRunApi } from '../../../../shared/first-run';
 
+/** First run cannot be closed.  One stable function, so a redraw changes nothing. */
+const keepOpen = () => {};
+
 /** No ModeProvider, backend SettingsClient, files scope or hidden settings pages. */
 export function FirstRunWindow({ api }: { api: RinneFirstRunApi }) {
   const [, update] = useState(0);
@@ -16,7 +19,7 @@ export function FirstRunWindow({ api }: { api: RinneFirstRunApi }) {
     <>
       <TitleBar />
       <SettingsApiProvider adapter={session}>
-        <SettingsWindow onClose={() => {}} busy={session.saving} saveDisabled={!session.canSave}
+        <SettingsWindow onClose={keepOpen} busy={session.saving} saveDisabled={!session.canSave}
           beforeSave={async () => (await session.save()).ok}
           firstRunContent={
             <ModelsSettingsPage page="models" onNavigate={() => {}} firstRun controlsLocked={session.locked}

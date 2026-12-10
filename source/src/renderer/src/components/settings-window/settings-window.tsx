@@ -42,6 +42,9 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
   const registerCancel = useCallback(callbacks.current.onCancel, []);
   const pendingSave = useRef(false);
   const cancel = useCallback(() => { if (!busy && !firstRun) { callbacks.current.cancel(); onClose(); } }, [onClose, busy, firstRun]);
+  // The focus effect below must run only on opening, so it reaches cancel through a ref (MON-277).
+  const latestCancel = useRef(cancel);
+  latestCancel.current = cancel;
   const runSave = useCallback<SettingsSave>((after) => {
     if (pendingSave.current || busy || saveDisabled) return;
     const finish = () => { callbacks.current.save(); if (!firstRun) onClose(); after?.(); };
@@ -66,7 +69,7 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
       if (escapeCancelsSettings(event, dropdownOpen)) {
         event.preventDefault();
         event.stopPropagation();
-        cancel();
+        latestCancel.current();
       } else if (event.key === 'Tab' && !dropdownOpen) {
         const controls = [...(root.current?.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex="0"]') ?? [])]
           .filter((element) => element.getClientRects().length && !element.hasAttribute('disabled'));
@@ -84,7 +87,7 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
       document.removeEventListener('keydown', onKeyDown, true);
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [cancel]);
+  }, []);
 
   return (
     <Box ref={root} role="dialog" aria-modal="true" aria-labelledby="settings-window-title" tabIndex={-1}
