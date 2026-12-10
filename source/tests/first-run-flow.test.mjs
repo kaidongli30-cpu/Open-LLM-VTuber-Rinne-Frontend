@@ -257,7 +257,8 @@ const under = (disk, folder) => {
   return [...disk.files.keys()].filter((file) => file.startsWith(prefix));
 };
 /** The in-memory disk, with folders: they exist while they hold a file. */
-const withFolders = (disk) => ({ ...disk, existsSync: (file) => disk.existsSync(file) || under(disk, file).length > 0 });
+const withFolders = (disk) => ({ ...disk, existsSync: (file) => disk.existsSync(file) || under(disk, file).length > 0,
+  readdirSync: (folder) => [...new Set(under(disk, folder).map((file) => file.slice(win.resolve(folder).length + 1).split('\\')[0]))] });
 const folderPromises = (disk) => ({
   rm: async (file) => disk.rmSync(file),
   rename: async (from, to) => {
@@ -823,7 +824,14 @@ test('replacing from Settings moves the data aside and puts it back when the imp
   assert.equal(h.disk.existsSync(chats), false);
   assert.equal(h.disk.existsSync(win.join(movedTo, 'chat_history', 'new.json')), true);
   assert.equal(flag(h.children[1], '--current-config'), win.join(movedTo, 'conf.yaml'));
+  // A killed importer leaves its temporary copy; the importer is asked to remove it.
+  const staging = win.join(root, 'data', '.importing-20261211-120000', 'moves.json');
+  h.disk.writeFileSync(staging, '[]');
   answer(h.children[1], errorLine('file_in_use'), 1);
+  await until(() => h.children.length === 3);
+  assert.deepEqual([...h.children[2].args].slice(3), ['open_llm_vtuber.legacy_import', 'cleanup', '--data-root', win.join(root, 'data')]);
+  h.disk.rmSync(staging);
+  h.children[2].emit('close', 0);
   await action;
   assert.equal(h.disk.existsSync(chats), true, 'the data is back');
   assert.equal(h.legacy.readImportRequest(userData).movedTo, null);
@@ -831,9 +839,9 @@ test('replacing from Settings moves the data aside and puts it back when the imp
   // Giving up keeps the current data and starts as usual.
   assert.equal((await h.invoke('legacy', 'skip')).ok, true);
   assert.equal(h.legacy.readImportRequest(userData), null);
-  await until(() => h.children.length === 3);
-  assert.ok(h.children[2].args.includes('open_llm_vtuber.data_root'));
-  h.children[2].emit('close', 0);
+  await until(() => h.children.length === 4);
+  assert.ok(h.children[3].args.includes('open_llm_vtuber.data_root'));
+  h.children[3].emit('close', 0);
   await until(() => h.controller.job === null);
 });
 

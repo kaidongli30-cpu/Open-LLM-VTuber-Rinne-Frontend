@@ -5,7 +5,7 @@
  * folder is never written, and nothing that has content is ever removed.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { rename, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CLIENT_EVENT_PREFIX, LineSplitter } from '../launcher/protocol';
@@ -32,6 +32,31 @@ export type ImporterResult =
   | { ok: true; event: Record<string, unknown> }
   | { ok: false; reason: string };
 
+const environment = (app: string): NodeJS.ProcessEnv => ({ ...process.env, PYTHONPATH: join(app, 'src'), PYTHONNOUSERSITE: '1' });
+const python = (root: string): string => join(root, 'runtime', 'python', 'python.exe');
+
+/**
+ * An import that was killed leaves its temporary copy inside `data`.  The
+ * importer knows its layout, so it does the removing.
+ */
+export function cleanupImport(root: string, log: (line: string) => void): Promise<void> {
+  const data = join(root, 'data');
+  try {
+    if (!readdirSync(data).some((name) => name.startsWith('.importing-'))) return Promise.resolve();
+  } catch { return Promise.resolve(); }
+  const app = join(root, 'runtime', 'app');
+  return new Promise((resolve) => {
+    const done = (code: number | null): void => {
+      if (code !== 0) log(`could not remove an unfinished import (${code ?? 'not started'})`);
+      resolve();
+    };
+    const child = spawn(python(root), ['-X', 'utf8', '-m', 'open_llm_vtuber.legacy_import', 'cleanup', '--data-root', data],
+      { cwd: app, env: environment(app), windowsHide: true, stdio: 'ignore' });
+    child.once('error', () => done(null));
+    child.once('close', done);
+  });
+}
+
 export function runImporter(run: ImporterRun): Promise<ImporterResult> {
   const app = join(run.root, 'runtime', 'app');
   const args = ['-X', 'utf8', '-m', 'open_llm_vtuber.legacy_import', run.command,
@@ -42,8 +67,8 @@ export function runImporter(run: ImporterRun): Promise<ImporterResult> {
   if (key) args.push('--key-from-stdin');
   const wanted = run.command === 'inspect' ? 'import_summary' : 'import_done';
   return new Promise((resolve) => {
-    const child = spawn(join(run.root, 'runtime', 'python', 'python.exe'), args, {
-      cwd: app, env: { ...process.env, PYTHONPATH: join(app, 'src'), PYTHONNOUSERSITE: '1' },
+    const child = spawn(python(run.root), args, {
+      cwd: app, env: environment(app),
       windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     });
     run.onChild?.(child);

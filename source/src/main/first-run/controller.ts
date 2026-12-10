@@ -277,6 +277,7 @@ export class FirstRunController {
       onChild: (child) => { this.legacyChild = child; }, log: (line) => this.log(line) });
     if (this.abort.signal.aborted) return; // Quitting: the next start picks this up.
     if (!result.ok) {
+      await legacy.cleanupImport(root, (line) => this.log(line));
       if (movedTo) {
         await legacy.restoreData(root, movedTo);
         legacy.writeImportRequest(this.userData, { root, movedTo: null });
@@ -293,6 +294,8 @@ export class FirstRunController {
   }
   private async skipLegacy(): Promise<void> {
     const root = this.ownership.root;
+    // A killed import's temporary copy would otherwise stay in `data` for good.
+    await legacy.cleanupImport(root, (line) => this.log(line));
     if (this.legacyReplacing) {
       const movedTo = legacy.readImportRequest(this.userData)?.movedTo;
       if (movedTo && existsSync(movedTo)) await legacy.restoreData(root, movedTo);
