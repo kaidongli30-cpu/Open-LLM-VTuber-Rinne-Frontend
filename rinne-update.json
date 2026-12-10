@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "version": "3.0.0",
-  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.0",
+  "version": "3.0.1",
+  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.1",
   "installer": {
-    "name": "open-llm-vtuber-3.0.0-setup.exe",
-    "size": 419856347,
-    "sha256": "3120a42b961cc1e8e993c6ee0b1027096fa1832c845b8b740f450031878964ab",
+    "name": "open-llm-vtuber-3.0.1-setup.exe",
+    "size": 419859108,
+    "sha256": "a9818a7326b0b8e33b9ed96898fc7f2c7232c599bc515d78ad113b486d686dcd",
     "sources": [
       {
         "host": "modelscope",
-        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.0-setup.exe"
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.1-setup.exe"
       },
       {
         "host": "github",
-        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.0/open-llm-vtuber-3.0.0-setup.exe"
+        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.1/open-llm-vtuber-3.0.1-setup.exe"
       }
     ]
   },
   "notes": {
-    "zh": "这是 3.0.0 预发布版。",
-    "en": "This is the 3.0.0 prerelease."
+    "zh": "这是 3.0.1 预发布版。",
+    "en": "This is the 3.0.1 prerelease."
   }
 }
