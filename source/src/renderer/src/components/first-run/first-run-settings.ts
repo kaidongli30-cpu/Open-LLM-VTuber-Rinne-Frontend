@@ -10,7 +10,8 @@ export const firstRunLocked = (state: FirstRunState | null) => {
 
 export const firstRunPickerLocked = (state: FirstRunState | null) => !state || state.initStarted
   || ['initializing', 'launching', 'ready'].includes(state.phase)
-  || (state.phase === 'legacy' && ['checking', 'copying'].includes(state.legacy?.step ?? ''));
+  // An import asked for in Settings replaces the data right where it is.
+  || (state.phase === 'legacy' && (state.legacy?.replacing === true || ['checking', 'copying'].includes(state.legacy?.step ?? '')));
 
 /** A first-run settings session. Its only transport is the dedicated preload API. */
 export class FirstRunSettings {

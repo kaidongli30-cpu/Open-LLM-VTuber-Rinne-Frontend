@@ -161,6 +161,8 @@ test('picker locks missing state and all init-or-later states regardless of exis
     for (const phase of ['initializing', 'launching', 'ready']) assert.equal(firstRunPickerLocked(state({ phase, existingConfig })), true);
     assert.equal(firstRunPickerLocked(state({ initStarted: true, phase: 'error', existingConfig })), true);
     assert.equal(firstRunPickerLocked(state({ existingConfig })), false);
+    assert.equal(firstRunPickerLocked(state({ phase: 'legacy', existingConfig, legacy: { replacing: false, step: 'choose' } })), false);
+    assert.equal(firstRunPickerLocked(state({ phase: 'legacy', existingConfig, legacy: { replacing: true, step: 'choose' } })), true);
   }
 });
 

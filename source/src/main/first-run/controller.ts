@@ -456,7 +456,7 @@ export class FirstRunController {
       this.run(); return { ok: true };
     });
     ipcMain.handle('rinne-first-run:pick-folder', async (event) => {
-      if (!authorized(event) || this.state.initStarted || this.legacyBusy || this.state.legacy?.step === 'checking') return { ok: false };
+      if (!authorized(event) || this.state.initStarted || this.legacyReplacing || this.legacyBusy || this.state.legacy?.step === 'checking') return { ok: false };
       const next = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
       if (!next) return { ok: false };
       try {

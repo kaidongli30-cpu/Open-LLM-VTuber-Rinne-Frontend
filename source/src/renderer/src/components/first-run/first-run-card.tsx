@@ -42,7 +42,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
           </Text>
           <Button type="button" {...actionStyle} disabled={busy || firstRunPickerLocked(state)} onClick={onPickFolder} data-first-run-pick="true">{t('firstRun.pickFolder')}</Button>
         </Flex>
-        {state?.existingConfig && <Text fontSize="13px" color="rinne.muted" data-first-run-existing="true">{t('firstRun.existingData', { path: state.root })}</Text>}
+        {state?.existingConfig && !state.legacy && <Text fontSize="13px" color="rinne.muted" data-first-run-existing="true">{t('firstRun.existingData', { path: state.root })}</Text>}
         {state?.repairing && <Text fontSize="13px" color="rinne.muted">{t('firstRun.repairing')}</Text>}
         <Box role="progressbar" aria-label={t('firstRun.title')} aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={percent} aria-valuetext={`${percent}%`} h="8px" bg="rinne.panel" borderRadius="rinne.pill" overflow="hidden">
