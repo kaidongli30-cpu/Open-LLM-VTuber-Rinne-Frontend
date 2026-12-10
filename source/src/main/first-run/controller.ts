@@ -13,7 +13,10 @@ import { KeyStore, loadState, writeJson } from './storage';
 import { generateLaunchConfig } from './launch-file';
 import { readLaunchConfig } from '../launcher/launch-config';
 import { selectDefaultRoot, listDrives, inspectLocation, ensureOwnedDirectory, cleanupOwnedPaths, removeOwnedPath, LocationSpaceError, type Ownership } from './location';
+import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
+
+const gib = (value: number): string => `${(value / 1024 ** 3).toFixed(2)} GiB`;
 
 export class FirstRunController {
   active = true;
@@ -24,6 +27,7 @@ export class FirstRunController {
   private changingLocation = false;
   private meeting = false;
   private backgroundOnly = false;
+  private repairRequested = false;
   private initChild: ReturnType<typeof spawn> | null = null;
   private keys: KeyStore;
   private options: ReturnType<typeof readTestOptions>;
@@ -68,11 +72,7 @@ export class FirstRunController {
   async needsRepair(): Promise<boolean> {
     const previous = loadState(this.userData);
     if (!previous) return false;
-    try {
-      const sourceVersion = JSON.parse(readFileSync(join(this.source, 'rinne-app.json'), 'utf8')).version;
-      const installedVersion = JSON.parse(readFileSync(join(previous.root, 'runtime', 'app', 'rinne-app.json'), 'utf8')).version;
-      if (sourceVersion !== installedVersion) return true;
-    } catch { return true; }
+    if (!this.appCurrent(previous.root)) return true;
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'first')) {
       if (!(await this.pieceReady(previous.root, piece))) return true;
     }
@@ -83,15 +83,46 @@ export class FirstRunController {
     const required = piece.kind === 'files' ? piece.files.map((file) => file.path!) : [piece.ready_file ?? (piece.id === 'python' ? 'python.exe' : 'runtime/python.exe')];
     return required.every((file) => existsSync(join(root, 'runtime', piece.target, file)));
   }
+  private appCurrent(root: string): boolean {
+    try {
+      const sourceVersion = JSON.parse(readFileSync(join(this.source, 'rinne-app.json'), 'utf8')).version;
+      return sourceVersion === JSON.parse(readFileSync(join(root, 'runtime', 'app', 'rinne-app.json'), 'utf8')).version;
+    } catch { return false; }
+  }
+  private async bytesAt(folder: string): Promise<number> {
+    // A folder that cannot be measured counts as empty, which only makes the requirement larger.
+    try { return (await installer.countTree(folder)).bytes; } catch { return 0; }
+  }
+  /** Free space needed to finish what is still missing in a location this installation already uses. */
+  private async spaceStillNeeded(root: string): Promise<number> {
+    const pending: PendingSpace[] = [];
+    let present = 0;
+    if (!this.backgroundOnly && !this.appCurrent(root)) {
+      pending.push({ installed: await this.bytesAt(this.source), temporary: 0 });
+      present += await this.bytesAt(join(root, 'runtime', 'app.partial'));
+    }
+    for (const piece of this.manifest.pieces) {
+      if (this.backgroundOnly && piece.stage !== 'background') continue;
+      if (await this.pieceReady(root, piece)) continue;
+      pending.push(pieceSpace(piece));
+      present += await this.bytesAt(join(root, 'downloads', piece.id));
+      present += await this.bytesAt(join(root, 'runtime', `${piece.target}.partial`));
+      if (piece.id === 'asr') present += await this.bytesAt(join(root, 'runtime', 'asr-tar.partial'));
+    }
+    const need = remainingSpaceNeed(pending, present);
+    if (need) this.log(`continuing at the same location: ${pending.length} item(s) left, ${gib(present)} already written, ${gib(need)} free space needed`);
+    return need;
+  }
   async startBackground(): Promise<void> {
     this.active = false; this.backgroundOnly = true;
     await this.start();
   }
   async start(repairing = false): Promise<void> {
+    this.repairRequested = repairing;
     try {
       const previous = loadState(this.userData);
       const root = previous?.root ?? selectDefaultRoot(this.options.defaultRoot ? [] : await listDrives(), this.options.defaultRoot);
-      const info = await inspectLocation(root, { resume: Boolean(previous) });
+      const info = await inspectLocation(root, { resume: Boolean(previous), needBytes: previous ? (checked) => this.spaceStillNeeded(checked) : undefined });
       const sameRoot = previous && resolve(previous.root).toLowerCase() === resolve(info.root).toLowerCase();
       this.ownership = { root: info.root, createdPaths: sameRoot ? previous.createdPaths : [] };
       this.installed = sameRoot ? previous.pieces : {};
@@ -113,15 +144,22 @@ export class FirstRunController {
     this.repairAttempts.clear();
   }
   private fail(error: unknown, kind: 'location' | 'download' | 'operation' = 'download'): void {
-    if (error instanceof LocationSpaceError) { this.update({ phase: 'error', error: { kind: 'space', need: error.need, free: error.free } }); return; }
+    // Background downloads show nothing on screen, so the log is where their reason can be found.
+    if (error instanceof LocationSpaceError) {
+      this.log(`not enough free space${this.backgroundOnly ? ' for the background downloads' : ''}: ${gib(error.need)} needed, ${gib(error.free)} free`);
+      this.update({ phase: 'error', error: { kind: 'space', need: error.need, free: error.free } }); return;
+    }
     // Never return raw init/net output or authentication details to renderer/logs.
     const reason = error instanceof installer.SevenZipError ? error.message.slice(-240)
       : error instanceof Error && !/key|token|secret|bearer|sk-/i.test(error.message) ? error.message.slice(0, 240) : 'operation failed';
-    if (this.state.phase === 'ready' || this.state.phase === 'launching' || this.backgroundOnly) this.update({ error: { kind, reason } });
-    else this.update({ phase: 'error', error: { kind, reason } });
+    if (this.state.phase === 'ready' || this.state.phase === 'launching' || this.backgroundOnly) {
+      this.log(`background downloads stopped: ${reason}`);
+      this.update({ error: { kind, reason } });
+    } else this.update({ phase: 'error', error: { kind, reason } });
   }
   private run(): void {
-    if (this.job) return;
+    // Without a checked location (the check failed) there is nowhere to install to.
+    if (this.job || !this.ownership.root) return;
     this.abort = new AbortController();
     this.job = this.prepare().catch((error) => { if (!this.abort.signal.aborted) this.fail(error); }).finally(() => {
       this.job = null;
@@ -269,13 +307,20 @@ export class FirstRunController {
         return { status: code === 200 ? 'ok' : [401, 403].includes(code ?? 0) ? 'invalid_key' : 'error' };
       } catch { return { status: 'unreachable' }; } finally { secret = ''; }
     });
-    ipcMain.handle('rinne-first-run:retry', (event) => { if (!authorized(event) || this.state.error?.kind === 'repairLimit') return { ok: false }; if (this.state.phase === 'ready' || this.state.phase === 'launching') this.backgroundOnly = true; this.run(); return { ok: true }; });
+    ipcMain.handle('rinne-first-run:retry', (event) => {
+      if (!authorized(event) || this.state.error?.kind === 'repairLimit') return { ok: false };
+      // The location or space check failed before anything started: run the check again.
+      if (!this.ownership.root) { void this.start(this.repairRequested); return { ok: true }; }
+      if (this.state.phase === 'ready' || this.state.phase === 'launching') this.backgroundOnly = true;
+      this.run(); return { ok: true };
+    });
     ipcMain.handle('rinne-first-run:pick-folder', async (event) => {
       if (!authorized(event) || this.state.initStarted) return { ok: false };
       const next = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
       if (!next) return { ok: false };
       try {
-        const info = await inspectLocation(next);
+        // Choosing the current location again is not a change: it only needs room for what is still missing.
+        const info = await inspectLocation(next, { needBytes: async (checked) => (checked.toLowerCase() === this.ownership.root.toLowerCase() ? this.spaceStillNeeded(checked) : undefined) });
         if (this.state.initStarted) return { ok: false };
         if (info.root.toLowerCase() === this.ownership.root.toLowerCase()) return { ok: true };
         this.changingLocation = true; this.abort.abort(); await this.job;

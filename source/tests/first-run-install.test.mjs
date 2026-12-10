@@ -127,6 +127,28 @@ test('nonempty locations append RinneEden; old runtime/data are reused; space is
   await assert.rejects(checkedLocation.inspectLocation(short, { freeBytes: async () => location.MIN_FREE_BYTES - 1 }), /空间不足/);
 });
 
+test('a new location asks for the full threshold; a continuing one only for what it still needs', async (t) => {
+  const context = await fixture(t);
+  const short = 'G:\\Unit';
+  const mapped = (value) => typeof value === 'string' && value.startsWith(short)
+    ? context.root + value.slice(short.length) : value;
+  const fakeFs = Object.fromEntries(['lstat', 'readdir', 'open', 'unlink'].map((name) =>
+    [name, (first, ...args) => fs[name](mapped(first), ...args)]));
+  const checked = load('location', { 'node:fs/promises': fakeFs });
+  const need = 3 * 1024 ** 3;
+  const inspect = (free, needBytes) => checked.inspectLocation(short, { freeBytes: async () => free, needBytes });
+  const asked = [];
+  const continuing = async (root) => { asked.push(root); return need; };
+  assert.equal((await inspect(need, continuing)).root, short);
+  await assert.rejects(inspect(need - 1, continuing), (error) => error.need === need && error.free === need - 1);
+  assert.deepEqual(asked, [short, short]);
+  const elsewhere = async () => undefined;
+  assert.equal(location.MIN_FREE_BYTES, 17 * 1024 ** 3);
+  await assert.rejects(inspect(location.MIN_FREE_BYTES - 1, elsewhere), (error) => error.need === location.MIN_FREE_BYTES);
+  assert.equal((await inspect(location.MIN_FREE_BYTES, elsewhere)).root, short);
+  assert.equal((await inspect(0, async () => 0)).root, short);
+});
+
 test('archive stages, counts bytes, commits marker, skips completed marker, and removes owned download', async (t) => {
   const context = await fixture(t);
   const archive = await download(context, 'python.7z', 'archive');

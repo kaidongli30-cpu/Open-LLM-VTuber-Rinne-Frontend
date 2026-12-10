@@ -39,9 +39,10 @@ export class FirstRunSettings {
     this.state = state;
     this.phase = 'ready';
     // Only summary data comes back from main; never put a key in a snapshot.
+    // Tools and web search are shown as a new installation starts with them (both on); nothing here writes them.
     this.snapshot = normalizeSettingsSnapshot({
-      revision: String(state.revision), official_route_enabled: false, use_mcpp: false,
-      values: { llm_provider: 'deepseek_llm', search_enabled: false },
+      revision: String(state.revision), official_route_enabled: false, use_mcpp: true,
+      values: { llm_provider: 'deepseek_llm', search_enabled: true },
       keys: { deepseek: state.key },
       memory_models: Object.fromEntries(MEMORY_JOBS.map((job) => [job, { source: 'deepseek', model: state.model, official: false }])),
     });

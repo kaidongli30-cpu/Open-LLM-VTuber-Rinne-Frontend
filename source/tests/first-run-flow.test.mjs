@@ -33,6 +33,14 @@ const root = 'G:\\FlowFixture';
 const userData = 'G:\\FlowUserData';
 const launchPath = win.join(userData, 'rinne-launch.json');
 const secret = 'test-only-flow-credential';
+const GiB = 1024 ** 3;
+const spaceModule = compile('src/main/first-run/space.ts');
+const { MIN_FREE_BYTES } = compile('src/main/first-run/location.ts', {
+  'node:fs/promises': {}, 'node:path': win, 'node:child_process': {}, 'node:crypto': {},
+});
+class LocationSpaceError extends Error {
+  constructor(need, free) { super('fixture insufficient space'); this.need = need; this.free = free; }
+}
 const { generateLaunchConfig } = compile('src/main/first-run/launch-file.ts', { 'node:path': win });
 const { selectEntryState } = compile('src/main/first-run/entry-state.ts');
 
@@ -273,7 +281,8 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
   if (storedKey) keyStore.save(secret);
   const handlers = new Map();
   const sender = { send: () => {} };
-  const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0 };
+  const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0,
+    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null };
   sender.send = (_channel, state) => h.updates.push(plain(state));
   const impossible = () => { assert.fail('unexpected download/extraction or network request'); };
   const install = async ({ piece }) => {
@@ -288,7 +297,11 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
     electron: {
       app: { isPackaged: true, getLocale: () => 'en-US', getPreferredSystemLanguages: () => ['en-US'] },
       ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
-      dialog: { showOpenDialog: () => { h.dialogs += 1; assert.fail('unexpected native folder dialog'); } },
+      dialog: { showOpenDialog: async () => {
+        h.dialogs += 1;
+        assert.ok(h.pick, 'unexpected native folder dialog');
+        return { filePaths: [h.pick] };
+      } },
     },
     'node:fs': disk, 'node:path': win,
     'node:fs/promises': { rm: async (file) => disk.rmSync(file) },
@@ -305,15 +318,28 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
     yaml: { parse }, './manifest': manifestModule, './test-options': testOptions,
     './downloader': { downloadFile: fakeDownloads ? async () => {} : impossible }, './transport': { createRequestFile: () => impossible },
     './storage': storage, './launch-file': { generateLaunchConfig }, '../launcher/launch-config': launcher,
+    './space': spaceModule,
     './location': {
-      LocationSpaceError: class LocationSpaceError extends Error {
-        constructor(need, free) { super('fixture insufficient space'); this.need = need; this.free = free; }
+      LocationSpaceError,
+      selectDefaultRoot: () => root, listDrives: async () => [],
+      inspectLocation: async (input, options = {}) => {
+        // Pieces installed before start() leave an empty root in the saved state; keep the fixture root then.
+        const checked = input ? win.resolve(input) : root;
+        const need = (await options.needBytes?.(checked)) ?? MIN_FREE_BYTES;
+        h.needs.push(need);
+        if (h.free < need) throw new LocationSpaceError(need, h.free);
+        return { root: checked, existingConfig };
       },
-      selectDefaultRoot: () => root, listDrives: impossible,
-      inspectLocation: async () => ({ root, existingConfig }),
-      ensureOwnedDirectory: async () => {}, cleanupOwnedPaths: impossible, removeOwnedPath: impossible,
+      ensureOwnedDirectory: async (_ownership, directory) => { h.ownedDirs.push(directory); },
+      cleanupOwnedPaths: async () => { assert.ok(h.pick, 'unexpected cleanup'); }, removeOwnedPath: impossible,
     },
     './installer': {
+      countTree: async (directory) => {
+        const prefix = `${win.resolve(directory).toLowerCase()}\\`;
+        const found = [...disk.files].filter(([file]) => file.startsWith(prefix));
+        if (!found.length) throw Object.assign(new Error('fixture folder missing'), { code: 'ENOENT' });
+        return { files: found.length, bytes: found.reduce((sum, [file, data]) => sum + (h.sizes.get(file) ?? data.length), 0) };
+      },
       PIECE_MARKER: '.rinne-piece.json', SevenZipError: class SevenZipError extends Error {},
       markerMatches: async (_root, piece) => disk.existsSync(win.join(root, 'runtime', piece.target, '.rinne-piece.json')),
       installApp: async () => {}, installArchive: install,
@@ -492,4 +518,136 @@ test('runtime repair stops on the third report per piece and resets at backend r
   await expectRepair(second);
   await expectRepair(second);
   await expectLimit(second);
+});
+
+const spirit = 'outfit-mp-spirit-dress';
+const downloadBytes = (piece) => piece.files.reduce((sum, file) => sum + file.size, 0);
+const firstRunLog = (h) => h.disk.readFileSync(win.join(userData, 'logs', 'first-run.log'), 'utf8');
+function removePiece(h, id) {
+  const piece = h.controller.manifest.pieces.find((item) => item.id === id);
+  h.disk.rmSync(win.join(root, 'runtime', piece.target, piece.ready_file));
+  return piece;
+}
+
+test('continuing the background downloads asks only for what is missing and logs why it cannot start', async () => {
+  const h = controllerFixture({ fakeDownloads: true });
+  const piece = removePiece(h, spirit);
+  const need = piece.extracted.bytes + downloadBytes(piece) + GiB;
+  assert.ok(need < MIN_FREE_BYTES);
+  h.free = need - 1;
+  await h.controller.startBackground();
+  assert.deepEqual(plain(h.controller.state.error), { kind: 'space', need, free: need - 1 });
+  assert.match(firstRunLog(h), /not enough free space for the background downloads: \d+\.\d\d GiB needed, \d+\.\d\d GiB free/);
+  assert.equal(h.installs.length, 0);
+  h.free = need;
+  await h.controller.startBackground();
+  await until(() => h.controller.job === null);
+  assert.deepEqual(h.installs, [spirit]);
+});
+
+test('a complete installation asks for no free space when the client starts', async () => {
+  const h = controllerFixture();
+  h.free = 0;
+  await h.controller.startBackground();
+  await until(() => h.controller.job === null);
+  assert.deepEqual(h.needs, [0]);
+  assert.equal(h.controller.state.error, null);
+});
+
+test('downloads and half unpacked folders already written are not asked for again', async () => {
+  const h = controllerFixture();
+  const piece = removePiece(h, spirit);
+  const partDownload = win.join(root, 'downloads', spirit, `${piece.files[0].name}.part`);
+  const halfUnpacked = win.join(root, 'runtime', `${piece.target}.partial`, 'half.bin');
+  h.disk.writeFileSync(partDownload, 'x');
+  h.disk.writeFileSync(halfUnpacked, 'y');
+  h.sizes.set(win.resolve(partDownload).toLowerCase(), downloadBytes(piece));
+  h.sizes.set(win.resolve(halfUnpacked).toLowerCase(), 1000);
+  h.free = 0;
+  await h.controller.startBackground();
+  assert.deepEqual(h.needs, [piece.extracted.bytes - 1000 + GiB]);
+});
+
+test('after a client update only the new program and the margin are needed', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false });
+  const sourceVersion = win.join('G:\\FlowResources', 'rinne-app', 'rinne-app.json');
+  h.disk.writeFileSync(sourceVersion, JSON.stringify({ version: 'flow-fixture-v2' }));
+  h.sizes.set(win.resolve(sourceVersion).toLowerCase(), 300_000_000);
+  assert.equal(await h.controller.needsRepair(), true);
+  await h.controller.start(true);
+  await until(() => h.children.length === 1);
+  assert.deepEqual(h.needs, [300_000_000 + GiB]);
+  h.children[0].emit('close', 0);
+  await until(() => h.controller.job === null);
+});
+
+test('choosing another location asks for a new installation; choosing the current one again does not', async () => {
+  const h = controllerFixture({ storedKey: false, fakeDownloads: true });
+  await h.controller.start();
+  await until(() => h.state().phase === 'awaiting-key');
+  const piece = removePiece(h, spirit);
+  const current = piece.extracted.bytes + downloadBytes(piece) + GiB;
+  h.free = current;
+  h.pick = root;
+  assert.equal((await h.invoke('pick-folder')).ok, true);
+  assert.equal(h.needs.at(-1), current);
+  h.pick = 'G:\\OtherPlace';
+  assert.equal((await h.invoke('pick-folder')).ok, false);
+  assert.deepEqual(plain(h.state().error), { kind: 'space', need: MIN_FREE_BYTES, free: current });
+  assert.equal(h.state().root, root);
+  h.free = MIN_FREE_BYTES;
+  assert.equal((await h.invoke('pick-folder')).ok, true);
+  assert.equal(h.needs.at(-1), MIN_FREE_BYTES);
+  assert.equal(h.state().root, 'G:\\OtherPlace');
+  await until(() => h.controller.job === null);
+});
+
+test('retry after a failed first check checks again instead of installing into an empty path', async () => {
+  const h = controllerFixture({ storedKey: false });
+  h.disk.rmSync(win.join(userData, 'rinne-first-run.json'));
+  h.free = 0;
+  await h.controller.start();
+  assert.deepEqual(plain(h.state().error), { kind: 'space', need: MIN_FREE_BYTES, free: 0 });
+  assert.equal((await h.invoke('retry')).ok, true);
+  await tick();
+  assert.equal((await h.invoke('save-key', secret)).ok, true);
+  await tick();
+  assert.deepEqual(h.ownedDirs, [], 'nothing is created without a checked location');
+  h.free = MIN_FREE_BYTES;
+  assert.equal((await h.invoke('retry')).ok, true);
+  await until(() => h.children.length === 1);
+  assert.ok(h.ownedDirs.length > 0 && h.ownedDirs.every((directory) => directory.startsWith(root)));
+  h.children[0].emit('close', 0);
+  await until(() => h.controller.job === null);
+});
+
+test('a background download failure leaves its reason in the log', async () => {
+  const h = controllerFixture({ fakeDownloads: true });
+  for (const file of removePiece(h, spirit).files) file.sources.forEach((source) => { source.url = null; });
+  await h.controller.startBackground();
+  await until(() => h.controller.job === null);
+  assert.deepEqual(plain(h.controller.state.error), { kind: 'download', reason: 'source_unavailable' });
+  assert.match(firstRunLog(h), /background downloads stopped: source_unavailable/);
+});
+
+test('the first-run page shows tools and web search as a new installation starts with them, and writes neither', async () => {
+  const stateApi = compile('src/renderer/src/utils/settings-api-state.ts');
+  const { FirstRunSettings } = compile('src/renderer/src/components/first-run/first-run-settings.ts',
+    { '../../utils/settings-api-state': stateApi });
+  const calls = [];
+  const state = { revision: 1, phase: 'awaiting-key', existingConfig: false, initStarted: false, key: { filled: false }, model: 'deepseek-chat' };
+  const bridge = new Proxy({ onState: () => () => {}, getState: async () => state }, {
+    get: (target, name) => target[name] ?? (async () => { calls.push(String(name)); return { ok: true }; }),
+  });
+  const session = new FirstRunSettings(bridge, () => {});
+  session.start();
+  await until(() => session.snapshot);
+  assert.equal(session.snapshot.use_mcpp, true);
+  assert.equal(session.value('search_enabled'), true);
+  assert.equal(session.snapshot.official_route_enabled, false);
+  session.setField('search_enabled', false);
+  assert.equal(session.value('search_enabled'), true);
+  assert.deepEqual(plain(session.draft), {});
+  assert.deepEqual(calls, []);
+  session.dispose();
 });

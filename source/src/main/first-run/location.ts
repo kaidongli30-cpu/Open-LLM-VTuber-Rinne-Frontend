@@ -3,7 +3,13 @@ import * as path from 'node:path';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
-export const MIN_FREE_BYTES = 12 * 1024 ** 3;
+/**
+ * Free space asked of a new installation or a newly chosen location, for the 3.0.0 runtime: everything installed
+ * (runtime pieces 12.58 GiB, the bundled program 0.31 GiB), plus the largest download that is still on disk while it
+ * is unpacked (both voice volumes, 2.16 GiB), plus 1 GiB of margin: 16.05 GiB, rounded up.
+ * Continuing at the same location asks only for what is still missing (see space.ts).
+ */
+export const MIN_FREE_BYTES = 17 * 1024 ** 3;
 const DEFAULT_ROOT_FOLDER = 'RinneEden';
 export class LocationSpaceError extends Error {
   constructor(public readonly need: number, public readonly free: number) {
@@ -121,6 +127,8 @@ export type LocationInfo = { root: string; freeBytes: number; existingConfig: bo
 export async function inspectLocation(input: string, options: {
   freeBytes?: (ancestor: string) => Promise<number>;
   resume?: boolean;
+  /** Space the checked root still needs; undefined means a new installation (MIN_FREE_BYTES). */
+  needBytes?: (root: string) => Promise<number | undefined>;
 } = {}): Promise<LocationInfo> {
   // Validate the final child as well: appending RinneEden can cross the 63-character limit.
   const selectedDrive = isDriveRoot(input);
@@ -135,7 +143,8 @@ export async function inspectLocation(input: string, options: {
   await assertNoLinks(root);
   const ancestor = await existingAncestor(root);
   const freeBytes = options.freeBytes ? await options.freeBytes(ancestor) : await fs.statfs(ancestor).then((s) => s.bavail * s.bsize);
-  if (freeBytes < MIN_FREE_BYTES) throw new LocationSpaceError(MIN_FREE_BYTES, freeBytes);
+  const need = (await options.needBytes?.(root)) ?? MIN_FREE_BYTES;
+  if (freeBytes < need) throw new LocationSpaceError(need, freeBytes);
   const probe = path.join(ancestor, `.rinne-write-${randomUUID()}`);
   try {
     const handle = await fs.open(probe, 'wx');
