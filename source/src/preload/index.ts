@@ -123,6 +123,10 @@ const api = {
     refresh: (emotion?: string) =>
       ipcRenderer.invoke("rinne-legacy:refresh", emotion),
   },
+  rinneImport: {
+    available: () => ipcRenderer.invoke("rinne-legacy-import:available"),
+    start: () => ipcRenderer.invoke("rinne-legacy-import:start"),
+  },
   rinneLauncher: {
     getState: () => ipcRenderer.invoke("rinne-launcher:get-state"),
     onState: (callback: (state: unknown) => void) => {

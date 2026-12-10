@@ -16,6 +16,7 @@ import {
   SettingsSelect, SettingsSwitch,
 } from './settings-fields';
 import { DeveloperSettingsCard } from './developer-card';
+import { LegacyImportCard } from './legacy-import-card';
 
 export type SettingsPage = 'general' | 'general-advanced' | 'appearance' | 'sound' | 'sound-advanced' | 'models' | 'models-chat' | 'models-memory' | 'models-relay' | 'memory' | 'library' | 'about' | 'about-license';
 
@@ -176,6 +177,7 @@ export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licens
             }}
           />
         </SettingsCard>
+        <LegacyImportCard />
         <DeveloperSettingsCard />
       </Page>
 

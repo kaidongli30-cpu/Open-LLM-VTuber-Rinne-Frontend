@@ -39,6 +39,7 @@ interface Window {
         error?: string;
       }>;
     };
+    rinneImport?: { available: () => Promise<boolean>; start: () => Promise<{ ok: boolean }> };
     rinneLauncher?: RinneLauncherApi;
   };
 }

@@ -111,6 +111,7 @@ test('pages: every category and advanced page stays mounted when another page is
     '@/hooks/sidebar/setting/use-asr-settings': { useASRSettings: () => ({ localSettings: {positiveSpeechThreshold: 50,negativeSpeechThreshold: 35,redemptionFrames: 8}, handleInputChange: noop, handleSave: noop, handleCancel: noop }) },
     './settings-fields': Object.fromEntries(['SettingsAdvancedLink','SettingsCard','SettingsInput','SettingsNumber','SettingsRow','SettingsSelect','SettingsSwitch'].map((n) => [n,n])),
     './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
+    './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
   });
   const pages = ['general','general-advanced','appearance','sound','sound-advanced','models','memory','library','about'];
   for (const activePage of pages) {

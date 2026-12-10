@@ -319,7 +319,13 @@
       "imageCompressionQuality": "图片压缩质量",
       "imageCompressionQualityHelp": "JPEG压缩质量(0.1-1.0)。默认为0.8以减小文件体积，因为我们在向AI模型传输图片时没有进行压缩，可能导致文件过大。",
       "imageMaxWidth": "图片最大宽度",
-      "imageMaxWidthHelp": "图片缩放的最大宽度。超过此宽度的图片会按比例缩小。设为0表示不限制大小。此功能存在的原因是某些AI模型在处理超大尺寸图片时可能存在限制。但是大部分AI模型都能自动处理图片，因此默认值为0（不限制），以保持您原始图片的完整性。"
+      "imageMaxWidthHelp": "图片缩放的最大宽度。超过此宽度的图片会按比例缩小。设为0表示不限制大小。此功能存在的原因是某些AI模型在处理超大尺寸图片时可能存在限制。但是大部分AI模型都能自动处理图片，因此默认值为0（不限制），以保持您原始图片的完整性。",
+      "legacyImport": "从旧版导入",
+      "legacyImportDescription": "把以前版本的聊天、日记、记忆和设置搬过来。现在这份资料会整个挪到旁边保留，不删除，也不会和导入的内容合并。",
+      "legacyImportButton": "导入……",
+      "legacyImportConfirm": "凛祢会先关掉，客户端重启后再选旧版文件夹。确认导入之前，现在的资料不会动。",
+      "legacyImportRestart": "重启并导入",
+      "legacyImportFailed": "没能开始导入，请重启客户端再试。"
     },
     "live2d": {
       "pointerInteractive": "鼠标可以碰她",

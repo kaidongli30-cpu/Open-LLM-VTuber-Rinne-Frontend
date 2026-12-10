@@ -56,6 +56,10 @@ declare global {
           error?: string;
         }>;
       };
+      rinneImport: {
+        available: () => Promise<boolean>;
+        start: () => Promise<{ ok: boolean }>;
+      };
       rinneLauncher: {
         getState: () => Promise<unknown>;
         onState: (callback: (state: unknown) => void) => () => void;

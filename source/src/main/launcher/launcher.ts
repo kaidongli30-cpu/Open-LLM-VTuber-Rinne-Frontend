@@ -164,6 +164,23 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolvePromise) => { setTimeout(resolvePromise, ms); });
 }
 
+/**
+ * The client's own installation keeps its album inside its data.  An album
+ * location left over from an older version would send new photos back into
+ * that old folder (MON-276), so it is not passed on.
+ */
+export function inheritedEnvironment(
+  service: Record<string, string>, source: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const env = { ...source };
+  if (service.RINNE_RUNTIME_ROOT) {
+    for (const name of Object.keys(env)) {
+      if (name.toUpperCase() === 'RINNE_LIBRARY_ROOT') delete env[name];
+    }
+  }
+  return env;
+}
+
 export class RinneLauncher {
   private config: LaunchConfig | null = null;
 
@@ -517,7 +534,7 @@ export class RinneLauncher {
     const spec = config.backend;
     if (!this.checkExecutable('backend', spec)) return;
     const env: NodeJS.ProcessEnv = {
-      ...process.env,
+      ...inheritedEnvironment(spec.env),
       ...spec.env,
       RINNE_CLIENT_LAUNCH: '1',
       RINNE_RENDERER_SETTINGS_PATH: resolveRendererSettingsPath(() => this.options.userDataDir),

@@ -364,3 +364,15 @@ test('the developer window shows the backend file with the backend\'s colours', 
   assert.match(script, /\[Environment\]::Exit\(0\)/);
   assert.match(source, /-ParentPid \$\{process.pid\}/);
 });
+
+test('the client\'s own installation does not inherit an album location from an older version (MON-276)', () => {
+  const file = ts.createSourceFile('launcher.ts', fs.readFileSync('src/main/launcher/launcher.ts', 'utf8'), ts.ScriptTarget.Latest, true);
+  const node = file.statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === 'inheritedEnvironment');
+  const { outputText } = ts.transpileModule(node.getText(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const module = { exports: {} };
+  vm.runInNewContext(outputText, { module, exports: module.exports, process });
+  const source = { Rinne_Library_Root: 'G:\\Old\\rinne_library', PATH: 'x' };
+  assert.deepEqual(plain(module.exports.inheritedEnvironment({ RINNE_RUNTIME_ROOT: 'G:\\New\\runtime' }, source)), { PATH: 'x' });
+  // A launch file someone wrote for their own folder keeps whatever they set.
+  assert.deepEqual(plain(module.exports.inheritedEnvironment({}, source)), source);
+});

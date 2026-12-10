@@ -8,8 +8,8 @@ import {
   type BrowserWindow,
 } from "electron";
 import { electronApp, optimizer } from "@electron-toolkit/utils";
-import { mkdirSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { mkdirSync, rmSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
 import { WindowManager } from "./window-manager";
 import { MenuManager } from "./menu-manager";
 import { registerRinneLegacyIpc } from "./rinne-legacy-loader";
@@ -19,6 +19,7 @@ import { registerClientFilesIpc } from "./client-files-ipc";
 import { FirstRunController } from './first-run/controller';
 import { selectEntryState } from './first-run/entry-state';
 import { loadState } from './first-run/storage';
+import { writeImportRequest } from './first-run/legacy';
 import { installQuietWindows } from './test-quiet-windows';
 import { startReleaseChecks } from "./release-update";
 
@@ -321,6 +322,38 @@ function startMainWindow(): void {
   });
 }
 
+/** The launch file this process started with, if any. */
+let startupLaunchConfig: string | null = null;
+
+/**
+ * Settings → "import from an older version" (MON-276): only for the client's
+ * own installation, never for a backend started from somewhere else.
+ */
+function canImportOlderVersion(sender: Electron.WebContents): boolean {
+  const userData = app.getPath("userData");
+  const launch = join(userData, "rinne-launch.json");
+  if (firstRun?.active || windowManager?.getWindow()?.webContents !== sender) return false;
+  if (startupLaunchConfig && resolve(startupLaunchConfig).toLowerCase() !== resolve(launch).toLowerCase()) return false;
+  return launcher?.getState().backend !== "attached" && FirstRunController.ownsLaunch(userData, launch);
+}
+
+function registerOldVersionImportIpc(): void {
+  ipcMain.handle("rinne-legacy-import:available", (event) => canImportOlderVersion(event.sender));
+  ipcMain.handle("rinne-legacy-import:start", (event) => {
+    const userData = app.getPath("userData");
+    const state = loadState(userData);
+    if (!state || !canImportOlderVersion(event.sender)) return { ok: false };
+    // The next start shows the import before anything runs from this data.
+    writeImportRequest(userData, { root: state.root, movedTo: null });
+    rmSync(join(userData, "rinne-launch.json"), { force: true });
+    setImmediate(() => {
+      app.relaunch();
+      app.quit();
+    });
+    return { ok: true };
+  });
+}
+
 /**
  * With a launch file (`rinne-launch.json`) the client starts Rinne's voice and
  * backend itself and opens the main window once she is online. Without one,
@@ -328,6 +361,7 @@ function startMainWindow(): void {
  */
 async function startPrimaryApplication(): Promise<void> {
   registerLauncherIpc(() => launcher);
+  registerOldVersionImportIpc();
   ipcMain.on('rinne-first-run:mode-sync', (event) => { event.returnValue = firstRun?.active === true; });
   const userDataDir = app.getPath("userData");
   const configPath = findLaunchConfig({
@@ -335,6 +369,7 @@ async function startPrimaryApplication(): Promise<void> {
     executablePath: process.execPath,
     userDataDir,
   });
+  startupLaunchConfig = configPath;
   const owned = configPath ? FirstRunController.ownsLaunch(userDataDir, configPath) : false;
   const entry = selectEntryState({ configPath, skipFirstRun: process.env.RINNE_SKIP_FIRST_RUN,
     hasInstallState: owned || (!configPath && Boolean(loadState(userDataDir))), ownsLaunch: owned });
