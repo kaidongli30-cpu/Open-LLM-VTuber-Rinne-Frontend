@@ -1,6 +1,9 @@
 {
   "outfit": { "notReady": " (not downloaded yet)" },
   "firstRun": {
+    "diaryWaiting": "A diary is waiting for you",
+    "diaryWaitingOf": "A diary is waiting for you ({{index}} of {{total}})",
+    "diaryOpen": "Open",
     "title": "Preparing Rinne",
     "location": "Location: {{path}}",
     "pickFolder": "Change location",
@@ -720,7 +723,8 @@
     "diaryDay": "Diary for {{day}}",
     "diaryBackfill": "Catch-up",
     "diaryWriterDeepseek": "Written by DeepSeek",
-    "diaryHint": "Rinne wrote this diary. Fix anything that is wrong, then press Save or Ctrl+S. Press Confirm and Rinne comes online.",
+    "diaryHint": "Rinne wrote this diary. Fix anything that is wrong, then press Save or Ctrl+S, and press Confirm when you are done. Rinne comes online once every diary is confirmed.",
+    "diaryPosition": "{{index}} of {{total}}",
     "save": "Save",
     "confirm": "Confirm",
     "saving": "Saving…",

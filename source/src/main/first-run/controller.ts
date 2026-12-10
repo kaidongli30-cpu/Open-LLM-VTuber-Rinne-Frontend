@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { parse } from 'yaml';
-import type { FirstRunLegacy, FirstRunState } from '../../shared/first-run';
+import type { FirstRunDiary, FirstRunLegacy, FirstRunState } from '../../shared/first-run';
 import * as legacy from './legacy';
 import { parseManifest, orderedSources, type RuntimePiece } from './manifest';
 import { readTestOptions, validateTestManifestSources } from './test-options';
@@ -21,7 +21,7 @@ const gib = (value: number): string => `${(value / 1024 ** 3).toFixed(2)} GiB`;
 
 export class FirstRunController {
   active = true;
-  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null };
+  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null, diary: null };
   private ownership: Ownership = { root: '', createdPaths: [] };
   /** Settings asked to replace this installation's data with an older one's. */
   private legacyReplacing = false;
@@ -46,8 +46,10 @@ export class FirstRunController {
   private readonly sevenZip: string;
   private readonly request: RequestFile;
   constructor(private readonly userData: string, private readonly window: () => BrowserWindow | null,
-    private readonly wake: (config: string, ready: () => void, missing: (piece: string) => void) => void,
-    private readonly meet: () => void, private readonly prepareMeet: () => Promise<void>) {
+    private readonly wake: (config: string, ready: () => void, missing: (piece: string) => void,
+      diary: (waiting: FirstRunDiary | null) => void) => void,
+    private readonly meet: () => void, private readonly prepareMeet: () => Promise<void>,
+    private readonly showDiary: () => boolean = () => false) {
     this.keys = new KeyStore(userData);
     this.options = readTestOptions(process.env, (line) => this.log(line));
     this.manifest = parseManifest(readFileSync(this.options.runtimeManifest ?? (app.isPackaged ? join(process.resourcesPath, 'rinne-runtime-manifest.json') : join(app.getAppPath(), 'resources', 'rinne-runtime-manifest.json')), 'utf8'));
@@ -183,7 +185,7 @@ export class FirstRunController {
       for (const piece of this.manifest.pieces.filter((p) => p.stage === 'background')) await this.installPiece(piece);
       return;
     }
-    this.update({ phase: 'preparing', error: null });
+    this.update({ phase: 'preparing', error: null, diary: null });
     this.update({ item: 'app', activity: 'copying' });
     await installer.installApp({ root, source: this.source, ownership: this.ownership, persist: this.persist, signal });
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'first')) await this.installPiece(piece);
@@ -201,9 +203,11 @@ export class FirstRunController {
     this.update({ phase: 'launching' });
     this.wake(launch, () => {
       this.backendReady();
-      this.update({ phase: 'ready', repairing: false });
+      this.update({ phase: 'ready', repairing: false, diary: null });
       this.persist();
-    }, (piece) => { void this.repair(piece); });
+    }, (piece) => { void this.repair(piece); }, (waiting) => {
+      if (JSON.stringify(waiting) !== JSON.stringify(this.state.diary)) this.update({ diary: waiting });
+    });
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'background')) await this.installPiece(piece);
   }
   private readImportRequest(root: string, existingConfig: boolean): void {
@@ -380,7 +384,7 @@ export class FirstRunController {
     if (attempts >= 2) {
       this.log('runtime piece still missing after two repairs: ' + piece);
       this.update({ repairing: false, phase: 'error', item: piece, activity: null, existingConfig, key,
-        error: { kind: 'repairLimit' } });
+        diary: null, error: { kind: 'repairLimit' } });
       return;
     }
     this.repairAttempts.set(piece, attempts + 1);
@@ -439,6 +443,8 @@ export class FirstRunController {
         return { status: code === 200 ? 'ok' : [401, 403].includes(code ?? 0) ? 'invalid_key' : 'error' };
       } catch { return { status: 'unreachable' }; } finally { secret = ''; }
     });
+    ipcMain.handle('rinne-first-run:show-diary', (event) => (
+      { ok: authorized(event) && this.state.diary !== null && this.showDiary() }));
     ipcMain.handle('rinne-first-run:retry', (event) => {
       if (!authorized(event) || this.state.error?.kind === 'repairLimit') return { ok: false };
       // The location or space check failed before anything started: run the check again.

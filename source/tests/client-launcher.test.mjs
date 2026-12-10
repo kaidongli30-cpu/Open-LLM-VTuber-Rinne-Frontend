@@ -185,6 +185,16 @@ test('a diary DeepSeek wrote says so; only the known writer passes (MON-134)', (
   assert.doesNotMatch(protocol.describeEventForLog({ ...review, writer: 'someone' }), /writer=/);
 });
 
+test('diaries are numbered only when the numbers make sense (MON-276)', () => {
+  assert.deepEqual(plain(protocol.diaryPosition({ index: 2, total: 5 })), { index: 2, total: 5 });
+  for (const bad of [{}, { index: 2 }, { total: 5 }, { index: 0, total: 5 }, { index: 6, total: 5 }, { index: 1.5, total: 2 }, { index: '2', total: 5 }]) {
+    assert.equal(protocol.diaryPosition(bad), null, JSON.stringify(bad));
+  }
+  const review = { event: 'diary_review', memory_day: '2026-11-10', text: '编的日记', index: 2, total: 5 };
+  assert.match(protocol.describeEventForLog(review), / position=2\/5$/);
+  assert.doesNotMatch(protocol.describeEventForLog({ ...review, index: 9 }), /position=/);
+});
+
 // ------------------------------------------------------------------- ports
 
 test('a fallback port skips taken, reserved and already chosen ports', async () => {

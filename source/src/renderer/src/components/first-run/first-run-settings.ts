@@ -134,6 +134,8 @@ export class FirstRunSettings {
   pickFolder = () => firstRunPickerLocked(this.state) ? Promise.resolve({ ok: false }) : this.run('pick', () => this.bridge.pickFolder());
   retry = () => this.run('retry', () => this.bridge.retry());
   legacy = (action: LegacyAction) => this.run('legacy', () => this.bridge.legacy(action));
+  // Only brings a window forward: nothing to wait for and nothing to report.
+  showDiary = () => { if (this.active) void this.bridge.showDiary().catch(() => {}); };
   meet = () => this.state?.phase === 'ready' ? this.run('meet', () => this.bridge.meet()) : Promise.resolve({ ok: false });
 
   dispose() {

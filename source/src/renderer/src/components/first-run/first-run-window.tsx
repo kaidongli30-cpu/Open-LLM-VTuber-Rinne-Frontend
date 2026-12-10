@@ -25,7 +25,7 @@ export function FirstRunWindow({ api }: { api: RinneFirstRunApi }) {
             <ModelsSettingsPage page="models" onNavigate={() => {}} firstRun controlsLocked={session.locked}
               preparation={<FirstRunCard state={session.state} busy={session.saving} failed={Boolean(session.error)}
                 onPickFolder={() => { void session.pickFolder(); }} onRetry={() => { void session.retry(); }} onMeet={() => { void session.meet(); }}
-                onLegacy={(action) => { void session.legacy(action); }} />} />
+                onLegacy={(action) => { void session.legacy(action); }} onShowDiary={session.showDiary} />} />
           } />
       </SettingsApiProvider>
     </>

@@ -20,6 +20,7 @@ const rinneFirstRun: RinneFirstRunApi = {
   pickFolder: () => ipcRenderer.invoke("rinne-first-run:pick-folder"),
   retry: () => ipcRenderer.invoke("rinne-first-run:retry"),
   legacy: (action) => ipcRenderer.invoke("rinne-first-run:legacy", action),
+  showDiary: () => ipcRenderer.invoke("rinne-first-run:show-diary"),
   meet: () => ipcRenderer.invoke("rinne-first-run:meet"),
 };
 

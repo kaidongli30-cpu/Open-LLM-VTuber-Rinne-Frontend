@@ -14,6 +14,8 @@ interface RinneLauncherDiary {
   characters: number;
   /** "deepseek_fallback" when DeepSeek wrote the diary (MON-134); missing from older clients. */
   writer?: string | null;
+  /** "2 of 5" among the diaries this start asks about; missing from older clients. */
+  position?: { index: number; total: number } | null;
   revision: number;
 }
 

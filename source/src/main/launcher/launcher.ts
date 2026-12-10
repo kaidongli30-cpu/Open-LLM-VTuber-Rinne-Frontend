@@ -21,8 +21,8 @@ import {
 import { ClientLogs, pruneLogs } from './log-files';
 import { resolveRendererSettingsPath } from '../renderer-settings-path';
 import {
-  CLIENT_EVENT_PREFIX, CLIENT_PROTOCOL_VERSION, LineSplitter, describeEventForLog, diaryWriter,
-  encodeCommand, parseEventLine, type BackendEvent, type DiaryCommand,
+  CLIENT_EVENT_PREFIX, CLIENT_PROTOCOL_VERSION, LineSplitter, describeEventForLog, diaryPosition,
+  diaryWriter, encodeCommand, parseEventLine, type BackendEvent, type DiaryCommand,
 } from './protocol';
 import {
   LOCAL_HOST, backendProbeUrl, httpGet, isPortFree, isRinneBackendResponse,
@@ -61,6 +61,8 @@ export interface LauncherDiary {
   characters: number;
   /** "deepseek_fallback" when DeepSeek wrote it after the chosen model failed. */
   writer: 'deepseek_fallback' | null;
+  /** "2 of 5" among the diaries this start asks about. */
+  position: { index: number; total: number } | null;
   /** Changes for every new diary the backend asks about. */
   revision: number;
 }
@@ -650,6 +652,7 @@ export class RinneLauncher {
             text: event.text,
             characters: event.characters ?? event.text.length,
             writer: diaryWriter(event.writer),
+            position: diaryPosition(event),
             revision: this.diaryRevision,
           },
         });

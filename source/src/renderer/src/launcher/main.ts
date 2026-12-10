@@ -130,6 +130,7 @@ const wakingView = el('section', { className: 'view view-waking' }, [
 // ------------------------------------------------------------------- diary
 
 const diaryDay = el('span', { className: 'diary-day' });
+const diaryNumber = el('span', { className: 'diary-day', attrs: { 'data-diary-position': '' } });
 const diaryTag = el('span', { className: 'tag', text: t('diaryBackfill') });
 // DeepSeek wrote it because the chosen model could not (MON-134).
 const diaryWriterTag = el('span', { className: 'tag', text: t('diaryWriterDeepseek'), attrs: { 'data-diary-writer': 'deepseek_fallback' } });
@@ -141,7 +142,7 @@ const diaryCount = el('span', { className: 'diary-count' });
 const saveButton = button('button secondary', t('save'), () => { void saveDiary(); });
 const confirmButton = button('button primary', t('confirm'), () => { void confirmDiary(); });
 const diaryView = el('section', { className: 'view view-diary' }, [
-  el('div', { className: 'diary-head' }, [el('h1', { className: 'title', text: t('diaryTitle') }), diaryDay, diaryTag, diaryWriterTag]),
+  el('div', { className: 'diary-head' }, [el('h1', { className: 'title', text: t('diaryTitle') }), diaryDay, diaryNumber, diaryTag, diaryWriterTag]),
   el('p', { className: 'hint', text: t('diaryHint') }),
   diaryText,
   el('div', { className: 'diary-foot' }, [
@@ -291,6 +292,10 @@ function renderDiary(current: RinneLauncherState): void {
     notice = null;
   }
   diaryDay.textContent = t('diaryDay', { day: formatDay(diary.memoryDay) });
+  // Worth saying only when there is more than one to go through.
+  const { position } = diary;
+  diaryNumber.hidden = !position || position.total < 2;
+  diaryNumber.textContent = position ? t('diaryPosition', position) : '';
   diaryTag.hidden = diary.kind !== 'backfill';
   diaryWriterTag.hidden = diary.writer !== 'deepseek_fallback';
   renderDiaryStatus();

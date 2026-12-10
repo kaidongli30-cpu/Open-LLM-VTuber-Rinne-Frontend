@@ -31,6 +31,8 @@ export interface FirstRunLegacy {
   error: LegacyError | null;
 }
 export type LegacyAction = 'choose' | 'check' | 'import' | 'import-recent' | 'skip';
+/** Rinne waits until a diary is checked in the small window (MON-276). */
+export interface FirstRunDiary { index: number | null; total: number | null }
 /** Piece ids come from the validated manifest; app/bge also name grouped activities. */
 export type FirstRunItem = string;
 export interface FirstRunProgress {
@@ -67,6 +69,7 @@ export interface FirstRunState {
   repairing: boolean;
   error: FirstRunError | null;
   legacy: FirstRunLegacy | null;
+  diary: FirstRunDiary | null;
 }
 export interface FirstRunActionResult {
   ok: boolean;
@@ -88,6 +91,8 @@ export interface RinneFirstRunApi {
   retry: () => Promise<FirstRunActionResult>;
   /** Choose, check or import an older installation, or skip that step. */
   legacy: (action: LegacyAction) => Promise<FirstRunActionResult>;
+  /** Bring the diary window forward, opening it again if it was closed. */
+  showDiary: () => Promise<FirstRunActionResult>;
   /** Main clears first-run mode and reloads only after the backend is ready. */
   meet: () => Promise<FirstRunActionResult>;
 }

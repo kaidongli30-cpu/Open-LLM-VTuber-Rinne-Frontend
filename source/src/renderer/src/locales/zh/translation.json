@@ -1,6 +1,9 @@
 {
   "outfit": { "notReady": "（还没下好）" },
   "firstRun": {
+    "diaryWaiting": "有日记等你确认",
+    "diaryWaitingOf": "有日记等你确认（第 {{index}} 篇，共 {{total}} 篇）",
+    "diaryOpen": "打开",
     "title": "正在准备凛祢",
     "location": "放在 {{path}}",
     "pickFolder": "换位置",
@@ -716,7 +719,8 @@
     "diaryDay": "{{day}}的日记",
     "diaryBackfill": "补写",
     "diaryWriterDeepseek": "DeepSeek 代写",
-    "diaryHint": "这是凛祢写的日记。有不对的地方直接改，改好按“保存”或 Ctrl+S；点“确认”后凛祢就上线。",
+    "diaryHint": "这是凛祢写的日记。有不对的地方直接改，改好按“保存”或 Ctrl+S，看完点“确认”。要看的日记都确认完，凛祢就上线。",
+    "diaryPosition": "第 {{index}} 篇，共 {{total}} 篇",
     "save": "保存",
     "confirm": "确认",
     "saving": "正在保存……",

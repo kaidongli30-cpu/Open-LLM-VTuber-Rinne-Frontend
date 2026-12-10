@@ -375,11 +375,17 @@ async function startPrimaryApplication(): Promise<void> {
     hasInstallState: owned || (!configPath && Boolean(loadState(userDataDir))), ownsLaunch: owned });
   let repairOwned: ((piece: string) => void) | undefined;
   if (entry.mode === 'setup' || (entry.mode === 'launcher' && entry.resumeBackground)) {
-    const wake = (path: string, ready: () => void): void => {
+    const wake = (path: string, ready: () => void, _missing: (piece: string) => void,
+      diary: (waiting: { index: number | null; total: number | null } | null) => void): void => {
       launcher = new RinneLauncher({ configPath: path, userDataDir,
         openMainWindow: () => { startMainWindow(); return windowManager?.getWindow() ?? null; },
         existingMainWindow: windowManager?.getWindow() ?? undefined, embeddedStartup: true,
-        onState: (state) => { if (state.phase === 'ready') ready(); },
+        onState: (state) => {
+          // The diary is checked in the small window; the setup page says so (MON-276).
+          diary(state.phase === 'diary'
+            ? { index: state.diary?.position?.index ?? null, total: state.diary?.position?.total ?? null } : null);
+          if (state.phase === 'ready') ready();
+        },
         onMissingPiece: (piece) => { void repair(piece); },
       });
       launcher.start();
@@ -400,7 +406,8 @@ async function startPrimaryApplication(): Promise<void> {
       async () => {
         if (!rinneLegacyIpc) throw new Error('portrait handlers unavailable');
         await rinneLegacyIpc.refreshForFirstRun();
-      });
+      },
+      () => launcher?.focusWindow() ?? false);
     if (!configPath || await firstRun.needsRepair()) {
       startMainWindow();
       void firstRun.start(Boolean(configPath));

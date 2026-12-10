@@ -375,13 +375,14 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
   });
   h.Controller = controllerModule.FirstRunController;
   h.controller = new h.Controller(userData, () => ({ webContents: sender, isDestroyed: () => false }),
-    (config, ready, missing) => {
+    (config, ready, missing, diary) => {
       h.keyAtWake = keyStore.read();
       h.wakeCalls.push(config);
       h.missing = missing;
       h.ready = ready;
+      h.diaryWaiting = diary;
       if (autoReady) ready();
-    }, () => { h.meetCalls += 1; }, async () => {});
+    }, () => { h.meetCalls += 1; }, async () => {}, () => { h.diaryShown = (h.diaryShown ?? 0) + 1; return true; });
   // Most tests are about a user who has already answered "no older version".
   h.controller.legacySettled = !askOldVersion;
   h.invoke = (action, value, allowed = true) => handlers.get(`rinne-first-run:${action}`)({ sender: allowed ? sender : {} }, value);
@@ -874,4 +875,25 @@ test('a data folder that is still in use is waited for, then reported', async ()
   assert.equal(calls, 3);
   calls = -1_000_000;
   await assert.rejects(legacy.moveDataAside(root, `${root}\\aside`, undefined, 5, 1), { code: 'EPERM' });
+});
+
+test('MON-276: a waiting diary is shown on the setup page and can be opened again', async () => {
+  const h = controllerFixture({ autoReady: false });
+  await h.controller.start();
+  await until(() => h.children.length === 1);
+  h.children[0].emit('close', 0);
+  await until(() => h.wakeCalls.length === 1);
+  assert.equal(h.state().diary, null);
+  assert.deepEqual({ ...await h.invoke('show-diary') }, { ok: false });
+  h.diaryWaiting({ index: 2, total: 3 });
+  assert.deepEqual({ ...h.state().diary }, { index: 2, total: 3 });
+  const revision = h.state().revision;
+  h.diaryWaiting({ index: 2, total: 3 });
+  assert.equal(h.state().revision, revision, 'an unchanged diary does not redraw the page');
+  assert.deepEqual({ ...await h.invoke('show-diary') }, { ok: true });
+  assert.deepEqual({ ...await h.invoke('show-diary', undefined, false) }, { ok: false });
+  assert.equal(h.diaryShown, 1);
+  h.ready();
+  assert.equal(h.state().diary, null);
+  assert.equal(h.state().phase, 'ready');
 });

@@ -11,14 +11,16 @@ export function firstRunPercent(done: number, total: number) {
   return total > 0 ? Math.min(100, Math.max(0, Math.floor((done / total) * 100))) : 0;
 }
 
-export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMeet, onLegacy }: {
+export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMeet, onLegacy, onShowDiary }: {
   state: FirstRunState | null; busy: boolean; failed: boolean;
   onPickFolder: () => void; onRetry: () => void; onMeet: () => void; onLegacy: (action: LegacyAction) => void;
+  onShowDiary: () => void;
 }) {
   const { t } = useTranslation();
   const percent = state ? firstRunPercent(state.progress.done, state.progress.total) : 0;
   const waking = state && ['initializing', 'launching'].includes(state.phase);
   const ready = state?.phase === 'ready';
+  const diary = state?.phase === 'launching' ? state.diary : null;
   const error = state?.error;
   let errorText = '';
   const repairLimit = error?.kind === 'repairLimit';
@@ -59,6 +61,15 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
             {state?.activity === 'extracting' && typeof state.extractionPercent === 'number' ? ` ${state.extractionPercent}%` : ''}
           </Text>
         </Box>}
+        {diary && (
+          <Flex align="center" gap="12px" wrap="wrap" data-first-run-diary="true">
+            <Text flex="1" minW="0" fontSize="14px" color="rinne.accent">
+              {diary.index && diary.total && diary.total > 1
+                ? t('firstRun.diaryWaitingOf', { index: diary.index, total: diary.total }) : t('firstRun.diaryWaiting')}
+            </Text>
+            <Button type="button" {...actionStyle} onClick={onShowDiary} data-first-run-diary-open="true">{t('firstRun.diaryOpen')}</Button>
+          </Flex>
+        )}
         {errorText && <Box role="alert" color="rinne.warn" fontSize="13px" data-first-run-error="true">{errorText}</Box>}
         {repairLimit && (
           <Button type="button" {...actionStyle} alignSelf="start" onClick={() => { void window.api?.rinneLauncher?.openLogs(); }}>

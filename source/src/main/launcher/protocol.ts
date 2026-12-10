@@ -19,6 +19,9 @@ export type BackendEvent =
     characters?: number;
     /** "deepseek_fallback" when DeepSeek wrote the diary after the chosen model failed (MON-134). */
     writer?: string;
+    /** Which of the diaries this start asks about, counted from 1 (MON-276). */
+    index?: number;
+    total?: number;
   }
   | {
     event: 'diary_saved';
@@ -80,12 +83,20 @@ export class LineSplitter {
   }
 }
 
+/** "2 of 5"; null when the backend did not number the diaries or sent nonsense. */
+export function diaryPosition(value: { index?: unknown; total?: unknown }): { index: number; total: number } | null {
+  const { index, total } = value;
+  return typeof index === 'number' && typeof total === 'number' && Number.isInteger(index) && Number.isInteger(total)
+    && index >= 1 && index <= total ? { index, total } : null;
+}
+
 /** Log text for an event; never contains the diary itself. */
 export function describeEventForLog(event: BackendEvent): string {
   switch (event.event) {
     case 'diary_review':
       return `diary_review memory_day=${event.memory_day} kind=${event.kind ?? 'latest'} characters=${event.characters ?? event.text.length}`
-        + (diaryWriter(event.writer) ? ` writer=${diaryWriter(event.writer)}` : '');
+        + (diaryWriter(event.writer) ? ` writer=${diaryWriter(event.writer)}` : '')
+        + (diaryPosition(event) ? ` position=${event.index}/${event.total}` : '');
     case 'diary_saved':
       return `diary_saved memory_day=${event.memory_day} changed=${event.changed}`
         + (event.characters !== undefined ? ` characters=${event.characters}` : '');
