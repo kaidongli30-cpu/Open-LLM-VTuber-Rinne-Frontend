@@ -1,5 +1,36 @@
 /** Renderer-safe first-run IPC contract. Never include a full API key here. */
-export type FirstRunPhase = 'preparing' | 'awaiting-key' | 'initializing' | 'launching' | 'ready' | 'error';
+export type FirstRunPhase = 'preparing' | 'legacy' | 'awaiting-key' | 'initializing' | 'launching' | 'ready' | 'error';
+/** What the importer found in an older installation (backend `legacy_import inspect`). */
+export interface LegacySummary {
+  chatDays: number;
+  diaries: number;
+  albumFiles: number;
+  totalBytes: number;
+  pendingDiaryDays: number;
+  estimatedYuan: number;
+  /** More unreviewed days than a user would want to confirm one by one. */
+  offerRecentOnly: boolean;
+  /** Whether a DeepSeek key still has to be typed: chat needs it, or only memory does. */
+  deepseekKey: 'none' | 'required' | 'optional';
+  oldBackendRunning: boolean;
+  noChatHistory: boolean;
+  officialKeyOnlyInScript: boolean;
+  /** Backgrounds, avatars, characters, models or plugins the user added stay behind. */
+  hasCustomAssets: boolean;
+}
+export type LegacyError = 'no_space' | 'file_in_use' | 'not_old_folder' | 'data_busy' | 'failed';
+/** The "have you used an older version?" step (MON-276). */
+export interface FirstRunLegacy {
+  /** Started from Settings: the current data is moved aside before importing. */
+  replacing: boolean;
+  step: 'choose' | 'checking' | 'found' | 'copying' | 'done';
+  folder: string | null;
+  summary: LegacySummary | null;
+  /** Bytes, while step is 'copying'. */
+  copied: { done: number; total: number } | null;
+  error: LegacyError | null;
+}
+export type LegacyAction = 'choose' | 'check' | 'import' | 'import-recent' | 'skip';
 /** Piece ids come from the validated manifest; app/bge also name grouped activities. */
 export type FirstRunItem = string;
 export interface FirstRunProgress {
@@ -35,6 +66,7 @@ export interface FirstRunState {
   background: { done: number; total: number } | null;
   repairing: boolean;
   error: FirstRunError | null;
+  legacy: FirstRunLegacy | null;
 }
 export interface FirstRunActionResult {
   ok: boolean;
@@ -54,6 +86,8 @@ export interface RinneFirstRunApi {
   testKey: (key: string) => Promise<FirstRunKeyTestResult>;
   pickFolder: () => Promise<FirstRunActionResult>;
   retry: () => Promise<FirstRunActionResult>;
+  /** Choose, check or import an older installation, or skip that step. */
+  legacy: (action: LegacyAction) => Promise<FirstRunActionResult>;
   /** Main clears first-run mode and reloads only after the backend is ready. */
   meet: () => Promise<FirstRunActionResult>;
 }

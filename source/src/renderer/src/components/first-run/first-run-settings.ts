@@ -1,11 +1,16 @@
-import type { FirstRunActionResult, FirstRunState, RinneFirstRunApi } from '../../../../shared/first-run';
+import type { FirstRunActionResult, FirstRunState, LegacyAction, RinneFirstRunApi } from '../../../../shared/first-run';
 import { MEMORY_JOBS, normalizeSettingsSnapshot, type KeyTestTarget, type SettingsError, type SettingsSnapshot } from '../../utils/settings-api-state';
 
-export const firstRunLocked = (state: FirstRunState | null) => !state || state.existingConfig || state.initStarted
-  || ['initializing', 'launching', 'ready'].includes(state.phase);
+export const firstRunLocked = (state: FirstRunState | null) => {
+  if (!state) return true;
+  // The older-version step takes a key even over existing data, until copying starts.
+  if (state.phase === 'legacy') return state.legacy?.step === 'copying';
+  return state.existingConfig || state.initStarted || ['initializing', 'launching', 'ready'].includes(state.phase);
+};
 
 export const firstRunPickerLocked = (state: FirstRunState | null) => !state || state.initStarted
-  || ['initializing', 'launching', 'ready'].includes(state.phase);
+  || ['initializing', 'launching', 'ready'].includes(state.phase)
+  || (state.phase === 'legacy' && ['checking', 'copying'].includes(state.legacy?.step ?? ''));
 
 /** A first-run settings session. Its only transport is the dedicated preload API. */
 export class FirstRunSettings {
@@ -16,7 +21,7 @@ export class FirstRunSettings {
   draft: Record<string, unknown> = {};
   testResults: Partial<Record<KeyTestTarget, string>> = {};
   rendererMode = 'checking' as const;
-  private pending: 'save' | 'test' | 'pick' | 'retry' | 'meet' | null = null;
+  private pending: 'save' | 'test' | 'pick' | 'retry' | 'meet' | 'legacy' | null = null;
   private unsubscribe?: () => void;
   private generation = 0;
   private active = false;
@@ -80,8 +85,9 @@ export class FirstRunSettings {
     try {
       const result = await invoke();
       if (this.active && generation === this.generation) {
-        // Folder-dialog cancellation has no error. A failed location is in state.error.
-        if (!result.ok && (action !== 'pick' || result.error)) this.error = { code: 'write_failed' };
+        // Folder-dialog cancellation has no error. A failed location is in state.error,
+        // and the older-version step shows its own problems.
+        if (!result.ok && action !== 'legacy' && (action !== 'pick' || result.error)) this.error = { code: 'write_failed' };
         // meet revokes first-run IPC before main reloads the page.
         if (action !== 'meet' || !result.ok) this.reload();
       }
@@ -127,6 +133,7 @@ export class FirstRunSettings {
 
   pickFolder = () => firstRunPickerLocked(this.state) ? Promise.resolve({ ok: false }) : this.run('pick', () => this.bridge.pickFolder());
   retry = () => this.run('retry', () => this.bridge.retry());
+  legacy = (action: LegacyAction) => this.run('legacy', () => this.bridge.legacy(action));
   meet = () => this.state?.phase === 'ready' ? this.run('meet', () => this.bridge.meet()) : Promise.resolve({ ok: false });
 
   dispose() {

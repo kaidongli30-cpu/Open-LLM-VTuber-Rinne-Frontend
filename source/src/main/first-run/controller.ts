@@ -2,9 +2,10 @@ import { app, dialog, ipcMain, type BrowserWindow } from 'electron';
 import { existsSync, readFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { parse } from 'yaml';
-import type { FirstRunState } from '../../shared/first-run';
+import type { FirstRunLegacy, FirstRunState } from '../../shared/first-run';
+import * as legacy from './legacy';
 import { parseManifest, orderedSources, type RuntimePiece } from './manifest';
 import { readTestOptions, validateTestManifestSources } from './test-options';
 import { downloadFile, type RequestFile } from './downloader';
@@ -20,8 +21,14 @@ const gib = (value: number): string => `${(value / 1024 ** 3).toFixed(2)} GiB`;
 
 export class FirstRunController {
   active = true;
-  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null };
+  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null };
   private ownership: Ownership = { root: '', createdPaths: [] };
+  /** Settings asked to replace this installation's data with an older one's. */
+  private legacyReplacing = false;
+  /** The older-version step was answered. */
+  private legacySettled = false;
+  private legacyBusy = false;
+  private legacyChild: ChildProcess | null = null;
   private abort = new AbortController();
   private job: Promise<void> | null = null;
   private changingLocation = false;
@@ -126,6 +133,7 @@ export class FirstRunController {
       const sameRoot = previous && resolve(previous.root).toLowerCase() === resolve(info.root).toLowerCase();
       this.ownership = { root: info.root, createdPaths: sameRoot ? previous.createdPaths : [] };
       this.installed = sameRoot ? previous.pieces : {};
+      this.readImportRequest(info.root, info.existingConfig);
       this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
       this.persist(); this.run();
     } catch (error) { this.fail(error, 'location'); }
@@ -182,6 +190,7 @@ export class FirstRunController {
     const firstBytes = this.manifest.pieces.filter((p) => p.stage === 'first')
       .reduce((sum, piece) => sum + piece.files.reduce((n, file) => n + file.size, 0), 0);
     this.update({ progress: { done: firstBytes, total: firstBytes, speed: 0, eta: 0 }, extractionPercent: null });
+    if (this.asksAboutOldVersion()) { await this.enterLegacy(); return; }
     if (!this.state.existingConfig && !this.keys.summary().filled) { this.update({ phase: 'awaiting-key', activity: null }); return; }
     this.update({ phase: 'initializing', initStarted: true, activity: null, item: null });
     this.persist();
@@ -196,6 +205,100 @@ export class FirstRunController {
       this.persist();
     }, (piece) => { void this.repair(piece); });
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'background')) await this.installPiece(piece);
+  }
+  private readImportRequest(root: string, existingConfig: boolean): void {
+    const request = legacy.readImportRequest(this.userData);
+    if (!request || resolve(request.root).toLowerCase() !== resolve(root).toLowerCase()) return;
+    if (request.movedTo && existsSync(request.movedTo)) {
+      // The importer writes conf.yaml last: with it in place the import had finished.
+      if (existingConfig) { legacy.clearImportRequest(this.userData); this.legacySettled = true; return; }
+    } else if (request.movedTo) legacy.writeImportRequest(this.userData, { root: request.root, movedTo: null });
+    this.legacyReplacing = true;
+  }
+  /** Asked once on a new installation, or when Settings requested an import. */
+  private asksAboutOldVersion(): boolean {
+    if (this.legacySettled) return false;
+    return this.legacyReplacing || (!this.state.existingConfig && !this.state.initStarted && !this.state.repairing);
+  }
+  private updateLegacy(patch: Partial<FirstRunLegacy>): void {
+    if (this.state.legacy) this.update({ legacy: { ...this.state.legacy, ...patch } });
+  }
+  private async enterLegacy(): Promise<void> {
+    if (this.state.legacy) { this.update({ phase: 'legacy', activity: null, item: null }); return; }
+    const folder = legacy.rememberedFolder(this.userData);
+    this.update({ phase: 'legacy', activity: null, item: null,
+      legacy: { replacing: this.legacyReplacing, step: 'choose', folder, summary: null, copied: null, error: null } });
+    if (folder) await this.checkLegacy(folder);
+  }
+  /** The keys already filled in here travel along when the data is replaced. */
+  private currentConfig(): string | undefined {
+    if (!this.legacyReplacing) return undefined;
+    const movedTo = legacy.readImportRequest(this.userData)?.movedTo;
+    const file = join(movedTo ?? join(this.ownership.root, 'data'), 'conf.yaml');
+    return existsSync(file) ? file : undefined;
+  }
+  private async checkLegacy(folder: string): Promise<void> {
+    this.updateLegacy({ step: 'checking', folder, summary: null, copied: null, error: null });
+    const result = await legacy.runImporter({ root: this.ownership.root, command: 'inspect', source: folder,
+      currentConfig: this.currentConfig(), onChild: (child) => { this.legacyChild = child; }, log: (line) => this.log(line) });
+    if (this.abort.signal.aborted) return;
+    if (result.ok) this.updateLegacy({ step: 'found', summary: legacy.toSummary(result.event) });
+    else this.updateLegacy({ step: 'choose', error: legacy.toLegacyError(result.reason) });
+  }
+  private canImport(): boolean {
+    const current = this.state.legacy;
+    return current?.step === 'found' && current.summary !== null && !current.summary.oldBackendRunning
+      && (current.summary.deepseekKey !== 'required' || this.keys.summary().filled);
+  }
+  private async importLegacy(recentOnly: boolean): Promise<void> {
+    const root = this.ownership.root;
+    const { folder, summary } = this.state.legacy!;
+    this.updateLegacy({ step: 'copying', copied: { done: 0, total: summary!.totalBytes }, error: null });
+    let movedTo = this.legacyReplacing ? legacy.readImportRequest(this.userData)?.movedTo ?? null : null;
+    if (this.legacyReplacing && !movedTo && existsSync(join(root, 'data'))) {
+      movedTo = legacy.asideName(root);
+      // Recorded before the move, so a start after a power cut still knows where the data is.
+      legacy.writeImportRequest(this.userData, { root, movedTo });
+      try { await legacy.moveDataAside(root, movedTo, this.abort.signal); }
+      catch (error) {
+        legacy.writeImportRequest(this.userData, { root, movedTo: null });
+        this.log(`could not move the current data aside: ${(error as NodeJS.ErrnoException).code ?? 'stopped'}`);
+        this.updateLegacy({ step: 'found', copied: null, error: 'data_busy' });
+        return;
+      }
+    }
+    const result = await legacy.runImporter({ root, command: 'import', source: folder!, recentOnly,
+      currentConfig: this.currentConfig(), key: this.keys.read(),
+      onProgress: (done, total) => this.updateLegacy({ copied: { done, total } }),
+      onChild: (child) => { this.legacyChild = child; }, log: (line) => this.log(line) });
+    if (this.abort.signal.aborted) return; // Quitting: the next start picks this up.
+    if (!result.ok) {
+      if (movedTo) {
+        await legacy.restoreData(root, movedTo);
+        legacy.writeImportRequest(this.userData, { root, movedTo: null });
+      }
+      this.updateLegacy({ step: 'found', copied: null, error: legacy.toLegacyError(result.reason) });
+      return;
+    }
+    if (this.legacyReplacing) legacy.clearImportRequest(this.userData);
+    this.legacyReplacing = false;
+    this.legacySettled = true;
+    this.update({ phase: 'preparing', existingConfig: true, key: this.keySummary(root, true),
+      legacy: { ...this.state.legacy!, step: 'done', copied: null } });
+    this.run();
+  }
+  private async skipLegacy(): Promise<void> {
+    const root = this.ownership.root;
+    if (this.legacyReplacing) {
+      const movedTo = legacy.readImportRequest(this.userData)?.movedTo;
+      if (movedTo && existsSync(movedTo)) await legacy.restoreData(root, movedTo);
+      legacy.clearImportRequest(this.userData);
+      this.legacyReplacing = false;
+    }
+    this.legacySettled = true;
+    const existingConfig = existsSync(join(root, 'data', 'conf.yaml'));
+    this.update({ phase: 'preparing', legacy: null, existingConfig, key: this.keySummary(root, existingConfig) });
+    this.run();
   }
   private async installPiece(piece: RuntimePiece): Promise<void> {
     const root = this.ownership.root;
@@ -285,14 +388,43 @@ export class FirstRunController {
     await rm(join(root, 'runtime', definition.target, installer.PIECE_MARKER), { force: true });
     this.update({ repairing: true, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
   }
-  stop(): void { this.abort.abort(); this.initChild?.kill(); }
+  stop(): void { this.abort.abort(); this.initChild?.kill(); this.legacyChild?.kill(); }
   private registerIpc(): void {
     const authorized = (event: Electron.IpcMainInvokeEvent) => this.active && this.window()?.webContents === event.sender;
-    const locked = () => this.state.initStarted || this.state.existingConfig;
+    // While importing, the key typed here is what the importer writes.
+    const locked = () => this.state.phase === 'legacy' ? this.state.legacy?.step === 'copying'
+      : this.state.initStarted || this.state.existingConfig;
     ipcMain.handle('rinne-first-run:get-state', (event) => authorized(event) ? this.state : null);
     ipcMain.handle('rinne-first-run:save-key', async (event, key: unknown) => {
       if (!authorized(event) || locked() || typeof key !== 'string') return { ok: false };
-      try { this.update({ key: this.keys.save(key) }); this.run(); return { ok: true }; } catch { return { ok: false, error: 'invalid_key' }; }
+      try {
+        this.update({ key: this.keys.save(key) });
+        if (this.state.phase !== 'legacy') this.run();
+        return { ok: true };
+      } catch { return { ok: false, error: 'invalid_key' }; }
+    });
+    ipcMain.handle('rinne-first-run:legacy', async (event, action: unknown) => {
+      const step = this.state.legacy?.step;
+      if (!authorized(event) || this.state.phase !== 'legacy' || this.legacyBusy || step === 'checking' || step === 'copying') return { ok: false };
+      this.legacyBusy = true;
+      try {
+        await this.job;
+        if (action === 'choose') {
+          const folder = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
+          if (folder) await this.checkLegacy(folder);
+        } else if (action === 'check' && this.state.legacy?.folder) {
+          await this.checkLegacy(this.state.legacy.folder);
+        } else if ((action === 'import' || action === 'import-recent') && this.canImport()) {
+          await this.importLegacy(action === 'import-recent');
+        } else if (action === 'skip') {
+          await this.skipLegacy();
+        } else return { ok: false };
+        return { ok: true };
+      } catch (error) {
+        this.log(`old version import stopped: ${(error as Error).name}`);
+        this.updateLegacy({ step: this.state.legacy?.summary ? 'found' : 'choose', copied: null, error: 'failed' });
+        return { ok: false };
+      } finally { this.legacyBusy = false; }
     });
     ipcMain.handle('rinne-first-run:test-key', async (event, key: unknown) => {
       if (!authorized(event) || locked() || typeof key !== 'string') return { status: 'error' };
@@ -315,7 +447,7 @@ export class FirstRunController {
       this.run(); return { ok: true };
     });
     ipcMain.handle('rinne-first-run:pick-folder', async (event) => {
-      if (!authorized(event) || this.state.initStarted) return { ok: false };
+      if (!authorized(event) || this.state.initStarted || this.legacyBusy || this.state.legacy?.step === 'checking') return { ok: false };
       const next = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
       if (!next) return { ok: false };
       try {
@@ -327,7 +459,8 @@ export class FirstRunController {
         await cleanupOwnedPaths(this.ownership, this.persist);
         this.ownership = { root: info.root, createdPaths: [] }; this.installed = {};
         this.changingLocation = false;
-        this.update({ root: info.root, existingConfig: info.existingConfig, key: this.keySummary(info.root, info.existingConfig), error: null }); this.persist(); this.run();
+        this.legacySettled = false;
+        this.update({ root: info.root, existingConfig: info.existingConfig, key: this.keySummary(info.root, info.existingConfig), error: null, legacy: null }); this.persist(); this.run();
         return { ok: true };
       } catch (error) { this.changingLocation = false; this.fail(error, 'location'); return { ok: false }; }
     });

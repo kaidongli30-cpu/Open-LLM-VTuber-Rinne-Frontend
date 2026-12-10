@@ -75,7 +75,7 @@ function KeyField({ name, draftValue, summary, disabled, onChange, testStatus, o
       <SettingsRow labelKey={`settings.models.${name}Key`} descriptionKey={name === 'deepseek' ? 'settings.models.keyHelp' : 'settings.models.storedKeyHelp'} descriptionId={descriptionId}>
         <Input
           type="password" value={textValue(draftValue)} onChange={(event) => onChange(event.target.value)}
-          aria-label={t(`settings.models.${name}Key`)} aria-describedby={descriptionId}
+          aria-label={t(`settings.models.${name}Key`)} aria-describedby={descriptionId} data-key-field={name}
           placeholder={placeholder} disabled={disabled} autoComplete="off" spellCheck={false} maxLength={512}
           w="46%" minW="100px" maxW="260px" h="44px" fontFamily="inherit" fontSize="14px"
           bg="rinne.panel" color="rinne.ink" borderColor="rinne.line" borderRadius="rinne.control"

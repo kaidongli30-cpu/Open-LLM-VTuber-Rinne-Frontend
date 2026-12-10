@@ -61,7 +61,7 @@ function fixture(t) {
     './manifest': { parseManifest: () => ({}), validateTestManifestSources() {} },
     './test-options': { readTestOptions: () => ({}), validateTestManifestSources() {} }, './downloader': {},
     './transport': { createRequestFile: () => ({}) }, './storage': { KeyStore: class {} },
-    './launch-file': {}, '../launcher/launch-config': {}, './location': {}, './installer': {}, './space': {},
+    './launch-file': {}, '../launcher/launch-config': {}, './location': {}, './installer': {}, './space': {}, './legacy': {},
   });
   let registration = registerRinneLegacyIpc(webContents);
   const invoke = (name, ...args) => Promise.resolve(handlers.get(name)({ sender: webContents }, ...args));

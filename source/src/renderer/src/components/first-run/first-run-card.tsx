@@ -1,29 +1,19 @@
 import { Box, Button, Flex, Stack, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import type { FirstRunState } from '../../../../shared/first-run';
+import type { FirstRunState, LegacyAction } from '../../../../shared/first-run';
 import { SettingsCard } from '../settings-window/settings-fields';
 import { firstRunPickerLocked } from './first-run-settings';
-import { remainingMinutes, showDownloadRate } from './first-run-progress';
+import { bytes, remainingMinutes, showDownloadRate } from './first-run-progress';
+import { actionStyle } from './first-run-styles';
+import { FirstRunLegacyStep } from './first-run-legacy';
 
 export function firstRunPercent(done: number, total: number) {
   return total > 0 ? Math.min(100, Math.max(0, Math.floor((done / total) * 100))) : 0;
 }
 
-function bytes(value: number) {
-  if (!Number.isFinite(value) || value <= 0) return '0 B';
-  const units = ['B', 'KiB', 'MiB', 'GiB'];
-  const index = Math.min(3, Math.floor(Math.log(value) / Math.log(1024)));
-  return `${(value / (1024 ** index)).toFixed(index ? 1 : 0)} ${units[index]}`;
-}
-
-const actionStyle = {
-  h: '40px', px: '16px', border: '0', borderRadius: 'rinne.control',
-  bg: 'rinne.panel', color: 'rinne.accent', _hover: { bg: 'rinne.blush' },
-} as const;
-
-export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMeet }: {
+export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMeet, onLegacy }: {
   state: FirstRunState | null; busy: boolean; failed: boolean;
-  onPickFolder: () => void; onRetry: () => void; onMeet: () => void;
+  onPickFolder: () => void; onRetry: () => void; onMeet: () => void; onLegacy: (action: LegacyAction) => void;
 }) {
   const { t } = useTranslation();
   const percent = state ? firstRunPercent(state.progress.done, state.progress.total) : 0;
@@ -60,7 +50,9 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
           done: bytes(state.progress.done), total: bytes(state.progress.total), speed: `${bytes(state.progress.speed)}/s`,
           eta: state.progress.eta === null ? '—' : t('firstRun.minutes', { count: remainingMinutes(state.progress.eta) }),
         })}`}</Text>
-        {!repairLimit && <Box role="status" aria-live="polite">
+        {state?.legacy && (state.phase === 'legacy' || state.legacy.step === 'done')
+          && <FirstRunLegacyStep state={state} busy={busy} onAction={onLegacy} />}
+        {!repairLimit && state?.phase !== 'legacy' && <Box role="status" aria-live="polite">
           <Text fontSize="14px" color="rinne.ink">
             {ready ? t('firstRun.ready') : waking ? t('firstRun.waking') : state?.phase === 'awaiting-key' ? t('firstRun.awaitingKey')
               : state?.activity && state.item ? t(`firstRun.activities.${state.activity}`, { item: t(`firstRun.items.${state.item}`) }) : t('firstRun.loading')}

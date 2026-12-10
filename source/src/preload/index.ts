@@ -19,6 +19,7 @@ const rinneFirstRun: RinneFirstRunApi = {
   testKey: (key) => ipcRenderer.invoke("rinne-first-run:test-key", key),
   pickFolder: () => ipcRenderer.invoke("rinne-first-run:pick-folder"),
   retry: () => ipcRenderer.invoke("rinne-first-run:retry"),
+  legacy: (action) => ipcRenderer.invoke("rinne-first-run:legacy", action),
   meet: () => ipcRenderer.invoke("rinne-first-run:meet"),
 };
 
