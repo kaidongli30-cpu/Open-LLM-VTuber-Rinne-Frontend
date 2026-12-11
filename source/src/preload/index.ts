@@ -36,6 +36,7 @@ let contextMenuRequested: (() => void) | undefined;
 
 const api = {
   rinneFirstRun,
+  getAppVersion: (): Promise<string> => ipcRenderer.invoke("get-app-version"),
   setIgnoreMouseEvents: (ignore: boolean) => {
     ipcRenderer.send("set-ignore-mouse-events", ignore);
   },

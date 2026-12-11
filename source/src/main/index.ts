@@ -54,6 +54,7 @@ if (!singleInstanceLockAcquired) {
 
 function setupIPC(): void {
   ipcMain.handle("get-platform", () => process.platform);
+  ipcMain.handle("get-app-version", () => app.getVersion());
   registerClientFilesIpc();
 
   ipcMain.on("set-ignore-mouse-events", (_event, ignore: boolean) => {

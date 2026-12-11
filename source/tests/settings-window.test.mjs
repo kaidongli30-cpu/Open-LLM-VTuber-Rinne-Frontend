@@ -123,6 +123,14 @@ test('pages: every category and advanced page stays mounted when another page is
   }
 });
 
+test('About shows the program\'s own version, not a written-in number', () => {
+  const page = read(base + 'settings-pages.tsx');
+  assert.match(page, /labelKey="settings\.about\.version"[^\n]*<AppVersion \/>/);
+  assert.doesNotMatch(page, />\s*\d+\.\d+\.\d+\s*</);
+  assert.match(read('src/preload/index.ts'), /getAppVersion:[^\n]*ipcRenderer\.invoke\("get-app-version"\)/);
+  assert.match(read('src/main/index.ts'), /ipcMain\.handle\("get-app-version", \(\) => app\.getVersion\(\)\)/);
+});
+
 function leaves(node, prefix = '') { return Object.entries(node).flatMap(([k, v]) => typeof v === 'object' && v ? leaves(v, prefix + k + '.') : [[prefix + k, v]]); }
 test('translations: all newly added settings keys pair in Chinese and English; usage keys are retained', () => {
   const added = {}, currentByLanguage = {};

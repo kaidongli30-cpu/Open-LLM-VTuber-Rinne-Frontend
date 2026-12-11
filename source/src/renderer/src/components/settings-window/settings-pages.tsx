@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Box, Button, Grid, Stack, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { useBgUrl } from '@/context/bgurl-context';
@@ -72,6 +72,13 @@ function TwoColumns({ children }: { children: ReactNode }) {
       {children}
     </Grid>
   );
+}
+
+/** The running program's own version, the one the update check compares. */
+function AppVersion() {
+  const [version, setVersion] = useState('');
+  useEffect(() => { void window.api?.getAppVersion?.().then(setVersion, () => {}); }, []);
+  return <Text fontSize="15px">{version}</Text>;
 }
 
 export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licenseText = '', renderModels, renderMemory, renderLibrary, rendererMode = 'checking' }: SettingsPagesProps) {
@@ -234,7 +241,7 @@ export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licens
         onBack={activePage === 'about-license' ? () => onNavigate('about') : undefined}>
         {activePage === 'about-license' ? <Box as="pre" data-font-license="true" bg="rinne.surface" borderRadius="rinne.card" p="6"
           fontFamily="inherit" fontSize="13px" whiteSpace="pre-wrap" overflowWrap="anywhere">{licenseText}</Box> : <SettingsCard>
-          <SettingsRow labelKey="settings.about.version" descriptionKey="settings.about.versionDescription"><Text fontSize="15px">3.0.0</Text></SettingsRow>
+          <SettingsRow labelKey="settings.about.version" descriptionKey="settings.about.versionDescription"><AppVersion /></SettingsRow>
           <SettingsRow labelKey="settings.about.projectLinks" descriptionKey="settings.about.linksDescription">
             <Stack direction="row" flexWrap="wrap" justify="flex-end" maxW="55%" gap="8px">
               <Button {...linkStyle} onClick={() => openExternalLink('https://github.com/Open-LLM-VTuber/Open-LLM-VTuber-Web')}>{t('settings.about.github')}</Button>

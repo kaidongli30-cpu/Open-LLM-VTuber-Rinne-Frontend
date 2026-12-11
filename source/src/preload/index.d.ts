@@ -6,6 +6,7 @@ declare global {
     electron: ElectronAPI;
     api: {
       rinneFirstRun: RinneFirstRunApi;
+      getAppVersion: () => Promise<string>;
       setIgnoreMouseEvents: (ignore: boolean) => void;
       toggleForceIgnoreMouse: () => void;
       onForceIgnoreMouseChanged: (
