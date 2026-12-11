@@ -11,7 +11,9 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
   existsSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
-import { basename, isAbsolute, join } from 'node:path';
+import {
+  basename, isAbsolute, join, resolve,
+} from 'node:path';
 import type { Readable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import { is } from '@electron-toolkit/utils';
@@ -167,18 +169,34 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * The client's own installation keeps its album inside its data.  An album
- * location left over from an older version would send new photos back into
- * that old folder (MON-276), so it is not passed on.
+ * Data brought over from an older version keeps its album inside the new data.
+ * An album location left over from that version would send new photos back
+ * into the old folder (MON-276), so such a setting is not passed on.  Other
+ * settings, and installations that imported nothing, keep theirs.
  */
 export function inheritedEnvironment(
   service: Record<string, string>, source: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   const env = { ...source };
-  if (service.RINNE_RUNTIME_ROOT) {
-    for (const name of Object.keys(env)) {
-      if (name.toUpperCase() === 'RINNE_LIBRARY_ROOT') delete env[name];
-    }
+  if (!service.RINNE_RUNTIME_ROOT || !service.RINNE_DATA_ROOT) return env;
+  let imported: { old_folder?: unknown; library?: unknown } | null;
+  try {
+    // The importer leaves this record of where the data came from.
+    imported = JSON.parse(readFileSync(join(service.RINNE_DATA_ROOT, 'imported_from.json'), 'utf8'));
+  } catch {
+    return env;
+  }
+  const within = (value: string, folder: unknown): boolean => {
+    if (typeof folder !== 'string' || !folder) return false;
+    const path = resolve(value).toLowerCase();
+    const base = resolve(folder).toLowerCase();
+    return path === base || path.startsWith(base.endsWith('\\') ? base : `${base}\\`);
+  };
+  for (const name of Object.keys(env)) {
+    const value = env[name];
+    if (name.toUpperCase() === 'RINNE_LIBRARY_ROOT' && value && imported
+      // A relative setting meant a folder inside the older version.
+      && (!isAbsolute(value) || within(value, imported.old_folder) || within(value, imported.library))) delete env[name];
   }
   return env;
 }

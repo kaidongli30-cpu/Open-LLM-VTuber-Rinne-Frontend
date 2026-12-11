@@ -302,7 +302,16 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
   const handlers = new Map();
   const sender = { send: () => {} };
   const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0,
-    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null };
+    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null, longTimers: [] };
+  // Timeouts of a minute or more wait until the test fires them.
+  const timers = {
+    setTimeout: (callback, ms) => {
+      if (ms < 60_000) return setTimeout(callback, ms);
+      h.longTimers.push(callback);
+      return { unref() {} };
+    },
+    clearTimeout: (timer) => { if (typeof timer?.hasRef === 'function') clearTimeout(timer); },
+  };
   sender.send = (_channel, state) => h.updates.push(plain(state));
   const impossible = () => { assert.fail('unexpected download/extraction or network request'); };
   const install = async ({ piece }) => {
@@ -327,7 +336,7 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
   const legacy = compile('src/main/first-run/legacy.ts', {
     'node:child_process': { spawn }, 'node:fs': withFolders(disk), 'node:fs/promises': folderPromises(disk), 'node:path': win,
     '../launcher/protocol': compile('src/main/launcher/protocol.ts'), './storage': storage,
-  }, { setTimeout });
+  }, timers);
   h.legacy = legacy;
   const controllerModule = compile('src/main/first-run/controller.ts', {
     electron: {
@@ -742,7 +751,7 @@ test('a remembered old folder is checked at once and imported; the typed key goe
   assert.deepEqual(plain(h.state().legacy.summary), {
     chatDays: 12, diaries: 5, albumFiles: 3, totalBytes: 4096, pendingDiaryDays: 9, estimatedYuan: 0.6,
     offerRecentOnly: true, deepseekKey: 'required', oldBackendRunning: false, noChatHistory: false,
-    officialKeyOnlyInScript: true, hasCustomAssets: true,
+    officialKeyOnlyInScript: true, hasCustomAssets: true, usedQQ: false,
   });
   assert.equal((await h.invoke('legacy', 'import')).ok, false, 'chat needs a key first');
   assert.equal((await h.invoke('save-key', secret)).ok, true);
@@ -904,4 +913,213 @@ test('MON-276: a waiting diary is shown on the setup page and can be opened agai
   h.ready();
   assert.equal(h.state().diary, null);
   assert.equal(h.state().phase, 'ready');
+});
+
+// Review of the import step (MON-276).
+
+const stateFile = win.join(userData, 'rinne-first-run.json');
+/** An installation that already runs, with one background download still missing. */
+function installedWithMissingBackground(h) {
+  const background = h.manifest.pieces.find((piece) => piece.stage === 'background');
+  h.disk.rmSync(win.join(root, 'runtime', background.target, '.rinne-piece.json'));
+  h.storage.writeJson(stateFile, { root, createdPaths: [], pieces: { python: true, voice: true, asr: true }, startedAt: 100,
+    initStarted: true, legacySettled: true });
+}
+
+test('an import asked for in Settings does not wait for room for the background downloads', async () => {
+  const h = controllerFixture({ askOldVersion: true, existingConfig: true, storedKey: false });
+  installedWithMissingBackground(h);
+  h.legacy.writeImportRequest(userData, { root, movedTo: null });
+  h.free = 1024 ** 3;
+  await h.controller.start();
+  await until(() => h.controller.job === null);
+  assert.deepEqual([h.state().phase, h.state().legacy.replacing, h.state().importRequested], ['legacy', true, true]);
+  assert.equal(h.needs.at(-1), 0);
+  assert.equal((await h.invoke('pick-folder')).ok, false, 'the location stays');
+});
+
+test('a start that fails during a requested import keeps the location and offers to keep the data', async () => {
+  const h = controllerFixture({ askOldVersion: true, existingConfig: true, storedKey: false });
+  installedWithMissingBackground(h);
+  h.legacy.writeImportRequest(userData, { root, movedTo: null });
+  // Part of the program is missing too, and there is no room to install it again.
+  h.disk.rmSync(win.join(root, 'runtime', 'app', 'rinne-app.json'));
+  h.free = 0;
+  await h.controller.start();
+  assert.deepEqual([h.state().phase, h.state().error.kind, h.state().importRequested], ['error', 'space', true]);
+  assert.equal((await h.invoke('pick-folder')).ok, false);
+  assert.equal((await h.invoke('legacy', 'choose')).ok, false, 'only giving up is possible here');
+  assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+  assert.equal(h.legacy.readImportRequest(userData), null);
+  await until(() => h.children.length === 1);
+  assert.ok(h.children[0].args.includes('open_llm_vtuber.data_root'));
+  h.children[0].emit('close', 0);
+  await until(() => h.controller.job === null);
+  assert.deepEqual([h.state().importRequested, h.state().initStarted], [false, true]);
+});
+
+/** Settings asked to import, and the old folder was read. */
+async function replacingWithSummary(options = {}) {
+  const h = controllerFixture({ askOldVersion: true, existingConfig: true, storedKey: false, ...options });
+  h.disk.writeFileSync(win.join(root, 'data', 'chat_history', 'new.json'), 'chats from this installation');
+  h.legacy.writeImportRequest(userData, { root, movedTo: null });
+  h.pick = OLD;
+  await h.controller.start();
+  await until(() => h.controller.job === null);
+  const choosing = h.invoke('legacy', 'choose');
+  await until(() => h.children.length === 1);
+  answer(h.children[0], summaryLine());
+  await choosing;
+  return h;
+}
+
+test('anything that goes wrong after the data was moved aside puts it back first', async () => {
+  const h = await replacingWithSummary();
+  h.controller.keys.read = () => { throw new Error('secure storage unavailable'); };
+  assert.equal((await h.invoke('legacy', 'import')).ok, true);
+  assert.equal(h.disk.existsSync(win.join(root, 'data', 'chat_history', 'new.json')), true);
+  assert.equal(h.legacy.readImportRequest(userData).movedTo, null);
+  assert.deepEqual([h.state().legacy.step, h.state().legacy.error, h.state().legacy.keptAt], ['found', 'failed', null]);
+});
+
+test('data that cannot be moved back is reported where it is, and giving up tries again', async () => {
+  const h = await replacingWithSummary();
+  const restore = h.legacy.restoreData;
+  h.legacy.restoreData = async () => { throw Object.assign(new Error('held'), { code: 'EPERM' }); };
+  const importing = h.invoke('legacy', 'import');
+  await until(() => h.children.length === 2);
+  const { movedTo } = h.legacy.readImportRequest(userData);
+  answer(h.children[1], errorLine('file_in_use'), 1);
+  await importing;
+  assert.deepEqual([h.state().legacy.error, h.state().legacy.keptAt], ['restore_failed', movedTo]);
+  assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+  assert.deepEqual([h.state().phase, h.state().legacy.error, h.state().legacy.keptAt], ['legacy', 'restore_failed', movedTo]);
+  assert.equal(h.legacy.readImportRequest(userData).movedTo, movedTo, 'still recorded');
+  h.legacy.restoreData = restore;
+  assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+  assert.equal(h.disk.existsSync(win.join(root, 'data', 'chat_history', 'new.json')), true);
+  assert.equal(h.legacy.readImportRequest(userData), null);
+  await until(() => h.children.length === 3);
+  h.children[2].emit('close', 0);
+  await until(() => h.controller.job === null);
+});
+
+test('reading an old folder can be given up, and stops by itself after five minutes', async () => {
+  const h = controllerFixture({ askOldVersion: true, storedKey: false });
+  h.pick = OLD;
+  await h.controller.start();
+  await until(() => h.controller.job === null);
+  let choosing = h.invoke('legacy', 'choose');
+  await until(() => h.children.length === 1);
+  h.longTimers.at(-1)();
+  await choosing;
+  assert.deepEqual([h.state().legacy.step, h.state().legacy.error], ['choose', 'slow_folder']);
+  choosing = h.invoke('legacy', 'choose');
+  await until(() => h.children.length === 2);
+  const reading = h.children[1];
+  let killed = false;
+  // A drive that stopped answering: the process does not end when it is told to.
+  reading.kill = () => { killed = true; };
+  assert.equal((await h.invoke('legacy', 'import')).ok, false);
+  assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+  assert.equal(killed, true);
+  assert.equal((await choosing).ok, true);
+  assert.equal(h.state().legacy, null);
+  await until(() => h.state().phase === 'awaiting-key');
+});
+
+test('a remembered folder being read at start can be given up', async () => {
+  const h = controllerFixture({ askOldVersion: true, storedKey: false });
+  h.disk.writeFileSync(win.join(OLD, 'conf.yaml'), 'old');
+  h.disk.writeFileSync(win.join(userData, 'rinne-backend-location.json'), JSON.stringify({ path: OLD }));
+  await h.controller.start();
+  await until(() => h.children.length === 1);
+  h.children[0].kill = () => {};
+  assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+  await until(() => h.state().phase === 'awaiting-key');
+});
+
+test('while the current data is being moved aside the page says so, not 0%', async () => {
+  const h = await replacingWithSummary();
+  const importing = h.invoke('legacy', 'import');
+  await until(() => h.children.length === 2);
+  const seen = h.updates.filter((state) => state.legacy?.step === 'copying').map((state) => state.legacy.copied);
+  assert.equal(seen[0], null);
+  assert.deepEqual(seen.at(-1), { done: 0, total: 4096 });
+  answer(h.children[1], errorLine('no_space'), 1);
+  await importing;
+});
+
+test('a key saved before giving up the import is written into the data that stays', async () => {
+  const h = await replacingWithSummary({ configKey: 'configured-key-1234' });
+  assert.equal((await h.invoke('save-key', secret)).ok, true);
+  const skipping = h.invoke('legacy', 'skip');
+  await until(() => h.children.length === 2);
+  const write = h.children[1];
+  assert.deepEqual([...write.args].slice(3), ['open_llm_vtuber.legacy_import', 'set-key', '--data-root', win.join(root, 'data')]);
+  assert.equal(write.input, `${secret}\n`);
+  write.emit('close', 0);
+  assert.equal((await skipping).ok, true);
+  assert.equal(h.keyStore.read(), '');
+  await until(() => h.children.length === 3);
+  assert.equal(h.children[2].input, '');
+  h.children[2].emit('close', 0);
+  await until(() => h.controller.job === null);
+  assert.ok(!firstRunLog(h).includes(secret));
+});
+
+test('a key that could not be written into the settings is not thrown away', async () => {
+  const h = await replacingWithSummary();
+  assert.equal((await h.invoke('save-key', secret)).ok, true);
+  const skipping = h.invoke('legacy', 'skip');
+  await until(() => h.children.length === 2);
+  h.children[1].emit('close', 1);
+  await skipping;
+  await until(() => h.children.length === 3);
+  h.children[2].emit('close', 0);
+  await until(() => h.controller.job === null);
+  assert.equal(h.keyStore.read(), secret);
+});
+
+test('an empty field tests the key already in the settings being replaced, without copying it', async () => {
+  const h = await replacingWithSummary({ configKey: 'configured-key-1234' });
+  const sent = [];
+  h.controller.request = async (url, headers) => { sent.push(headers.Authorization); return { statusCode: 200, destroy() {} }; };
+  assert.deepEqual(plain(await h.invoke('test-key', '')), { status: 'ok' });
+  assert.deepEqual(sent, ['Bearer configured-key-1234']);
+  assert.equal(h.keyStore.read(), '');
+});
+
+test('"I am new here" is remembered if the program is closed before setup finishes', async () => {
+  const h = controllerFixture({ askOldVersion: true, storedKey: false });
+  await h.controller.start();
+  await until(() => h.controller.job === null);
+  assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+  await until(() => h.state().phase === 'awaiting-key');
+  assert.equal(JSON.parse(h.disk.readFileSync(stateFile, 'utf8')).legacySettled, true);
+  // The next start, with the same files.
+  const again = new h.Controller(userData, () => ({ webContents: h.controller.window().webContents, isDestroyed: () => false }),
+    () => {}, () => {}, async () => {});
+  await again.start();
+  await until(() => again.job === null);
+  assert.equal(again.state.phase, 'awaiting-key');
+});
+
+test('a start after a killed client stops the importer it left running', async () => {
+  const h = controllerFixture({ askOldVersion: true, storedKey: false });
+  h.disk.writeFileSync(win.join(root, 'legacy-import.lock'), '4242');
+  const starting = h.controller.start();
+  await until(() => h.children.length === 1);
+  assert.deepEqual([...h.children[0].args].slice(3), ['open_llm_vtuber.legacy_import', 'cleanup', '--data-root', win.join(root, 'data')]);
+  h.children[0].emit('close', 0);
+  await starting;
+  await until(() => h.controller.job === null);
+  assert.equal(h.state().phase, 'legacy');
+});
+
+test('only a QQ setup reported by the importer brings up the QQ line', () => {
+  const h = controllerFixture();
+  const summary = (notes) => h.legacy.toSummary({ notes });
+  assert.equal(summary([]).usedQQ, false);
+  assert.equal(summary(['qq_connected']).usedQQ, true);
 });

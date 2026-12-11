@@ -17,8 +17,11 @@ export interface LegacySummary {
   officialKeyOnlyInScript: boolean;
   /** Backgrounds, avatars, characters, models or plugins the user added stay behind. */
   hasCustomAssets: boolean;
+  /** QQ was set up with the old version, which keeps using the old folder. */
+  usedQQ: boolean;
 }
-export type LegacyError = 'no_space' | 'file_in_use' | 'not_old_folder' | 'data_busy' | 'failed';
+export type LegacyError = 'no_space' | 'file_in_use' | 'not_old_folder' | 'data_busy' | 'slow_folder'
+  | 'restore_failed' | 'failed';
 /** The "have you used an older version?" step (MON-276). */
 export interface FirstRunLegacy {
   /** Started from Settings: the current data is moved aside before importing. */
@@ -26,9 +29,11 @@ export interface FirstRunLegacy {
   step: 'choose' | 'checking' | 'found' | 'copying' | 'done';
   folder: string | null;
   summary: LegacySummary | null;
-  /** Bytes, while step is 'copying'. */
+  /** Bytes, while step is 'copying'; null while the current data is still being moved aside. */
   copied: { done: number; total: number } | null;
   error: LegacyError | null;
+  /** Where the current data is when it could not be moved back (error 'restore_failed'). */
+  keptAt?: string | null;
 }
 export type LegacyAction = 'choose' | 'check' | 'import' | 'import-recent' | 'skip';
 /** Rinne waits until a diary is checked in the small window (MON-276). */
@@ -70,6 +75,8 @@ export interface FirstRunState {
   error: FirstRunError | null;
   legacy: FirstRunLegacy | null;
   diary: FirstRunDiary | null;
+  /** Settings asked to import: the data is replaced where it is, so the location stays. */
+  importRequested: boolean;
 }
 export interface FirstRunActionResult {
   ok: boolean;

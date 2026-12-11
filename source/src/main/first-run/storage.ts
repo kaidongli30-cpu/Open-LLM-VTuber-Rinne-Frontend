@@ -7,6 +7,8 @@ export interface InstallState {
   root: string; createdPaths: Ownership['createdPaths']; pieces: Record<string, boolean>;
   startedAt: number; completedAt?: number; initStarted?: boolean;
   progress?: { done: number; total: number; speed: number; eta: number | null };
+  /** The question about an older version was answered. */
+  legacySettled?: boolean;
 }
 export function writeJson(path: string, value: unknown): void {
   writeFileSync(`${path}.tmp`, JSON.stringify(value, null, 2), 'utf8');

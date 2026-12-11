@@ -375,14 +375,28 @@ test('the developer window shows the backend file with the backend\'s colours', 
   assert.match(source, /-ParentPid \$\{process.pid\}/);
 });
 
-test('the client\'s own installation does not inherit an album location from an older version (MON-276)', () => {
+test('imported data does not follow an album setting left over from the older version', () => {
   const file = ts.createSourceFile('launcher.ts', fs.readFileSync('src/main/launcher/launcher.ts', 'utf8'), ts.ScriptTarget.Latest, true);
   const node = file.statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === 'inheritedEnvironment');
   const { outputText } = ts.transpileModule(node.getText(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   const module = { exports: {} };
-  vm.runInNewContext(outputText, { module, exports: module.exports, process });
-  const source = { Rinne_Library_Root: 'G:\\Old\\rinne_library', PATH: 'x' };
-  assert.deepEqual(plain(module.exports.inheritedEnvironment({ RINNE_RUNTIME_ROOT: 'G:\\New\\runtime' }, source)), { PATH: 'x' });
+  const markers = new Map([[path.win32.join('G:\\New\\data', 'imported_from.json'),
+    JSON.stringify({ schema_version: 1, old_folder: 'G:\\Old', library: 'D:\\Album' })]]);
+  const readFileSync = (name) => {
+    if (!markers.has(name)) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
+    return markers.get(name);
+  };
+  vm.runInNewContext(outputText, { module, exports: module.exports, process, readFileSync,
+    join: path.win32.join, resolve: path.win32.resolve, isAbsolute: path.win32.isAbsolute });
+  const kept = (value, service = { RINNE_RUNTIME_ROOT: 'G:\\New\\runtime', RINNE_DATA_ROOT: 'G:\\New\\data' }) =>
+    module.exports.inheritedEnvironment(service, { Rinne_Library_Root: value, PATH: 'x' }).Rinne_Library_Root;
+  for (const gone of ['G:\\Old\\rinne_library', 'g:\\old\\RINNE_LIBRARY\\rinne_01', 'D:\\Album', 'd:\\album\\', 'rinne_library']) {
+    assert.equal(kept(gone), undefined, gone);
+  }
+  // Somewhere else, or next to the old folder, is the user's own choice.
+  for (const own of ['E:\\Photos', 'G:\\Older\\rinne_library']) assert.equal(kept(own), own, own);
+  // Nothing imported: what 3.0.0 and 3.0.1 passed on is still passed on.
+  assert.equal(kept('G:\\Old\\rinne_library', { RINNE_RUNTIME_ROOT: 'G:\\Fresh\\runtime', RINNE_DATA_ROOT: 'G:\\Fresh\\data' }), 'G:\\Old\\rinne_library');
   // A launch file someone wrote for their own folder keeps whatever they set.
-  assert.deepEqual(plain(module.exports.inheritedEnvironment({}, source)), source);
+  assert.equal(kept('G:\\Old\\rinne_library', {}), 'G:\\Old\\rinne_library');
 });

@@ -13,6 +13,8 @@ import { writeJson } from './storage';
 import type { LegacyError, LegacySummary } from '../../shared/first-run';
 
 const REQUEST_FILE = 'rinne-legacy-import.json';
+/** The importer holds this in the installation root while it works. */
+const IMPORT_LOCK = 'legacy-import.lock';
 const BUSY_CODES = ['EPERM', 'EACCES', 'EBUSY'];
 
 export interface ImporterRun {
@@ -26,6 +28,8 @@ export interface ImporterRun {
   key?: string;
   onProgress?: (done: number, total: number) => void;
   onChild?: (child: ChildProcess | null) => void;
+  /** Stop the importer after this long (reading an old folder on a slow drive). */
+  timeoutMs?: number;
   log: (line: string) => void;
 }
 export type ImporterResult =
@@ -35,26 +39,41 @@ export type ImporterResult =
 const environment = (app: string): NodeJS.ProcessEnv => ({ ...process.env, PYTHONPATH: join(app, 'src'), PYTHONNOUSERSITE: '1' });
 const python = (root: string): string => join(root, 'runtime', 'python', 'python.exe');
 
-/**
- * An import that was killed leaves its temporary copy inside `data`.  The
- * importer knows its layout, so it does the removing.
- */
-export function cleanupImport(root: string, log: (line: string) => void): Promise<void> {
-  const data = join(root, 'data');
-  try {
-    if (!readdirSync(data).some((name) => name.startsWith('.importing-'))) return Promise.resolve();
-  } catch { return Promise.resolve(); }
+/** Run an importer command that reports only through its exit code. */
+function runQuietly(root: string, command: string, input?: string): Promise<number | null> {
   const app = join(root, 'runtime', 'app');
   return new Promise((resolve) => {
-    const done = (code: number | null): void => {
-      if (code !== 0) log(`could not remove an unfinished import (${code ?? 'not started'})`);
-      resolve();
-    };
-    const child = spawn(python(root), ['-X', 'utf8', '-m', 'open_llm_vtuber.legacy_import', 'cleanup', '--data-root', data],
-      { cwd: app, env: environment(app), windowsHide: true, stdio: 'ignore' });
-    child.once('error', () => done(null));
-    child.once('close', done);
+    const child = spawn(python(root), ['-X', 'utf8', '-m', 'open_llm_vtuber.legacy_import', command, '--data-root', join(root, 'data')],
+      { cwd: app, env: environment(app), windowsHide: true, stdio: [input === undefined ? 'ignore' : 'pipe', 'ignore', 'ignore'] });
+    child.once('error', () => resolve(null));
+    child.once('close', (code) => resolve(code));
+    if (input !== undefined) {
+      child.stdin!.on('error', () => {});
+      child.stdin!.end(input);
+    }
   });
+}
+
+/**
+ * An import that was killed leaves its temporary copy inside `data`, and one
+ * whose client was killed may still be running.  The importer stops it and
+ * removes the copy, since it knows its own layout.
+ */
+export function cleanupImport(root: string, log: (line: string) => void): Promise<void> {
+  const copying = (): boolean => {
+    try { return readdirSync(join(root, 'data')).some((name) => name.startsWith('.importing-')); } catch { return false; }
+  };
+  if (!existsSync(join(root, IMPORT_LOCK)) && !copying()) return Promise.resolve();
+  return runQuietly(root, 'cleanup').then((code) => {
+    if (code !== 0) log(`could not remove an unfinished import (${code ?? 'not started'})`);
+  });
+}
+
+/** Write a key typed in the client into this installation's own settings (sent on stdin only). */
+export async function setKey(root: string, key: string, log: (line: string) => void): Promise<boolean> {
+  const code = await runQuietly(root, 'set-key', `${key}\n`);
+  if (code !== 0) log(`could not keep the typed key (${code ?? 'not started'})`);
+  return code === 0;
 }
 
 export function runImporter(run: ImporterRun): Promise<ImporterResult> {
@@ -92,16 +111,26 @@ export function runImporter(run: ImporterRun): Promise<ImporterResult> {
     child.stdout.on('data', (chunk: string) => read(output.push(chunk)));
     child.stderr.on('data', (chunk: string) => messages.push(chunk));
     let finished = false;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (code: number | null): void => {
       if (finished) return;
       finished = true;
+      if (timer) clearTimeout(timer);
       run.onChild?.(null);
       read(output.flush());
+      if (timedOut) reason = 'timeout';
+      const ok = !timedOut && code === 0 && found;
       const text = messages.join('').trim();
       if (text) run.log(key ? text.split(key).join('[redacted]') : text);
-      run.log(`old version ${run.command} finished: ${code === 0 && found ? 'ok' : reason} (exit ${code})`);
-      resolve(code === 0 && found ? { ok: true, event: found } : { ok: false, reason });
+      run.log(`old version ${run.command} finished: ${ok ? 'ok' : reason} (exit ${code})`);
+      resolve(ok ? { ok: true, event: ok } : { ok: false, reason });
     };
+    if (run.timeoutMs) {
+      // A drive that stopped answering can keep the process from ending: do not wait for that.
+      timer = setTimeout(() => { timedOut = true; child.kill(); finish(null); }, run.timeoutMs);
+      timer.unref?.();
+    }
     child.once('error', () => finish(null));
     child.once('close', (code) => finish(code));
     child.stdin.on('error', () => {});
@@ -111,6 +140,8 @@ export function runImporter(run: ImporterRun): Promise<ImporterResult> {
 
 export function toLegacyError(reason: string): LegacyError {
   if (reason === 'no_space' || reason === 'file_in_use') return reason;
+  if (reason === 'import_running') return 'file_in_use';
+  if (reason === 'timeout') return 'slow_folder';
   if (['not_found', 'not_old_folder', 'packaged_app', 'overlaps_new_install'].includes(reason)) return 'not_old_folder';
   return 'failed';
 }
@@ -132,6 +163,7 @@ export function toSummary(event: Record<string, unknown>): LegacySummary {
     noChatHistory: notes.includes('no_chat_history'),
     officialKeyOnlyInScript: notes.includes('official_key_only_in_launch_script'),
     hasCustomAssets: typeof assets === 'object' && assets !== null && Object.keys(assets).length > 0,
+    usedQQ: notes.includes('qq_connected'),
   };
 }
 

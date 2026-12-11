@@ -77,6 +77,12 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
           </Button>
         )}
         {!repairLimit && (errorText || failed) && <Button type="button" {...actionStyle} alignSelf="start" disabled={busy} onClick={onRetry} data-first-run-retry="true">{t('firstRun.retry')}</Button>}
+        {state?.phase === 'error' && state.importRequested && (
+          // Settings asked for an import and something is in the way: the current data can be kept instead.
+          <Button type="button" {...actionStyle} alignSelf="start" disabled={busy} onClick={() => onLegacy('skip')} data-legacy-skip="true">
+            {t('firstRun.legacy.cancel')}
+          </Button>
+        )}
         {ready && <Button type="button" {...actionStyle} bg="rinne.accent" color="rinne.surface" _hover={{ bg: 'rinne.accentHover' }} alignSelf="start" disabled={busy} onClick={onMeet} data-first-run-meet="true">{t('firstRun.meet')}</Button>}
         {state?.background && <Text fontSize="13px" color="rinne.muted" data-first-run-background="true">{t('firstRun.background', { percent: `${firstRunPercent(state.background.done, state.background.total)}%` })}</Text>}
         {!ready && !waking && <Text fontSize="12px" color="rinne.muted">{t('firstRun.resumeHint')}</Text>}

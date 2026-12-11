@@ -272,3 +272,25 @@ test('preload first-run mode skips cached backend URLs and exposes the agreed IP
     }
   }
 });
+
+test('giving up a folder check is not held back by the check that is still pending', async () => {
+  const choosing = deferred();
+  const asked = [];
+  const checking = state({ phase: 'legacy', legacy: { replacing: false, step: 'checking' } });
+  const { session } = fixture(checking, {
+    legacy: (action) => { asked.push(action); return action === 'choose' ? choosing.promise : Promise.resolve({ ok: true }); },
+  });
+  await flush();
+  const pending = session.legacy('choose');
+  assert.equal((await session.legacy('check')).ok, false, 'one action at a time');
+  assert.equal((await session.legacy('skip')).ok, true);
+  assert.deepEqual(asked, ['choose', 'skip']);
+  choosing.resolve({ ok: true });
+  await pending;
+  session.dispose();
+});
+
+test('a requested import keeps the location, even when the start failed', () => {
+  assert.equal(firstRunPickerLocked(state({ phase: 'error', importRequested: false })), false);
+  assert.equal(firstRunPickerLocked(state({ phase: 'error', importRequested: true })), true);
+});

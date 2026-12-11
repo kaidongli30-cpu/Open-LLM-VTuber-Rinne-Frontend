@@ -67,7 +67,7 @@
       "oldRunning": "The old version is still running. Please close it first.",
       "recheck": "Check again",
       "keyNeeded": "The old version has no DeepSeek key. Diaries, events and personal background need it.",
-      "keyHint": "Enter it in the DeepSeek key field below and press Save.",
+      "keyHint": "Enter it in the DeepSeek key field above and press Save.",
       "fillKey": "Enter the key",
       "keyLater": "Add it later",
       "pending": "{{number}} diaries are waiting.",
@@ -75,15 +75,19 @@
       "allFree": "Process all (confirm one by one)",
       "recent": "Start from the last 7 days only",
       "start": "Start importing",
+      "moving": "Moving your current data aside. This can take a minute or two…",
       "copying": "Copying the old version's data…",
       "done": "Done. The old folder was not changed. Voice and speech recognition settings use the new defaults.",
+      "chatsFiled": "After your past chats are written into diaries, they are hidden from the chat list.",
       "notCopied": "Backgrounds, avatars, characters and plugins you added were not copied; they are still in the old folder.",
-      "qq": "If the old version was connected to QQ, the QQ bot still points to the old folder, so the two will remember separately.",
+      "qq": "This version cannot connect to QQ, so QQ is still using the old folder.",
       "errors": {
         "no_space": "Nothing was imported and your data is unchanged: not enough space.",
         "file_in_use": "Nothing was imported and your data is unchanged: a file is in use.",
         "not_old_folder": "No older version of Rinne was found in this folder.",
         "data_busy": "The current data is still in use and cannot be moved. Restart the computer and try again.",
+        "slow_folder": "Reading this folder took too long and was stopped. You can choose it again.",
+        "restore_failed": "Your previous data is still in {{path}} and could not be moved back. Restart the computer, then press \"Don't import\".",
         "failed": "Nothing was imported and your data is unchanged."
       }
     }
@@ -327,7 +331,7 @@
       "imageMaxWidthPlaceholder": "Enter maximum width in pixels",
       "imageMaxWidthHelp": "Maximum width for image resizing. Images exceeding this width will be proportionally scaled down. Set to 0 for no size limit. This feature exists because some AI models may have limitations when processing very large images. However, most AI models can handle images automatically, so the default is 0 (no restriction) to preserve your original images.",
       "legacyImport": "Import from an older version",
-      "legacyImportDescription": "Bring over an older version's chats, diaries, memories and settings. The current data is moved aside as a whole and kept; it is not deleted and not merged with what you import.",
+      "legacyImportDescription": "Bring over an older version's chats, diaries, memories, album, keys and settings. The current data is moved aside as a whole and kept; it is not deleted and not merged with what you import.",
       "legacyImportButton": "Import…",
       "legacyImportConfirm": "Rinne will close and the client will restart, then you choose the old folder. The current data is not touched until you confirm the import.",
       "legacyImportRestart": "Restart and import",

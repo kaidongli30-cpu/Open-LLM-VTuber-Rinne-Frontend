@@ -18,17 +18,24 @@ import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
 
 const gib = (value: number): string => `${(value / 1024 ** 3).toFixed(2)} GiB`;
+const samePath = (a: string, b: string): boolean => resolve(a).toLowerCase() === resolve(b).toLowerCase();
+/** Reading an old folder on a slow drive is stopped after this long. */
+const INSPECT_TIMEOUT_MS = 5 * 60 * 1000;
 
 export class FirstRunController {
   active = true;
-  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null, diary: null };
+  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null, diary: null, importRequested: false };
   private ownership: Ownership = { root: '', createdPaths: [] };
   /** Settings asked to replace this installation's data with an older one's. */
   private legacyReplacing = false;
-  /** The older-version step was answered. */
+  /** The older-version step was answered; kept in the state file. */
   private legacySettled = false;
   private legacyBusy = false;
+  private legacyTask: Promise<unknown> = Promise.resolve();
   private legacyChild: ChildProcess | null = null;
+  private abandonCheck: (() => void) | null = null;
+  /** A typed key that could not be written into the settings is not thrown away. */
+  private keepStoredKey = false;
   private abort = new AbortController();
   private job: Promise<void> | null = null;
   private changingLocation = false;
@@ -65,13 +72,14 @@ export class FirstRunController {
     appendFileSync(join(this.userData, 'logs', 'first-run.log'), `${new Date().toISOString()} ${line}\n`);
   }
   private update(patch: Partial<FirstRunState>): void {
-    this.state = { ...this.state, ...patch, revision: this.state.revision + 1 };
+    this.state = { ...this.state, ...patch, importRequested: this.legacyReplacing, revision: this.state.revision + 1 };
     const win = this.window();
     if (win && !win.isDestroyed()) win.webContents.send('rinne-first-run:state', this.state);
   }
   private persist = (): void => writeJson(join(this.userData, 'rinne-first-run.json'), {
     root: this.ownership.root, createdPaths: this.ownership.createdPaths, pieces: this.installed, progress: this.state.progress,
     startedAt: this.startedAt, completedAt: this.state.phase === 'ready' ? Date.now() : undefined, initStarted: this.state.initStarted,
+    legacySettled: this.legacySettled,
   });
   static ownsLaunch(userData: string, launch: string): boolean {
     const state = loadState(userData);
@@ -102,8 +110,12 @@ export class FirstRunController {
     // A folder that cannot be measured counts as empty, which only makes the requirement larger.
     try { return (await installer.countTree(folder)).bytes; } catch { return 0; }
   }
-  /** Free space needed to finish what is still missing in a location this installation already uses. */
-  private async spaceStillNeeded(root: string): Promise<number> {
+  /**
+   * Free space needed to finish what is still missing in a location this installation already uses.
+   * An import asked for in Settings does not wait for the background downloads, which can run later;
+   * the importer checks the space for its own copy.
+   */
+  private async spaceStillNeeded(root: string, importing = false): Promise<number> {
     const pending: PendingSpace[] = [];
     let present = 0;
     if (!this.backgroundOnly && !this.appCurrent(root)) {
@@ -112,6 +124,7 @@ export class FirstRunController {
     }
     for (const piece of this.manifest.pieces) {
       if (this.backgroundOnly && piece.stage !== 'background') continue;
+      if (importing && piece.stage === 'background') continue;
       if (await this.pieceReady(root, piece)) continue;
       pending.push(pieceSpace(piece));
       present += await this.bytesAt(join(root, 'downloads', piece.id));
@@ -131,10 +144,17 @@ export class FirstRunController {
     try {
       const previous = loadState(this.userData);
       const root = previous?.root ?? selectDefaultRoot(this.options.defaultRoot ? [] : await listDrives(), this.options.defaultRoot);
-      const info = await inspectLocation(root, { resume: Boolean(previous), needBytes: previous ? (checked) => this.spaceStillNeeded(checked) : undefined });
-      const sameRoot = previous && resolve(previous.root).toLowerCase() === resolve(info.root).toLowerCase();
+      const request = legacy.readImportRequest(this.userData);
+      const importing = !this.backgroundOnly && previous !== null && request !== null && samePath(request.root, root);
+      // Said before the check can fail: the location stays, and giving up is offered.
+      if (importing) { this.legacyReplacing = true; this.update({ root }); }
+      // An import left running by a client that was killed is stopped before anything else.
+      if (previous) await legacy.cleanupImport(root, (line) => this.log(line));
+      const info = await inspectLocation(root, { resume: Boolean(previous), needBytes: previous ? (checked) => this.spaceStillNeeded(checked, importing) : undefined });
+      const sameRoot = previous && samePath(previous.root, info.root);
       this.ownership = { root: info.root, createdPaths: sameRoot ? previous.createdPaths : [] };
       this.installed = sameRoot ? previous.pieces : {};
+      if (sameRoot && previous.legacySettled) this.legacySettled = true;
       this.readImportRequest(info.root, info.existingConfig);
       this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
       this.persist(); this.run();
@@ -212,12 +232,19 @@ export class FirstRunController {
   }
   private readImportRequest(root: string, existingConfig: boolean): void {
     const request = legacy.readImportRequest(this.userData);
-    if (!request || resolve(request.root).toLowerCase() !== resolve(root).toLowerCase()) return;
+    if (!request || !samePath(request.root, root)) { this.legacyReplacing = false; return; }
     if (request.movedTo && existsSync(request.movedTo)) {
       // The importer writes conf.yaml last: with it in place the import had finished.
-      if (existingConfig) { legacy.clearImportRequest(this.userData); this.legacySettled = true; return; }
+      if (existingConfig) {
+        legacy.clearImportRequest(this.userData);
+        this.legacyReplacing = false;
+        this.legacySettled = true;
+        return;
+      }
     } else if (request.movedTo) legacy.writeImportRequest(this.userData, { root: request.root, movedTo: null });
     this.legacyReplacing = true;
+    // The first start answered the question once; Settings asks it again.
+    this.legacySettled = false;
   }
   /** Asked once on a new installation, or when Settings requested an import. */
   private asksAboutOldVersion(): boolean {
@@ -241,13 +268,35 @@ export class FirstRunController {
     const file = join(movedTo ?? join(this.ownership.root, 'data'), 'conf.yaml');
     return existsSync(file) ? file : undefined;
   }
+  /** The DeepSeek key in the settings being replaced, with `${NAME}` references filled in. */
+  private configuredKey(): string {
+    const file = this.currentConfig();
+    if (!file) return '';
+    try {
+      const value = parse(readFileSync(file, 'utf8'))?.character_config?.agent_config?.llm_configs?.deepseek_llm?.llm_api_key;
+      return typeof value === 'string' ? value.replace(/\$\{(\w+)\}/g, (_, name: string) => process.env[name] ?? '').trim() : '';
+    } catch { return ''; }
+  }
   private async checkLegacy(folder: string): Promise<void> {
-    this.updateLegacy({ step: 'checking', folder, summary: null, copied: null, error: null });
-    const result = await legacy.runImporter({ root: this.ownership.root, command: 'inspect', source: folder,
-      currentConfig: this.currentConfig(), onChild: (child) => { this.legacyChild = child; }, log: (line) => this.log(line) });
-    if (this.abort.signal.aborted) return;
+    this.updateLegacy({ step: 'checking', folder, summary: null, copied: null, error: null, keptAt: null });
+    let child: ChildProcess | null = null;
+    // A drive that stopped answering can keep the process alive, so giving up does not wait for it.
+    const givenUp = new Promise<null>((done) => { this.abandonCheck = () => done(null); });
+    const result = await Promise.race([givenUp, legacy.runImporter({ root: this.ownership.root, command: 'inspect', source: folder,
+      currentConfig: this.currentConfig(), timeoutMs: INSPECT_TIMEOUT_MS,
+      onChild: (next) => {
+        if (next) { child = next; this.legacyChild = next; } else if (this.legacyChild === child) this.legacyChild = null;
+      },
+      log: (line) => this.log(line) })]);
+    this.abandonCheck = null;
+    if (!result || this.abort.signal.aborted) return;
     if (result.ok) this.updateLegacy({ step: 'found', summary: legacy.toSummary(result.event) });
     else this.updateLegacy({ step: 'choose', error: legacy.toLegacyError(result.reason) });
+  }
+  private stopCheck(): void {
+    this.legacyChild?.kill();
+    this.abandonCheck?.();
+    this.updateLegacy({ step: 'choose', summary: null, error: null });
   }
   private canImport(): boolean {
     const current = this.state.legacy;
@@ -257,9 +306,12 @@ export class FirstRunController {
   private async importLegacy(recentOnly: boolean): Promise<void> {
     const root = this.ownership.root;
     const { folder, summary } = this.state.legacy!;
-    this.updateLegacy({ step: 'copying', copied: { done: 0, total: summary!.totalBytes }, error: null });
     let movedTo = this.legacyReplacing ? legacy.readImportRequest(this.userData)?.movedTo ?? null : null;
-    if (this.legacyReplacing && !movedTo && existsSync(join(root, 'data'))) {
+    const moveFirst = this.legacyReplacing && !movedTo && existsSync(join(root, 'data'));
+    const nothingCopied = { done: 0, total: summary!.totalBytes };
+    // Without byte counts the screen says that the current data is being moved aside.
+    this.updateLegacy({ step: 'copying', copied: moveFirst ? null : nothingCopied, error: null, keptAt: null });
+    if (moveFirst) {
       movedTo = legacy.asideName(root);
       // Recorded before the move, so a start after a power cut still knows where the data is.
       legacy.writeImportRequest(this.userData, { root, movedTo });
@@ -270,19 +322,25 @@ export class FirstRunController {
         this.updateLegacy({ step: 'found', copied: null, error: 'data_busy' });
         return;
       }
+      this.updateLegacy({ copied: nothingCopied });
     }
-    const result = await legacy.runImporter({ root, command: 'import', source: folder!, recentOnly,
-      currentConfig: this.currentConfig(), key: this.keys.read(),
-      onProgress: (done, total) => this.updateLegacy({ copied: { done, total } }),
-      onChild: (child) => { this.legacyChild = child; }, log: (line) => this.log(line) });
+    // Whatever goes wrong from here, the data that was moved aside is put back first.
+    let result: legacy.ImporterResult;
+    try {
+      result = await legacy.runImporter({ root, command: 'import', source: folder!, recentOnly,
+        currentConfig: this.currentConfig(), key: this.keys.read(),
+        onProgress: (done, total) => this.updateLegacy({ copied: { done, total } }),
+        onChild: (child) => { this.legacyChild = child; }, log: (line) => this.log(line) });
+    } catch (error) {
+      this.log(`old version import stopped: ${(error as Error).name}`);
+      result = { ok: false, reason: 'unknown' };
+    }
     if (this.abort.signal.aborted) return; // Quitting: the next start picks this up.
     if (!result.ok) {
       await legacy.cleanupImport(root, (line) => this.log(line));
-      if (movedTo) {
-        await legacy.restoreData(root, movedTo);
-        legacy.writeImportRequest(this.userData, { root, movedTo: null });
-      }
-      this.updateLegacy({ step: 'found', copied: null, error: legacy.toLegacyError(result.reason) });
+      const back = !movedTo || await this.putDataBack(root, movedTo);
+      this.updateLegacy({ step: 'found', copied: null,
+        error: back ? legacy.toLegacyError(result.reason) : 'restore_failed', keptAt: back ? null : movedTo });
       return;
     }
     if (this.legacyReplacing) legacy.clearImportRequest(this.userData);
@@ -292,19 +350,55 @@ export class FirstRunController {
       legacy: { ...this.state.legacy!, step: 'done', copied: null } });
     this.run();
   }
+  /** Move the data that was set aside back into place; false leaves it where it is. */
+  private async putDataBack(root: string, movedTo: string): Promise<boolean> {
+    try {
+      await legacy.restoreData(root, movedTo);
+      legacy.writeImportRequest(this.userData, { root, movedTo: null });
+      return true;
+    } catch (error) {
+      this.log(`could not move the data back: ${(error as NodeJS.ErrnoException).code ?? (error as Error).name}`);
+      return false;
+    }
+  }
+  /** A key saved while deciding what to import goes into the data that stays. */
+  private async keepTypedKey(root: string): Promise<void> {
+    if (!existsSync(join(root, 'data', 'conf.yaml'))) return;
+    try {
+      if (!this.keys.summary().filled) return;
+      if (await legacy.setKey(root, this.keys.read(), (line) => this.log(line))) { this.keys.clear(); return; }
+    } catch (error) { this.log(`could not keep the typed key: ${(error as Error).name}`); }
+    this.keepStoredKey = true;
+  }
   private async skipLegacy(): Promise<void> {
+    if (!this.ownership.root) {
+      // The start failed while Settings had asked for an import: carry on where the installation is.
+      const previous = loadState(this.userData);
+      if (!previous) throw new Error('no installation');
+      this.ownership = { root: previous.root, createdPaths: previous.createdPaths };
+      this.installed = previous.pieces;
+      this.update({ root: previous.root, initStarted: previous.initStarted === true });
+    }
     const root = this.ownership.root;
     // A killed import's temporary copy would otherwise stay in `data` for good.
     await legacy.cleanupImport(root, (line) => this.log(line));
     if (this.legacyReplacing) {
       const movedTo = legacy.readImportRequest(this.userData)?.movedTo;
-      if (movedTo && existsSync(movedTo)) await legacy.restoreData(root, movedTo);
+      if (movedTo && existsSync(movedTo) && !await this.putDataBack(root, movedTo)) {
+        const shown = this.state.legacy ?? { replacing: true, step: 'choose' as const,
+          folder: legacy.rememberedFolder(this.userData), summary: null, copied: null };
+        this.update({ phase: 'legacy', error: null, legacy: { ...shown, error: 'restore_failed', keptAt: movedTo } });
+        return;
+      }
+      await this.keepTypedKey(root);
       legacy.clearImportRequest(this.userData);
       this.legacyReplacing = false;
     }
     this.legacySettled = true;
     const existingConfig = existsSync(join(root, 'data', 'conf.yaml'));
-    this.update({ phase: 'preparing', legacy: null, existingConfig, key: this.keySummary(root, existingConfig) });
+    this.update({ phase: 'preparing', legacy: null, error: null, existingConfig, key: this.keySummary(root, existingConfig) });
+    // Remembered even if the program is closed before the setup finishes.
+    this.persist();
     this.run();
   }
   private async installPiece(piece: RuntimePiece): Promise<void> {
@@ -372,7 +466,7 @@ export class FirstRunController {
       });
       child.stdin.on('error', () => {}); child.stdin.end(existing ? '' : `${secret}\n`);
     });
-    this.keys.clear();
+    if (!this.keepStoredKey) this.keys.clear();
   }
   async repair(piece: string): Promise<void> {
     const definition = this.manifest.pieces.find((item) => item.id === piece);
@@ -396,6 +490,27 @@ export class FirstRunController {
     this.update({ repairing: true, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
   }
   stop(): void { this.abort.abort(); this.initChild?.kill(); this.legacyChild?.kill(); }
+  private async actOnLegacy(action: unknown): Promise<{ ok: boolean }> {
+    this.legacyBusy = true;
+    try {
+      await this.job;
+      if (action === 'choose') {
+        const folder = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
+        if (folder) await this.checkLegacy(folder);
+      } else if (action === 'check' && this.state.legacy?.folder) {
+        await this.checkLegacy(this.state.legacy.folder);
+      } else if ((action === 'import' || action === 'import-recent') && this.canImport()) {
+        await this.importLegacy(action === 'import-recent');
+      } else if (action === 'skip') {
+        await this.skipLegacy();
+      } else return { ok: false };
+      return { ok: true };
+    } catch (error) {
+      this.log(`old version import stopped: ${(error as Error).name}`);
+      this.updateLegacy({ step: this.state.legacy?.summary ? 'found' : 'choose', copied: null, error: 'failed' });
+      return { ok: false };
+    } finally { this.legacyBusy = false; }
+  }
   private registerIpc(): void {
     const authorized = (event: Electron.IpcMainInvokeEvent) => this.active && this.window()?.webContents === event.sender;
     // While importing, the key typed here is what the importer writes.
@@ -411,33 +526,31 @@ export class FirstRunController {
       } catch { return { ok: false, error: 'invalid_key' }; }
     });
     ipcMain.handle('rinne-first-run:legacy', async (event, action: unknown) => {
-      const step = this.state.legacy?.step;
-      if (!authorized(event) || this.state.phase !== 'legacy' || this.legacyBusy || step === 'checking' || step === 'copying') return { ok: false };
-      this.legacyBusy = true;
-      try {
-        await this.job;
-        if (action === 'choose') {
-          const folder = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
-          if (folder) await this.checkLegacy(folder);
-        } else if (action === 'check' && this.state.legacy?.folder) {
-          await this.checkLegacy(this.state.legacy.folder);
-        } else if ((action === 'import' || action === 'import-recent') && this.canImport()) {
-          await this.importLegacy(action === 'import-recent');
-        } else if (action === 'skip') {
-          await this.skipLegacy();
-        } else return { ok: false };
-        return { ok: true };
-      } catch (error) {
-        this.log(`old version import stopped: ${(error as Error).name}`);
-        this.updateLegacy({ step: this.state.legacy?.summary ? 'found' : 'choose', copied: null, error: 'failed' });
-        return { ok: false };
-      } finally { this.legacyBusy = false; }
+      if (!authorized(event)) return { ok: false };
+      // Giving up an import asked for in Settings is offered even when the start failed.
+      const failedStart = action === 'skip' && this.state.phase === 'error' && this.legacyReplacing;
+      if (!failedStart) {
+        if (this.state.phase !== 'legacy' || this.state.legacy?.step === 'copying') return { ok: false };
+        if (this.state.legacy?.step === 'checking') {
+          // Only giving up is accepted while a folder is being read.
+          if (action !== 'skip') return { ok: false };
+          this.stopCheck();
+          await this.legacyTask;
+        }
+      }
+      if (this.legacyBusy) return { ok: false };
+      const task = this.actOnLegacy(action);
+      this.legacyTask = task;
+      return task;
     });
     ipcMain.handle('rinne-first-run:test-key', async (event, key: unknown) => {
       if (!authorized(event) || locked() || typeof key !== 'string') return { status: 'error' };
       let secret = key || this.keys.read();
+      // While replacing data, an empty field tests the key already in the settings, without copying it.
+      const configured = !secret && this.state.phase === 'legacy';
+      if (configured) secret = this.configuredKey();
       if (!secret || /\s/.test(secret)) return { status: 'invalid_key' };
-      this.keys.save(secret); this.update({ key: this.keys.summary() });
+      if (!configured) { this.keys.save(secret); this.update({ key: this.keys.summary() }); }
       try {
         const request = this.options.deepseekBaseUrl ? createRequestFile({ testMode: true }) : this.request;
         const response = await request(`${this.options.deepseekBaseUrl ?? 'https://api.deepseek.com'}/models`, { Authorization: `Bearer ${secret}` }, AbortSignal.timeout(15000));

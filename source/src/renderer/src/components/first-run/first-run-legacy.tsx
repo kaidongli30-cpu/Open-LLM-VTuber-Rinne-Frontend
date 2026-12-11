@@ -28,9 +28,10 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
     return (
       <Stack gap="6px" data-legacy-step="done" role="status">
         <Text fontSize="14px" color="rinne.ink">{t('firstRun.legacy.done')}</Text>
+        <Text {...note}>{t('firstRun.legacy.chatsFiled')}</Text>
         {summary?.hasCustomAssets && <Text {...note}>{t('firstRun.legacy.notCopied')}</Text>}
         {summary?.officialKeyOnlyInScript && <Text {...note}>{t('firstRun.legacy.officialKey')}</Text>}
-        <Text {...note}>{t('firstRun.legacy.qq')}</Text>
+        {summary?.usedQQ && <Text {...note} data-legacy-qq="true">{t('firstRun.legacy.qq')}</Text>}
       </Stack>
     );
   }
@@ -40,6 +41,11 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
   const blocked = busy || !summary || summary.oldBackendRunning || needsKey;
   const copied = legacy.copied;
   const percent = copied && copied.total > 0 ? Math.min(100, Math.floor((copied.done / copied.total) * 100)) : 0;
+  const skip = (disabled: boolean) => (
+    <Button type="button" {...actionStyle} disabled={disabled} onClick={() => onAction('skip')} data-legacy-skip="true">
+      {t(legacy.replacing ? 'firstRun.legacy.cancel' : 'firstRun.legacy.skip')}
+    </Button>
+  );
 
   return (
     <Stack gap="10px" data-legacy-step={step}>
@@ -47,16 +53,27 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
       <Text {...note}>{t('firstRun.legacy.intro')}</Text>
       {legacy.replacing && <Text {...note}>{t('firstRun.legacy.replaceIntro')}</Text>}
       {legacy.folder && <Text {...note} data-legacy-folder="true">{t('firstRun.legacy.folder', { path: legacy.folder })}</Text>}
-      {legacy.error && <Box role="alert" color="rinne.warn" fontSize="13px" data-legacy-error={legacy.error}>{t(`firstRun.legacy.errors.${legacy.error}`)}</Box>}
-      {step === 'checking' && <Text fontSize="14px" color="rinne.ink" role="status">{t('firstRun.legacy.checking')}</Text>}
-      {step === 'copying' && (
+      {legacy.error && (
+        <Box role="alert" color="rinne.warn" fontSize="13px" overflowWrap="anywhere" data-legacy-error={legacy.error}>
+          {t(`firstRun.legacy.errors.${legacy.error}`, { path: legacy.keptAt ?? '' })}
+        </Box>
+      )}
+      {step === 'checking' && (
+        // Reading a slow drive can take long, so giving up stays possible meanwhile.
+        <Flex gap="12px" align="center" wrap="wrap">
+          <Text fontSize="14px" color="rinne.ink" role="status">{t('firstRun.legacy.checking')}</Text>
+          {skip(false)}
+        </Flex>
+      )}
+      {step === 'copying' && !copied && <Text fontSize="14px" color="rinne.ink" role="status" data-legacy-moving="true">{t('firstRun.legacy.moving')}</Text>}
+      {step === 'copying' && copied && (
         <Stack gap="6px">
           <Text fontSize="14px" color="rinne.ink" role="status">{t('firstRun.legacy.copying')}</Text>
           <Box role="progressbar" aria-label={t('firstRun.legacy.copying')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
             h="8px" bg="rinne.panel" borderRadius="rinne.pill" overflow="hidden">
             <Box w={`${percent}%`} h="100%" bg="rinne.accent" borderRadius="rinne.pill" />
           </Box>
-          {copied && <Text {...note} data-legacy-copied="true">{t('firstRun.progressBytes', { done: bytes(copied.done), total: bytes(copied.total) })}</Text>}
+          <Text {...note} data-legacy-copied="true">{t('firstRun.progressBytes', { done: bytes(copied.done), total: bytes(copied.total) })}</Text>
         </Stack>
       )}
       {step === 'found' && summary && (
@@ -104,9 +121,7 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
           <Button type="button" {...(step === 'choose' ? mainActionStyle : actionStyle)} disabled={busy} onClick={() => onAction('choose')} data-legacy-choose="true">
             {t(step === 'found' ? 'firstRun.legacy.chooseAnother' : 'firstRun.legacy.choose')}
           </Button>
-          <Button type="button" {...actionStyle} disabled={busy} onClick={() => onAction('skip')} data-legacy-skip="true">
-            {t(legacy.replacing ? 'firstRun.legacy.cancel' : 'firstRun.legacy.skip')}
-          </Button>
+          {skip(busy)}
         </Flex>
       )}
     </Stack>

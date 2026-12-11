@@ -11,6 +11,7 @@ export const firstRunLocked = (state: FirstRunState | null) => {
 export const firstRunPickerLocked = (state: FirstRunState | null) => !state || state.initStarted
   || ['initializing', 'launching', 'ready'].includes(state.phase)
   // An import asked for in Settings replaces the data right where it is.
+  || state.importRequested === true
   || (state.phase === 'legacy' && (state.legacy?.replacing === true || ['checking', 'copying'].includes(state.legacy?.step ?? '')));
 
 /** A first-run settings session. Its only transport is the dedicated preload API. */
@@ -134,7 +135,13 @@ export class FirstRunSettings {
 
   pickFolder = () => firstRunPickerLocked(this.state) ? Promise.resolve({ ok: false }) : this.run('pick', () => this.bridge.pickFolder());
   retry = () => this.run('retry', () => this.bridge.retry());
-  legacy = (action: LegacyAction) => this.run('legacy', () => this.bridge.legacy(action));
+  legacy = (action: LegacyAction): Promise<{ ok: boolean }> => {
+    // Giving up a folder check has to get through while the check itself is still pending.
+    if (action === 'skip' && this.state?.legacy?.step === 'checking') {
+      return this.active ? this.bridge.legacy(action).then(({ ok }) => ({ ok }), () => ({ ok: false })) : Promise.resolve({ ok: false });
+    }
+    return this.run('legacy', () => this.bridge.legacy(action));
+  };
   // Only brings a window forward: nothing to wait for and nothing to report.
   showDiary = () => { if (this.active) void this.bridge.showDiary().catch(() => {}); };
   meet = () => this.state?.phase === 'ready' ? this.run('meet', () => this.bridge.meet()) : Promise.resolve({ ok: false });
