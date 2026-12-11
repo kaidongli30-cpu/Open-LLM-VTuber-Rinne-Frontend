@@ -1,5 +1,15 @@
 # 桌面客户端更新日志
 
+## [3.0.2] - 2026-12-11
+
+### 相比 3.0.1 更新了什么
+
+- 能把旧版（2.x）的聊天、日记、记忆、相册、密钥和设置搬过来：第一次打开时选旧版文件夹，或之后在「设置 › 通用 › 从旧版导入」。
+- 网速慢时下载不再中途放弃，来源轮流换着接着下（首次安装和自动更新都一样）。
+- 后台因为设置文件写错起不来时，说清是哪一段；下载停在网络问题上时，直接说是网络。
+- 首次打开时的提醒线和联网搜索开关按设置文件显示；密钥没能存进设置时会提示。
+- 「关于」里显示实际的版本号。
+
 ## [3.0.1] - 2026-12-11
 
 ### 相比 3.0.0 更新了什么
@@ -109,3 +119,4 @@
 [2.2.0]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v2.2.0-20261101
 [3.0.0]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.0
 [3.0.1]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.1
+[3.0.2]: https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.2
