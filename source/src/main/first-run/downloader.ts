@@ -46,7 +46,7 @@ const sizeOf = (path: string): Promise<number> => stat(path).then((s) => s.size,
 
 /** One request, appended to the partial file. Returns with the whole file there, or throws a Failure. */
 async function transfer(options: TransferOptions, target: DownloadTarget, mayRestart: boolean,
-  slowWindowMs: number, onProgress: (progress: DownloadProgress) => void): Promise<void> {
+  slowWindowMs: number, onProgress: (progress: DownloadProgress) => void, onStartOver: () => void): Promise<void> {
   const { signal } = options;
   const { size } = target;
   const partial = `${target.destination}.part`;
@@ -67,7 +67,10 @@ async function transfer(options: TransferOptions, target: DownloadTarget, mayRes
   // The whole file's size as this source tells it, when it does.
   let declared: string | undefined;
   if (status === 200) {
-    if (offset && !mayRestart) { response.destroy(); throw new Failure('source ignores Range', 'range'); }
+    if (offset) {
+      if (!mayRestart) { response.destroy(); throw new Failure('source ignores Range', 'range'); }
+      onStartOver();
+    }
     offset = 0;
     if (!response.headers['content-encoding']) declared = response.headers['content-length'];
   } else {
@@ -150,6 +153,8 @@ export async function downloadAny<T extends DownloadTarget>(options: RotationOpt
   }
   const dropped = new Set<T>();
   const cannotResume = new Set<T>();
+  // Sources that have had to begin a part again from nothing.
+  const startedOver = new Set<T>();
   const longest = new Map<string, number>();
   for (const target of targets) longest.set(target.destination, await sizeOf(`${target.destination}.part`));
   let mismatches = 0;
@@ -163,7 +168,13 @@ export async function downloadAny<T extends DownloadTarget>(options: RotationOpt
     for (const target of targets) {
       if (dropped.has(target)) continue;
       const partial = `${target.destination}.part`;
-      const startedEmpty = (await sizeOf(partial)) === 0;
+      let fromNothing = (await sizeOf(partial)) === 0;
+      const startOver = () => {
+        fromNothing = true;
+        // What was there is gone, so progress is counted from nothing again. Only once for each source: one
+        // that keeps breaking off at the same place is still given up on.
+        if (!startedOver.has(target)) { startedOver.add(target); longest.set(target.destination, 0); }
+      };
       // Restarting from nothing is for when no other source can carry on, or when the others brought nothing.
       const mayRestart = emptyRounds > 0 || targets.every((other) => other === target
         || other.destination !== target.destination || dropped.has(other) || cannotResume.has(other));
@@ -171,7 +182,7 @@ export async function downloadAny<T extends DownloadTarget>(options: RotationOpt
       for (let attempt = 0; attempt < 3; attempt += 1) {
         signal.throwIfAborted();
         try {
-          await transfer(options, target, mayRestart, slowWindowMs, (progress) => options.onProgress?.(progress, target));
+          await transfer(options, target, mayRestart, slowWindowMs, (progress) => options.onProgress?.(progress, target), startOver);
           if (!(await fileMatches(partial, target.size, target.sha256))) throw new Failure('size or sha256 mismatch', 'content');
           await rename(partial, target.destination);
           options.onProgress?.({ done: target.size, total: target.size, speed: 0, eta: 0 }, target);
@@ -189,8 +200,10 @@ export async function downloadAny<T extends DownloadTarget>(options: RotationOpt
         longest.set(target.destination, 0);
         mismatches += 1;
         if (mismatches >= 3) throw last;
-        // Wrong bytes from nothing are this source's own; otherwise the part it carried on from may be at fault.
-        if (startedEmpty) dropped.add(target);
+        // Wrong bytes from nothing are this source's own; otherwise the part it carried on from may be at fault,
+        // and the next round fetches the whole file, without a pause.
+        if (fromNothing) dropped.add(target);
+        else mayRecover = grew = true;
         continue;
       }
       if (from === 'source') dropped.add(target);

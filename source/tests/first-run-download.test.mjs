@@ -59,6 +59,15 @@ async function fakeHost(t) {
     if (req.url === '/wrong') { head(); res.end(Buffer.alloc(rest.length, 0)); return; }
     if (req.url === '/cut') { req.socket.destroy(); return; }
     if (req.url === '/no-range') { res.writeHead(200, { 'Content-Length': payload.length }); res.end(payload); return; }
+    // Ignores Range and breaks off: after 16 KB every time, or 16 KB further on at each request.
+    if (req.url === '/restarts-stuck' || req.url === '/restarts-further') {
+      const sent = Math.min(payload.length, (req.url === '/restarts-stuck' ? 1 : times(req.url)) * 16384);
+      res.writeHead(200, { 'Content-Length': payload.length });
+      if (sent === payload.length) res.end(payload);
+      else res.write(payload.subarray(0, sent), () => res.socket?.destroy());
+      return;
+    }
+    if (req.url === '/restarts-wrong') { res.writeHead(200, { 'Content-Length': payload.length }); res.end(Buffer.alloc(payload.length, 0)); return; }
     // Sends 8 KB, then nothing more.
     if (req.url === '/stalls' || (req.url === '/recovers' && times('/recovers') === 1)) { head(); res.write(rest.subarray(0, 8192)); return; }
     // About 130 KB/s.
@@ -149,4 +158,39 @@ test('a connection that ends early keeps what arrived and carries on from it', a
   await host.run(['/ends-early']);
   await host.complete();
   assert.deepEqual(host.asked, [['/ends-early', 0], ['/ends-early', 40000]]);
+});
+
+test('a part that turns out wrong is thrown away and the file fetched again at once', { timeout: 20_000 }, async (t) => {
+  const host = await fakeHost(t);
+  // A minute's pause would run into the time limit: the whole file is asked for straight away.
+  for (const left of [Buffer.alloc(8192, 0), Buffer.alloc(payload.length, 0)]) {
+    await fsp.writeFile(`${host.destination}.part`, left);
+    await host.run(['/ok'], { retryWaitMs: 60_000 });
+    await host.complete();
+    await fsp.rm(host.destination);
+  }
+  assert.deepEqual(host.asked, [['/ok', 8192], ['/ok', 0], ['/ok', 0]]);
+  host.asked.length = 0;
+  await fsp.writeFile(`${host.destination}.part`, Buffer.alloc(8192, 0));
+  await host.run(['/404', '/ok'], { retryWaitMs: 60_000 });
+  await host.complete();
+  assert.deepEqual(host.asked.filter(([url]) => url === '/ok'), [['/ok', 8192], ['/ok', 0]]);
+});
+
+test('a source that has to start over is judged on what it brings from there', { timeout: 20_000 }, async (t) => {
+  const host = await fakeHost(t);
+  // More is there already than the first two rounds from nothing can bring.
+  await fsp.writeFile(`${host.destination}.part`, payload.subarray(0, 100_000));
+  await host.run(['/restarts-further']);
+  await host.complete();
+  assert.equal(host.times('/restarts-further'), 8);
+});
+
+test('a source that keeps starting over to the same place, or with wrong bytes, is given up on', { timeout: 20_000 }, async (t) => {
+  const host = await fakeHost(t);
+  await assert.rejects(host.run(['/restarts-stuck']), (error) => error.from === 'network');
+  assert.equal(host.times('/restarts-stuck'), 9, 'three rounds of three tries each');
+  await fsp.writeFile(`${host.destination}.part`, payload.subarray(0, 8192));
+  await assert.rejects(host.run(['/restarts-wrong']), (error) => error.message === 'size or sha256 mismatch');
+  assert.equal(host.times('/restarts-wrong'), 1);
 });
