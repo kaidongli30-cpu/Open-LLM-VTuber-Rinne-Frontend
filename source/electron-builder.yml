@@ -36,8 +36,10 @@ nsis:
   installerLanguages: [zh_CN]
   language: '2052'
   artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
+  # The name people see (desktop, start menu, installed apps). productName and the exe name stay: the install
+  # folder, the user data folder, updates and the running-app check all go by them.
+  shortcutName: RinneEden
+  uninstallDisplayName: RinneEden
   createDesktopShortcut: always
   differentialPackage: false
 mac:
