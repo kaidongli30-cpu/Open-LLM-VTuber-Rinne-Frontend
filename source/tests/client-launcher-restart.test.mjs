@@ -473,6 +473,23 @@ test('a file that cannot be read names the line, even when the exit is noticed f
   }
 });
 
+test('a file that cannot be read says so even when no line can be named', async () => {
+  const h = harness();
+  await until(h, () => h.backends.length === 1, 'the backend');
+  const child = h.backends[0];
+  child.say({ event: 'fatal', reason: 'config_syntax', piece: '' });
+  child.exited = true;
+  child.emit('exit', 1, null);
+  while (h.timers.fireNext()) await tick();
+  const { phase, error } = plain(h.launcher.getState());
+  assert.deepEqual([phase, error.code, error.params], ['error', 'configSyntaxNoLine', {}]);
+  for (const language of ['zh', 'en']) {
+    const words = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')).launcher;
+    assert.ok(!words.errors.configSyntaxNoLine.includes('{{'), language);
+    assert.ok(words.errors.configSyntaxNoLine.includes(words.retry), `${language} names the button`);
+  }
+});
+
 test('any other reason to give up is reported as the backend having quit', async () => {
   const h = harness();
   await until(h, () => h.backends.length === 1, 'the backend');

@@ -769,6 +769,7 @@
       "backendExited": "后台启动到一半退出了（退出码 {{code}}）。",
       "configInvalid": "设置文件 conf.yaml 里的 {{section}} 写得不对，改好后点「重试」。",
       "configSyntax": "设置文件 conf.yaml 第 {{line}} 行附近写得不对，改好后点「重试」。",
+      "configSyntaxNoLine": "设置文件 conf.yaml 写得不对，改好后点「重试」。",
       "voiceStopped": "语音程序停了（退出码 {{code}}）。",
       "backendStopped": "后台停了（退出码 {{code}}）。",
       "voiceTimeout": "语音等了 {{seconds}} 秒还没准备好。",

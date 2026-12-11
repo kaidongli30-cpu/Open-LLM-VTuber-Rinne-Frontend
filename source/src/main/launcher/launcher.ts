@@ -647,7 +647,9 @@ export class RinneLauncher {
         } else if (event.reason === 'config_invalid') {
           this.fail('backend', 'configInvalid', { section: event.piece });
         } else if (event.reason === 'config_syntax') {
-          this.fail('backend', 'configSyntax', { line: event.piece });
+          // Some mistakes, such as a pasted control character, have no line to name.
+          if (event.piece) this.fail('backend', 'configSyntax', { line: event.piece });
+          else this.fail('backend', 'configSyntaxNoLine');
         } else this.fail('backend', 'backendExited', { code: 3 });
         break;
       case 'hello':
