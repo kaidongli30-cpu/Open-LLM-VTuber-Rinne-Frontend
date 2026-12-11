@@ -101,8 +101,24 @@ export class FirstRunController {
   }
   private async pieceReady(root: string, piece: RuntimePiece): Promise<boolean> {
     if (!(await installer.markerMatches(root, piece, this.manifest.runtime_release))) return false;
+    return this.pieceFiles(root, piece);
+  }
+  private pieceFiles(root: string, piece: RuntimePiece): boolean {
     const required = piece.kind === 'files' ? piece.files.map((file) => file.path!) : [piece.ready_file ?? (piece.id === 'python' ? 'python.exe' : 'runtime/python.exe')];
     return required.every((file) => existsSync(join(root, 'runtime', piece.target, file)));
+  }
+  /**
+   * An update rather than a repair of lost files: the program here reads as another version, and
+   * every part needed to start still has its files, whichever version they are from.
+   */
+  private isUpdate(root: string): boolean {
+    const version = (folder: string): unknown => {
+      try { return JSON.parse(readFileSync(join(folder, 'rinne-app.json'), 'utf8')).version; } catch { return undefined; }
+    };
+    const installed = version(join(root, 'runtime', 'app'));
+    return typeof installed === 'string' && installed !== version(this.source)
+      && this.manifest.pieces.filter((p) => p.stage === 'first')
+        .every((p) => existsSync(join(root, 'runtime', p.target, installer.PIECE_MARKER)) && this.pieceFiles(root, p));
   }
   private appCurrent(root: string): boolean {
     try {
@@ -160,7 +176,7 @@ export class FirstRunController {
       this.installed = sameRoot ? previous.pieces : {};
       if (sameRoot && previous.legacySettled) this.legacySettled = true;
       this.readImportRequest(info.root, info.existingConfig);
-      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
+      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, updating: repairing && this.isUpdate(info.root), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
       this.persist(); this.run();
     } catch (error) { this.fail(error, 'location'); }
   }
@@ -212,11 +228,14 @@ export class FirstRunController {
     let reason = error instanceof installer.SevenZipError ? error.message.slice(-240)
       : error instanceof Error && !/key|token|secret|bearer|sk-/i.test(error.message) ? error.message.slice(0, 240) : 'operation failed';
     const background = this.state.phase === 'ready' || this.state.phase === 'launching' || this.backgroundOnly;
-    // The screen says in one sentence that the network is at fault; the log keeps what happened.
+    // The screen says in one sentence that the network is at fault, or that a file is held; the log keeps what happened.
     const network = kind === 'download' && (error as { from?: unknown }).from === 'network';
+    // The codes Windows gives when another program holds a file that has to be renamed or replaced.
+    const held = kind !== 'location' && ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '');
     if (background) this.log(`background downloads stopped: ${reason}`);
-    else if (network) this.log(`download stopped: ${reason}`);
+    else if (network || held) this.log(`download stopped: ${reason}`);
     if (network) reason = 'network';
+    else if (held) reason = 'file_in_use';
     if (background) this.update({ error: { kind, reason } });
     else this.update({ phase: 'error', error: { kind, reason } });
   }
@@ -521,14 +540,14 @@ export class FirstRunController {
     const attempts = this.repairAttempts.get(piece) ?? 0;
     if (attempts >= 2) {
       this.log('runtime piece still missing after two repairs: ' + piece);
-      this.update({ repairing: false, phase: 'error', item: piece, activity: null, existingConfig, key,
+      this.update({ repairing: false, updating: false, phase: 'error', item: piece, activity: null, existingConfig, key,
         diary: null, error: { kind: 'repairLimit' } });
       return;
     }
     this.repairAttempts.set(piece, attempts + 1);
     this.installed[piece] = false;
     await rm(join(root, 'runtime', definition.target, installer.PIECE_MARKER), { force: true });
-    this.update({ repairing: true, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
+    this.update({ repairing: true, updating: false, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
   }
   stop(): void { this.abort.abort(); this.initChild?.kill(); this.legacyChild?.kill(); }
   private async actOnLegacy(action: unknown): Promise<{ ok: boolean }> {

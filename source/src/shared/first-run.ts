@@ -74,6 +74,8 @@ export interface FirstRunState {
   extractionPercent?: number | null;
   background: { done: number; total: number } | null;
   repairing: boolean;
+  /** This preparation puts a new version in place of the installed one; nothing had gone missing. */
+  updating?: boolean;
   error: FirstRunError | null;
   legacy: FirstRunLegacy | null;
   diary: FirstRunDiary | null;

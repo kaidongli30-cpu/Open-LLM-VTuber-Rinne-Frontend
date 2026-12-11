@@ -1,8 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { Box, Button, Flex, Stack, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import type { FirstRunState, LegacyAction } from '../../../../shared/first-run';
 import { SettingsCard } from '../settings-window/settings-fields';
-import { firstRunPickerLocked } from './first-run-settings';
+import { firstRunPickerLocked, firstRunScrollKey } from './first-run-settings';
 import { bytes, remainingMinutes, showDownloadRate } from './first-run-progress';
 import { actionStyle } from './first-run-styles';
 import { FirstRunLegacyStep } from './first-run-legacy';
@@ -22,9 +23,13 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
   const ready = state?.phase === 'ready';
   const diary = state?.phase === 'launching' ? state.diary : null;
   const error = state?.error;
+  const card = useRef<HTMLDivElement>(null);
+  const follow = firstRunScrollKey(state);
+  useEffect(() => { if (follow) card.current?.scrollIntoView({ block: 'end' }); }, [follow]);
   let errorText = '';
   const repairLimit = error?.kind === 'repairLimit';
-  if (error?.kind === 'space') errorText = t('firstRun.spaceError', { need: bytes(error.need ?? 0), free: bytes(error.free ?? 0) });
+  if (error?.reason === 'file_in_use') errorText = t('firstRun.fileInUse');
+  else if (error?.kind === 'space') errorText = t('firstRun.spaceError', { need: bytes(error.need ?? 0), free: bytes(error.free ?? 0) });
   else if (repairLimit && state?.item) {
     errorText = t('firstRun.repairLimit', { item: t('firstRun.items.' + state.item, { defaultValue: state.item }) });
   }
@@ -35,7 +40,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
   else if (error || state?.phase === 'error' || failed) errorText = t('firstRun.operationError');
   return (
     <SettingsCard>
-      <Stack gap="12px" py="16px" data-first-run-card="true" data-first-run-phase={state?.phase ?? 'loading'}>
+      <Stack ref={card} scrollMarginBottom="24px" gap="12px" py="16px" data-first-run-card="true" data-first-run-phase={state?.phase ?? 'loading'}>
         <Text as="h3" fontSize="18px" color="rinne.ink">{t(ready ? 'firstRun.ready' : 'firstRun.title')}</Text>
         <Flex align="center" gap="12px" wrap="wrap">
           <Text flex="1" minW="0" overflowWrap="anywhere" fontSize="13px" color="rinne.muted" data-first-run-root="true">
@@ -44,7 +49,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
           <Button type="button" {...actionStyle} disabled={busy || firstRunPickerLocked(state)} onClick={onPickFolder} data-first-run-pick="true">{t('firstRun.pickFolder')}</Button>
         </Flex>
         {state?.existingConfig && !state.legacy && <Text fontSize="13px" color="rinne.muted" data-first-run-existing="true">{t('firstRun.existingData', { path: state.root })}</Text>}
-        {state?.repairing && <Text fontSize="13px" color="rinne.muted">{t('firstRun.repairing')}</Text>}
+        {state?.repairing && <Text fontSize="13px" color="rinne.muted">{t(state.updating ? 'firstRun.updating' : 'firstRun.repairing')}</Text>}
         <Box role="progressbar" aria-label={t('firstRun.title')} aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={percent} aria-valuetext={`${percent}%`} h="8px" bg="rinne.panel" borderRadius="rinne.pill" overflow="hidden">
           <Box w={`${percent}%`} h="100%" bg="rinne.accent" borderRadius="rinne.pill" />

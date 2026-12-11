@@ -379,7 +379,7 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
       },
       PIECE_MARKER: '.rinne-piece.json', SevenZipError: class SevenZipError extends Error {},
       markerMatches: async (_root, piece) => disk.existsSync(win.join(root, 'runtime', piece.target, '.rinne-piece.json')),
-      installApp: async () => {}, installArchive: install,
+      installApp: async () => { const error = h.appError; h.appError = null; if (error) throw error; }, installArchive: install,
       installFiles: install, extractTarMembers: impossible,
     },
   });
@@ -619,6 +619,81 @@ test('after a client update only the new program and the margin are needed', asy
   assert.deepEqual(h.needs, [300_000_000 + GiB]);
   h.children[0].emit('close', 0);
   await until(() => h.controller.job === null);
+});
+
+const newVersion = (h) => h.disk.writeFileSync(win.join('G:\\FlowResources', 'rinne-app', 'rinne-app.json'), JSON.stringify({ version: 'flow-fixture-v2' }));
+/** Errors have to be made in the controller's own context to be read as errors there. */
+const contextError = (h, message, fields) => Object.assign(new (h.controller.state.constructor.constructor('return Error')())(message), fields);
+const finishStart = async (h) => {
+  await until(() => h.children.length === 1);
+  h.children[0].emit('close', 0);
+  await until(() => h.controller.job === null);
+  assert.equal(h.state().phase, 'ready');
+};
+
+test('an update that only puts a new program in stays marked as one through ready', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
+  newVersion(h);
+  await h.controller.start(true);
+  assert.equal(h.state().updating, true);
+  assert.equal(h.state().repairing, true);
+  await finishStart(h);
+  assert.equal(h.state().updating, true, 'the button the update ends with is still followed');
+  assert.equal(h.state().repairing, false);
+  // A part reported lost afterwards is an ordinary repair.
+  h.missing('outfit-mp-summer-uniform');
+  await until(() => h.state().repairing === true);
+  assert.equal(h.state().updating, false);
+  await until(() => h.children.length === 2);
+  h.children[1].emit('close', 0);
+  await until(() => h.controller.job === null);
+});
+
+test('a repair for lost files, and any new installation, is not an update', async (t) => {
+  const cases = [
+    ['the same version with a part lost', true, (h) => removePiece(h, 'python')],
+    ['the program folder lost', true, (h) => { newVersion(h); h.disk.rmSync(win.join(root, 'runtime', 'app', 'rinne-app.json')); }],
+    ['a new version and a part lost as well', true, (h) => { newVersion(h); removePiece(h, 'python'); }],
+    ['no repair was asked for', false, (h) => newVersion(h)],
+  ];
+  for (const [name, repairing, damage] of cases) {
+    await t.test(name, async () => {
+      const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
+      damage(h);
+      await h.controller.start(repairing);
+      assert.equal(h.state().repairing, repairing);
+      assert.equal(h.state().updating, false);
+      await finishStart(h);
+    });
+  }
+});
+
+test('an update stopped by a held file says so, and can be retried', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false });
+  newVersion(h);
+  h.appError = contextError(h, "EBUSY: resource busy or locked, rename 'app' -> 'app.previous'", { code: 'EBUSY' });
+  await h.controller.start(true);
+  await until(() => h.controller.job === null);
+  assert.equal(h.state().phase, 'error');
+  assert.deepEqual(plain(h.state().error), { kind: 'download', reason: 'file_in_use' });
+  assert.match(firstRunLog(h), /download stopped: EBUSY: resource busy or locked, rename 'app' -> 'app\.previous'/);
+  assert.equal((await h.invoke('retry')).ok, true);
+  await finishStart(h);
+  assert.equal(h.state().updating, true);
+  assert.equal(h.state().error, null);
+});
+
+test('only the codes for a held file are reworded', () => {
+  const h = controllerFixture();
+  const shown = (message, fields, kind) => {
+    h.controller.fail(contextError(h, message, fields), kind);
+    return h.controller.state.error.reason;
+  };
+  for (const code of ['EBUSY', 'EPERM', 'EACCES']) assert.equal(shown(`${code}: rename`, { code }), 'file_in_use');
+  assert.equal(shown('ENOSPC: no space left on device, write', { code: 'ENOSPC' }), 'ENOSPC: no space left on device, write');
+  assert.equal(shown('size or sha256 mismatch', {}), 'size or sha256 mismatch');
+  assert.equal(shown('connect EACCES', { code: 'EACCES', from: 'network' }), 'network');
+  assert.equal(shown('EPERM: operation not permitted, mkdir', { code: 'EPERM' }, 'location'), 'EPERM: operation not permitted, mkdir');
 });
 
 test('choosing another location asks for a new installation; choosing the current one again does not', async () => {

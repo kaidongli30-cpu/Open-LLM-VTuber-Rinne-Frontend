@@ -14,6 +14,12 @@ export const firstRunPickerLocked = (state: FirstRunState | null) => !state || s
   || state.importRequested === true
   || (state.phase === 'legacy' && (state.legacy?.replacing === true || ['checking', 'copying'].includes(state.legacy?.step ?? '')));
 
+/**
+ * During an update the page above the card is locked, so the card is scrolled to when it appears
+ * and each time its stage changes. Null leaves the page where it is: a new installation types its key above.
+ */
+export const firstRunScrollKey = (state: FirstRunState | null) => (state?.updating ? state.phase : null);
+
 /** A first-run settings session. Its only transport is the dedicated preload API. */
 export class FirstRunSettings {
   state: FirstRunState | null = null;
