@@ -42,3 +42,111 @@ test('resumes, replaces bad content, skips 404 and slow sources', async (t) => {
   await fsp.rm(destination);
   await fsp.rmdir(root);
 });
+
+/** A fake download host: each path behaves in its own way; every request is recorded as [path, resume offset]. */
+async function fakeHost(t) {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-download-'));
+  const asked = [];
+  const times = (name) => asked.filter(([url]) => url === name).length;
+  const timers = new Set();
+  const server = http.createServer((req, res) => {
+    const offset = Number(req.headers.range?.match(/bytes=(\d+)-/)?.[1] ?? 0);
+    asked.push([req.url, offset]);
+    const rest = payload.subarray(offset);
+    const head = () => res.writeHead(offset ? 206 : 200, { 'Content-Length': rest.length,
+      ...(offset ? { 'Content-Range': `bytes ${offset}-${payload.length - 1}/${payload.length}` } : {}) });
+    if (req.url === '/404') { res.writeHead(404); res.end(); return; }
+    if (req.url === '/wrong') { head(); res.end(Buffer.alloc(rest.length, 0)); return; }
+    if (req.url === '/cut') { req.socket.destroy(); return; }
+    if (req.url === '/no-range') { res.writeHead(200, { 'Content-Length': payload.length }); res.end(payload); return; }
+    // Sends 8 KB, then nothing more.
+    if (req.url === '/stalls' || (req.url === '/recovers' && times('/recovers') === 1)) { head(); res.write(rest.subarray(0, 8192)); return; }
+    // About 130 KB/s.
+    if (req.url.startsWith('/trickle')) {
+      head();
+      let sent = 0;
+      const timer = setInterval(() => {
+        res.write(rest.subarray(sent, sent + 4096)); sent += 4096;
+        if (sent >= rest.length) { clearInterval(timer); res.end(); }
+      }, 30);
+      timers.add(timer);
+      res.on('close', () => clearInterval(timer));
+      return;
+    }
+    // Ends tidily, half way, without saying how long the file is.
+    if (req.url === '/ends-early' && times('/ends-early') === 1) { res.writeHead(200); res.end(payload.subarray(0, 40000)); return; }
+    head(); res.end(rest);
+  });
+  await new Promise((resolve) => server.listen(23456, '127.0.0.1', resolve));
+  t.after(async () => {
+    timers.forEach(clearInterval); server.closeAllConnections(); server.close();
+    await fsp.rm(root, { recursive: true, force: true });
+  });
+  const destination = path.join(root, 'payload');
+  const run = (names, extra = {}) => downloadFile({ destination, request, size: payload.length, sha256: hash,
+    signal: new AbortController().signal, idleMs: 150, retryWaitMs: 20,
+    sources: names.map((name) => ({ url: `http://127.0.0.1:23456${name}` })), ...extra });
+  const complete = async () => assert.deepEqual(await fsp.readFile(destination), payload);
+  const part = () => fsp.stat(`${destination}.part`).then((s) => s.size, () => 0);
+  return { destination, asked, times, run, complete, part };
+}
+
+test('two slow sources take turns, each resuming, until the file is whole', async (t) => {
+  const host = await fakeHost(t);
+  await host.run(['/trickle-a', '/trickle-b'], { slowWindowMs: 120, minimumSpeed: 10_000_000, idleMs: 2000 });
+  await host.complete();
+  assert.ok(host.times('/trickle-a') >= 2, 'it went round again');
+  assert.ok(host.times('/trickle-b') >= 1);
+  assert.deepEqual(host.asked.slice(1).filter(([, offset]) => offset === 0), [], 'nothing started over');
+});
+
+test('a preferred source that recovers is used again', async (t) => {
+  const host = await fakeHost(t);
+  await host.run(['/recovers', '/stalls']);
+  await host.complete();
+  assert.deepEqual(host.asked.map(([url]) => url), ['/recovers', '/stalls', '/recovers']);
+  assert.deepEqual(host.asked.map(([, offset]) => offset), [0, 8192, 16384]);
+});
+
+test('with nothing arriving it waits, tries once more, and says the network is at fault', async (t) => {
+  const host = await fakeHost(t);
+  await assert.rejects(host.run(['/cut', '/cut']), (error) => error.from === 'network');
+  assert.equal(host.asked.length, 12, 'two rounds of three tries each');
+});
+
+test('sources that answer with an error or wrong bytes are not asked round after round', async (t) => {
+  const host = await fakeHost(t);
+  await assert.rejects(host.run(['/404', '/wrong']), (error) => error.message === 'size or sha256 mismatch' && error.from !== 'network');
+  assert.equal(host.asked.length, 4);
+  await assert.rejects(host.run(['/404', '/404']), (error) => error.message === 'HTTP 404' && error.from === 'source');
+  assert.equal(host.asked.length, 10);
+  assert.equal(await host.part(), 0);
+});
+
+test('a source that cannot resume does not throw away what is already there while another can', async (t) => {
+  const host = await fakeHost(t);
+  await fsp.writeFile(`${host.destination}.part`, payload.subarray(0, 8192));
+  await host.run(['/no-range', '/ok']);
+  await host.complete();
+  assert.deepEqual(host.asked, [['/no-range', 8192], ['/ok', 8192]]);
+});
+
+test('a source that cannot resume starts over when the others bring nothing, or when it is the only one', async (t) => {
+  const host = await fakeHost(t);
+  await fsp.writeFile(`${host.destination}.part`, payload.subarray(0, 8192));
+  await host.run(['/no-range', '/cut']);
+  await host.complete();
+  await fsp.rm(host.destination);
+  await fsp.writeFile(`${host.destination}.part`, payload.subarray(0, 8192));
+  host.asked.length = 0;
+  await host.run(['/no-range']);
+  await host.complete();
+  assert.equal(host.asked.length, 1);
+});
+
+test('a connection that ends early keeps what arrived and carries on from it', async (t) => {
+  const host = await fakeHost(t);
+  await host.run(['/ends-early']);
+  await host.complete();
+  assert.deepEqual(host.asked, [['/ends-early', 0], ['/ends-early', 40000]]);
+});

@@ -29,6 +29,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
     errorText = t('firstRun.repairLimit', { item: t('firstRun.items.' + state.item, { defaultValue: state.item }) });
   }
   else if (error?.kind === 'location') errorText = t('firstRun.locationError', { reason: error.reason || t('firstRun.unknownReason') });
+  else if (error?.kind === 'download' && error.reason === 'network') errorText = t('firstRun.downloadNetworkError');
   else if (error?.kind === 'download') errorText = t('firstRun.downloadError', { reason: error.reason === 'source_unavailable' ? t('firstRun.sourceUnavailable') : error.reason || t('firstRun.unknownReason') });
   else if (error?.kind === 'operation' && error.reason) errorText = t('firstRun.operationErrorReason', { reason: error.reason });
   else if (error || state?.phase === 'error' || failed) errorText = t('firstRun.operationError');

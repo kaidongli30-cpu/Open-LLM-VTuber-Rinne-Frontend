@@ -34,6 +34,7 @@
     "ready": "Rinne is awake",
     "meet": "Meet Rinne",
     "downloadError": "Couldn't download: {{reason}}",
+    "downloadNetworkError": "The network is unreachable or too slow. Choose Retry to continue.",
     "retry": "Retry",
     "spaceError": "There isn't enough space on this drive: about {{need}} is needed, but {{free}} is available. Choose Change location.",
     "locationError": "This location can't be used: {{reason}}",

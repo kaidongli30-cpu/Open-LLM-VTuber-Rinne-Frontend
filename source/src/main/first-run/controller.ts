@@ -8,7 +8,7 @@ import type { FirstRunDiary, FirstRunLegacy, FirstRunState } from '../../shared/
 import * as legacy from './legacy';
 import { parseManifest, orderedSources, type RuntimePiece } from './manifest';
 import { readTestOptions, validateTestManifestSources } from './test-options';
-import { downloadFile, type RequestFile } from './downloader';
+import { downloadAny, type RequestFile } from './downloader';
 import { createRequestFile } from './transport';
 import { KeyStore, loadState, writeJson } from './storage';
 import { generateLaunchConfig } from './launch-file';
@@ -197,12 +197,16 @@ export class FirstRunController {
       this.update({ phase: 'error', error: { kind: 'space', need: error.need, free: error.free } }); return;
     }
     // Never return raw init/net output or authentication details to renderer/logs.
-    const reason = error instanceof installer.SevenZipError ? error.message.slice(-240)
+    let reason = error instanceof installer.SevenZipError ? error.message.slice(-240)
       : error instanceof Error && !/key|token|secret|bearer|sk-/i.test(error.message) ? error.message.slice(0, 240) : 'operation failed';
-    if (this.state.phase === 'ready' || this.state.phase === 'launching' || this.backgroundOnly) {
-      this.log(`background downloads stopped: ${reason}`);
-      this.update({ error: { kind, reason } });
-    } else this.update({ phase: 'error', error: { kind, reason } });
+    const background = this.state.phase === 'ready' || this.state.phase === 'launching' || this.backgroundOnly;
+    // The screen says in one sentence that the network is at fault; the log keeps what happened.
+    const network = kind === 'download' && (error as { from?: unknown }).from === 'network';
+    if (background) this.log(`background downloads stopped: ${reason}`);
+    else if (network) this.log(`download stopped: ${reason}`);
+    if (network) reason = 'network';
+    if (background) this.update({ error: { kind, reason } });
+    else this.update({ phase: 'error', error: { kind, reason } });
   }
   private run(): void {
     // Without a checked location (the check failed) there is nowhere to install to.
@@ -434,24 +438,26 @@ export class FirstRunController {
       const name = file.name ?? file.path!;
       const destination = join(root, 'downloads', piece.id, name);
       this.update({ item: piece.id.startsWith('bge-') ? 'bge' : piece.id, activity: 'downloading' });
-      const sources = orderedSources(file.sources, [app.getLocale(), ...app.getPreferredSystemLanguages()]);
+      let targets = orderedSources(file.sources, [app.getLocale(), ...app.getPreferredSystemLanguages()]).map((source) => (source.form === 'tar.bz2'
+        ? { url: source.url, destination: join(root, 'downloads', piece.id, 'fallback.tar.bz2'), size: source.archive_size!, source }
+        : { url: source.url, destination, size: file.size, sha256: file.sha256, source }));
       let lastError: unknown = new Error('source_unavailable');
-      for (const source of sources) {
+      while (targets.length) {
+        const got = await downloadAny({ request: this.request, signal, targets,
+          idleMs: this.options.stallTimeoutMs, slowWindowMs: this.options.slowWindowMs,
+          onProgress: (p, target) => {
+            if (target.source.form === 'tar.bz2') return;
+            const done = base + completed + p.done;
+            if (piece.stage === 'background') this.update({ background: { done, total } });
+            else this.update({ progress: { ...p, done, total, eta: p.speed ? (total - done) / p.speed : null } });
+          },
+        });
+        if (got.source.form !== 'tar.bz2') { files[name] = destination; lastError = null; break; }
         try {
-          if (source.form === 'tar.bz2') {
-            const archivePath = join(root, 'downloads', piece.id, 'fallback.tar.bz2');
-            await downloadFile({ request: this.request, signal, size: source.archive_size!, destination: archivePath, sources: [source], idleMs: this.options.stallTimeoutMs, slowWindowMs: this.options.slowWindowMs });
-            const members = piece.files.map((memberFile) => ({ ...memberFile, path: memberFile.path!, member: memberFile.sources.find((s) => s.url === source.url && s.form === 'tar.bz2')!.member! }));
-            Object.assign(files, await installer.extractTarMembers({ root, archive: archivePath, archiveSize: source.archive_size!, sevenZipPath: this.sevenZip, members, ownership: this.ownership, persist: this.persist, signal, log: (line) => this.log(line) }));
-          } else {
-            await downloadFile({ request: this.request, signal, size: file.size, sha256: file.sha256, destination, sources: [source],
-              idleMs: this.options.stallTimeoutMs, slowWindowMs: this.options.slowWindowMs,
-              onProgress: (p) => { const done = base + completed + p.done; if (piece.stage === 'background') this.update({ background: { done, total } }); else this.update({ progress: { ...p, done, total, eta: p.speed ? (total - done) / p.speed : null } }); },
-            });
-            files[name] = destination;
-          }
+          const members = piece.files.map((memberFile) => ({ ...memberFile, path: memberFile.path!, member: memberFile.sources.find((s) => s.url === got.url && s.form === 'tar.bz2')!.member! }));
+          Object.assign(files, await installer.extractTarMembers({ root, archive: got.destination, archiveSize: got.size, sevenZipPath: this.sevenZip, members, ownership: this.ownership, persist: this.persist, signal, log: (line) => this.log(line) }));
           lastError = null; break;
-        } catch (error) { signal.throwIfAborted(); lastError = error; }
+        } catch (error) { signal.throwIfAborted(); lastError = error; targets = targets.filter((target) => target !== got); }
       }
       if (lastError) throw lastError;
       completed += file.size;

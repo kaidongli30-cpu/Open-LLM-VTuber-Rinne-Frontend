@@ -257,6 +257,8 @@ export interface ReleaseCheckDeps {
   installRoot: (userDataDir: string) => string | null;
   createRequest: (options: RequestFileOptions) => RequestFile;
   download: typeof downloadFile;
+  /** The pause before a download that got nothing is tried once more; tests shorten it. */
+  downloadRetryWaitMs?: number;
   fileMatches: typeof fileMatches;
   showMessage: (options: Electron.MessageBoxOptions) => Promise<number>;
   openExternal: (url: string) => Promise<void>;
@@ -563,6 +565,7 @@ export class ReleaseUpdater {
         sha256: feed.installer.sha256,
         sources: sources.map((source) => ({ url: source.url })),
         destination,
+        retryWaitMs: this.deps.downloadRetryWaitMs,
         onProgress: ({ done, total }) => {
           const percent = Math.min(100, Math.floor((done * 100) / total));
           if (percent !== shown) { shown = percent; tooltip?.(TRAY_TEXT[this.language](percent)); }

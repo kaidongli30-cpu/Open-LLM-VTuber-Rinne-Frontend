@@ -34,6 +34,7 @@
     "ready": "凛祢醒了",
     "meet": "去见凛祢",
     "downloadError": "下载不了：{{reason}}",
+    "downloadNetworkError": "网络连不上或太慢，点「重试」接着下。",
     "retry": "重试",
     "spaceError": "这个盘的空间不够：需要约 {{need}}，现在剩 {{free}}。请点「换位置」。",
     "locationError": "这个位置不能用：{{reason}}",

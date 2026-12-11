@@ -353,7 +353,7 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
     'node:child_process': { spawn },
     './legacy': legacy,
     yaml: { parse }, './manifest': manifestModule, './test-options': testOptions,
-    './downloader': { downloadFile: fakeDownloads ? async () => {} : impossible }, './transport': { createRequestFile: () => impossible },
+    './downloader': { downloadAny: fakeDownloads ? async ({ targets }) => targets[0] : impossible }, './transport': { createRequestFile: () => impossible },
     './storage': storage, './launch-file': { generateLaunchConfig }, '../launcher/launch-config': launcher,
     './space': spaceModule,
     './location': {
@@ -659,6 +659,21 @@ test('retry after a failed first check checks again instead of installing into a
   assert.ok(h.ownedDirs.length > 0 && h.ownedDirs.every((directory) => directory.startsWith(root)));
   h.children[0].emit('close', 0);
   await until(() => h.controller.job === null);
+});
+
+test('a download stopped by the network is one plain sentence on screen, with the reason in the log', async () => {
+  const h = controllerFixture();
+  // The controller runs in its own context, so the errors are made with that context's Error.
+  const Made = h.controller.state.constructor.constructor('return Error')();
+  h.controller.fail(Object.assign(new Made('source idle'), { from: 'network' }));
+  assert.deepEqual(plain(h.controller.state.error), { kind: 'download', reason: 'network' });
+  assert.match(firstRunLog(h), /download stopped: source idle/);
+  h.controller.fail(Object.assign(new Made('size or sha256 mismatch'), { from: 'content' }));
+  assert.deepEqual(plain(h.controller.state.error), { kind: 'download', reason: 'size or sha256 mismatch' });
+  for (const language of ['zh', 'en']) {
+    const words = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')).firstRun;
+    assert.ok(words.downloadNetworkError.includes(words.retry), `${language} names the button`);
+  }
 });
 
 test('a background download failure leaves its reason in the log', async () => {

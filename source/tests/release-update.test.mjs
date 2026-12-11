@@ -165,6 +165,7 @@ async function world(t, {
     helperLimits,
     createRequest: (options) => { w.transport.push(plain(options)); return createRequest ? createRequest(options) : send; },
     download: downloader.downloadFile,
+    downloadRetryWaitMs: 10,
     fileMatches: downloader.fileMatches,
     showMessage: async (options) => {
       w.dialogs.push(options);
