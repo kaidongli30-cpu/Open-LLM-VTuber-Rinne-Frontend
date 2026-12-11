@@ -452,6 +452,27 @@ test('a setting written wrong is named on screen, even when the exit is noticed 
   }
 });
 
+test('a file that cannot be read names the line, even when the exit is noticed first', async () => {
+  for (const exitFirst of [false, true]) {
+    const h = harness();
+    await until(h, () => h.backends.length === 1, 'the backend');
+    const child = h.backends[0];
+    const say = () => child.say({ event: 'fatal', reason: 'config_syntax', piece: '470' });
+    if (!exitFirst) say();
+    child.exited = true;
+    child.emit('exit', 1, null);
+    if (exitFirst) say();
+    while (h.timers.fireNext()) await tick();
+    const { phase, error } = plain(h.launcher.getState());
+    assert.deepEqual([phase, error.code, error.params], ['error', 'configSyntax', { line: '470' }], `exit first: ${exitFirst}`);
+  }
+  for (const language of ['zh', 'en']) {
+    const words = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')).launcher;
+    assert.ok(words.errors.configSyntax.includes('{{line}}'), language);
+    assert.ok(words.errors.configSyntax.includes(words.retry), `${language} names the button`);
+  }
+});
+
 test('any other reason to give up is reported as the backend having quit', async () => {
   const h = harness();
   await until(h, () => h.backends.length === 1, 'the backend');

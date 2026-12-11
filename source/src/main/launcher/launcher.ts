@@ -646,6 +646,8 @@ export class RinneLauncher {
           this.options.onMissingPiece(event.piece);
         } else if (event.reason === 'config_invalid') {
           this.fail('backend', 'configInvalid', { section: event.piece });
+        } else if (event.reason === 'config_syntax') {
+          this.fail('backend', 'configSyntax', { line: event.piece });
         } else this.fail('backend', 'backendExited', { code: 3 });
         break;
       case 'hello':

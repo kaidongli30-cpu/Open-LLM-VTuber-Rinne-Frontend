@@ -772,6 +772,7 @@
       "voiceExited": "The voice program quit while starting (exit code {{code}}).",
       "backendExited": "The backend quit while starting (exit code {{code}}).",
       "configInvalid": "The {{section}} part of conf.yaml is not valid. Fix it, then choose Retry.",
+      "configSyntax": "conf.yaml is not valid near line {{line}}. Fix it, then choose Retry.",
       "voiceStopped": "The voice program stopped (exit code {{code}}).",
       "backendStopped": "The backend stopped (exit code {{code}}).",
       "voiceTimeout": "The voice was not ready after {{seconds}} seconds.",
