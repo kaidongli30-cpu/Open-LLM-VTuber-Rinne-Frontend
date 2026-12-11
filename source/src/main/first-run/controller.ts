@@ -72,7 +72,9 @@ export class FirstRunController {
     appendFileSync(join(this.userData, 'logs', 'first-run.log'), `${new Date().toISOString()} ${line}\n`);
   }
   private update(patch: Partial<FirstRunState>): void {
-    this.state = { ...this.state, ...patch, importRequested: this.legacyReplacing, revision: this.state.revision + 1 };
+    // Every change of the settings file in use comes with existingConfig, so the values shown follow it.
+    if (patch.existingConfig !== undefined) patch = { ...patch, shown: this.shownSettings(patch.root ?? this.ownership.root, patch.existingConfig) };
+    this.state ={ ...this.state, ...patch, importRequested: this.legacyReplacing, revision: this.state.revision + 1 };
     const win = this.window();
     if (win && !win.isDestroyed()) win.webContents.send('rinne-first-run:state', this.state);
   }
@@ -159,6 +161,21 @@ export class FirstRunController {
       this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
       this.persist(); this.run();
     } catch (error) { this.fail(error, 'location'); }
+  }
+  /** Read only. What is missing counts as the backend's default; search counts under its current and its old name. */
+  private shownSettings(root: string, existingConfig: boolean): FirstRunState['shown'] {
+    try {
+      const file = existingConfig ? join(root, 'data', 'conf.yaml') : join(this.source, 'conf.yaml');
+      const agent = parse(readFileSync(file, 'utf8'))?.character_config?.agent_config?.agent_settings?.basic_memory_agent;
+      if (!agent) return undefined;
+      const servers: unknown = agent.mcp_enabled_servers;
+      const line: unknown = agent.usage_today?.cny_reminder_line;
+      return {
+        useMcpp: agent.use_mcpp === true,
+        webSearch: Array.isArray(servers) && servers.some((name) => name === 'deepseek-search' || name === 'ddg-search'),
+        cnyLine: typeof line === 'number' && line > 0 ? line : null,
+      };
+    } catch { return undefined; }
   }
   private keySummary(root: string, existingConfig: boolean): FirstRunState['key'] {
     if (!existingConfig) return this.keys.summary();

@@ -685,11 +685,63 @@ test('the first-run page shows tools and web search as a new installation starts
   assert.equal(session.snapshot.use_mcpp, true);
   assert.equal(session.value('search_enabled'), true);
   assert.equal(session.snapshot.official_route_enabled, false);
+  assert.equal(session.value('cny_line'), null);
   session.setField('search_enabled', false);
   assert.equal(session.value('search_enabled'), true);
   assert.deepEqual(plain(session.draft), {});
   assert.deepEqual(calls, []);
   session.dispose();
+});
+
+const settingsText = (agent) => stringify({ character_config: { agent_config: {
+  llm_configs: { deepseek_llm: { llm_api_key: 'x' } }, agent_settings: { basic_memory_agent: agent } } } });
+
+for (const [name, existingConfig, agent, shown] of [
+  ['a new installation: the program\'s own file', false,
+    { use_mcpp: true, mcp_enabled_servers: ['deepseek-search', 'audio-player'], usage_today: { cny_reminder_line: 30 } },
+    { useMcpp: true, webSearch: true, cnyLine: 30 }],
+  ['existing data with search off and no line', true,
+    { use_mcpp: true, mcp_enabled_servers: ['audio-player'], usage_today: { cny_reminder_line: null } },
+    { useMcpp: true, webSearch: false, cnyLine: null }],
+  ['existing data with the old search name and tools off', true,
+    { use_mcpp: false, mcp_enabled_servers: ['ddg-search'] },
+    { useMcpp: false, webSearch: true, cnyLine: null }],
+]) {
+  test('the first-run page is told what the settings file says, and the file is not written: ' + name, async () => {
+    const h = controllerFixture({ existingConfig });
+    const factory = win.join('G:\\FlowResources', 'rinne-app', 'conf.yaml');
+    const data = win.join(root, 'data', 'conf.yaml');
+    const file = existingConfig ? data : factory;
+    // The other file says something else, so reading the wrong one shows.
+    h.disk.writeFileSync(factory, settingsText({ use_mcpp: false, mcp_enabled_servers: [], usage_today: { cny_reminder_line: 99 } }));
+    h.disk.writeFileSync(file, settingsText(agent));
+    await h.controller.start();
+    await until(() => h.children.length === 1);
+    assert.deepEqual(plain(h.state().shown), shown);
+    assert.equal(h.disk.readFileSync(file, 'utf8'), settingsText(agent));
+    h.children[0].emit('close', 0);
+    await until(() => h.controller.job === null);
+
+    const stateApi = compile('src/renderer/src/utils/settings-api-state.ts');
+    const { FirstRunSettings } = compile('src/renderer/src/components/first-run/first-run-settings.ts',
+      { '../../utils/settings-api-state': stateApi });
+    const session = new FirstRunSettings({ onState: () => () => {}, getState: async () => h.state() }, () => {});
+    session.start();
+    await until(() => session.snapshot);
+    assert.deepEqual([session.snapshot.use_mcpp, session.value('search_enabled'), session.value('cny_line')],
+      [shown.useMcpp, shown.webSearch, shown.cnyLine]);
+    session.dispose();
+  });
+}
+
+test('with a settings file that cannot be read the page keeps its usual display', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false });
+  h.disk.writeFileSync(win.join(root, 'data', 'conf.yaml'), 'character_config: [unclosed');
+  await h.controller.start();
+  await until(() => h.children.length === 1);
+  assert.equal(h.state().shown, undefined);
+  h.children[0].emit('close', 0);
+  await until(() => h.controller.job === null);
 });
 
 // MON-276: the "have you used an older version?" step.  The importer is a fake process.

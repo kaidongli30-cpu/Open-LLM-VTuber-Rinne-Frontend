@@ -55,6 +55,8 @@ export interface FirstRunError {
   need?: number;
   free?: number;
 }
+/** Settings the first-run page shows but does not edit, from the settings file the installation will use. */
+export interface FirstRunShownSettings { useMcpp: boolean; webSearch: boolean; cnyLine: number | null }
 export interface FirstRunState {
   /** Monotonically increasing per controller; prevents stale getState replies. */
   revision: number;
@@ -79,6 +81,8 @@ export interface FirstRunState {
   importRequested: boolean;
   /** A key typed during an import that was given up could not be written into the settings. */
   keyNotSaved?: boolean;
+  /** Absent while no settings file can be read. */
+  shown?: FirstRunShownSettings;
 }
 export interface FirstRunActionResult {
   ok: boolean;
