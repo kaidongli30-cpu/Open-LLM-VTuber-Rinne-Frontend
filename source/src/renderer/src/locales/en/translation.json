@@ -192,7 +192,8 @@
         "title": "Memory models",
         "description": "Diary, personal background, daily events, custom instructions",
         "restartHint": "Takes effect the next time Rinne starts. Anything left empty keeps its original setting.",
-        "localModelHint": "Organizing memories needs a capable model, so local models are not recommended here. If you want to use one, please make sure it can handle this job.",
+        "localModelHint": "No suitable local model has been found yet. The author keeps following and testing local models; feedback on your own tests is welcome on Bilibili.",
+        "localModelHintLink": "Bilibili",
         "jobs": {
           "diary": "Diary",
           "layer2": "Personal background",

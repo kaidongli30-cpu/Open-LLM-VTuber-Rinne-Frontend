@@ -161,18 +161,30 @@ function MemoryModelRow({ job, disabled, first }: { job: MemoryJob; disabled: bo
   );
 }
 
+/** The author's page, where the local-model reminder asks for test results. */
+const AUTHOR_PAGE = 'https://space.bilibili.com/3493121836976869';
+
 /** "记忆系统模型": its own page under 模型与密钥 → 高级 (MON-134; a page of its own since round 2). */
 export function MemoryModelsSection({ disabled, onNavigate }: { disabled: boolean; onNavigate: (page: SettingsPage) => void }) {
   const { t } = useTranslation();
   const { snapshot } = useSettingsApi();
   const legacy = !snapshot?.memory_models;
+  // The site's name inside the reminder is the link to it.
+  const site = t('settings.models.memoryModels.localModelHintLink');
+  const [beforeSite, afterSite] = t('settings.models.memoryModels.localModelHint').split(site);
   return (
     <Box as="section" aria-labelledby="settings-memory-models-title" data-memory-models="true" scrollMarginTop="12px">
       <Text as="h3" id="settings-memory-models-title" fontSize="22px" color="rinne.ink">{t('settings.models.memoryModels.title')}</Text>
       <Text mt="4px" mb="12px" fontSize="13px" color="rinne.muted">{t('settings.models.memoryModels.description')}</Text>
       <SettingsCard>
         <Text fontSize="12px" lineHeight="1.6" color="rinne.muted" pt="10px">{t('settings.models.memoryModels.restartHint')}</Text>
-        <Text fontSize="12px" lineHeight="1.6" color="rinne.muted" pt="10px" data-memory-local-model-hint="true">{t('settings.models.memoryModels.localModelHint')}</Text>
+        <Text fontSize="12px" lineHeight="1.6" color="rinne.muted" pt="10px" data-memory-local-model-hint="true">
+          {beforeSite}
+          <Button type="button" variant="plain" h="auto" minW="0" px="0" py="0" verticalAlign="baseline" fontFamily="inherit" fontSize="inherit"
+            fontWeight="inherit" lineHeight="inherit" color="rinne.accent" textDecoration="underline" _hover={{ color: 'rinne.accentHover' }}
+            data-memory-local-model-link="true" onClick={() => window.open(AUTHOR_PAGE, '_blank')}>{site}</Button>
+          {afterSite}
+        </Text>
         {legacy ? (
           <Text fontSize="13px" color="rinne.muted" py="14px" data-memory-models-legacy="true">{t('settings.models.legacy')}</Text>
         ) : MEMORY_JOBS.map((job, index) => <MemoryModelRow key={job} job={job} disabled={disabled} first={index === 0} />)}

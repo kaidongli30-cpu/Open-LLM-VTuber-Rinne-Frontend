@@ -231,16 +231,17 @@ test('memory models: only diary, personal background and daily events are model 
 // ------------------------------------------------- local-model reminder (MON-269)
 
 test('local-model reminder: always shown in the memory model settings, in the words the user wrote', () => {
-  const original = '因为整理记忆需要较强的模型能力，不建议在此使用本地模型。如需使用，请自行确认您使用的本地模型能否担当此责任。';
+  const original = '暂时没有找到合适的本地模型，作者正在持续关注并测试本地模型，自行测试结果欢迎在B站向作者反馈。';
   const entry = (language) => JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))
     .settings.models.memoryModels.localModelHint;
   // The Chinese entry is the user's own wording: compare UTF-8 bytes, never what a console prints.
   assert.ok(Buffer.from(entry('zh'), 'utf8').equals(Buffer.from(original, 'utf8')));
   assert.equal(createHash('sha256').update(Buffer.from(entry('zh'), 'utf8')).digest('hex'),
-    '89989813b760b519f71f94cf182711bf28737f4db63145bf40066f6ba9602f7d');
-  assert.equal(entry('en'), 'Organizing memories needs a capable model, so local models are not recommended here. If you want to use one, please make sure it can handle this job.');
+    '87abba0d991b0a4a9a1e1eb166d18c17128e470523573f1e26ba8b16e55aea88');
+  assert.equal(entry('en'), 'No suitable local model has been found yet. The author keeps following and testing local models; feedback on your own tests is welcome on Bilibili.');
   for (const withModelRows of [true, false]) {
     const f = fixture();
+    const opened = [];
     if (withModelRows) f.receive(memorySnapshot);
     const jsx = (type, props) => ({ type, props });
     const section = compile('src/renderer/src/components/settings-window/memory-models-section.tsx', {
@@ -252,12 +253,24 @@ test('local-model reminder: always shown in the memory model settings, in the wo
       '@/utils/settings-api-state': f.api,
       './settings-fields': { SettingsCard: 'SettingsCard' },
       './settings-window-state': { scrollToWhenShown: () => {} },
-    });
+    }, { window: { open: (...args) => opened.push(args) } });
     const card = section.MemoryModelsSection({ disabled: false }).props.children[2];
     const hints = card.props.children.filter((child) => child?.props?.['data-memory-local-model-hint'] === 'true');
     assert.equal(hints.length, 1, withModelRows ? 'with model rows' : 'without model rows');
     assert.equal(hints[0].type, 'Text');
-    assert.equal(hints[0].props.children, original);
+    // The words are as written; only the site's name is a link, which opens the author's page.
+    const [before, link, after] = hints[0].props.children;
+    assert.equal(before + link.props.children + after, original);
+    assert.equal(link.props.children, 'B站');
+    assert.equal(link.props['data-memory-local-model-link'], 'true');
+    assert.deepEqual(opened, []);
+    link.props.onClick();
+    assert.deepEqual(plain(opened), [['https://space.bilibili.com/3493121836976869', '_blank']]);
+    for (const language of ['zh', 'en']) {
+      const words = translator(language);
+      assert.equal(words('settings.models.memoryModels.localModelHint')
+        .split(words('settings.models.memoryModels.localModelHintLink')).length, 2, `${language} names the site once`);
+    }
     // Same look as the restart reminder, placed right after it.
     assert.equal(card.props.children[1], hints[0]);
     for (const key of ['fontSize', 'lineHeight', 'color']) assert.equal(hints[0].props[key], card.props.children[0].props[key]);
