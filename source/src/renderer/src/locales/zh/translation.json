@@ -203,7 +203,8 @@
           "defaultDeepseek": "尚未填入更多模型选项，默认使用已填入的Deepseek的API-Key",
           "using": "当前{{name}}使用{{model}}",
           "usingOriginal": "当前{{name}}使用原来的设置",
-          "off": "{{name}}目前没有开启"
+          "off": "{{name}}目前没有开启",
+          "noKey": "{{name}}目前用不了，需要先填入Deepseek的API-Key"
         },
         "officialWarning": "为了您的账号安全，建议确保发送给官方API的文字里没有色情内容",
         "pending": "有改动还没保存；保存后，下次启动凛祢时生效。",

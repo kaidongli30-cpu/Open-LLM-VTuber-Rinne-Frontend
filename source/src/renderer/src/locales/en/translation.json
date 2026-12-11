@@ -204,7 +204,8 @@
           "defaultDeepseek": "No extra model set yet; the DeepSeek API key you entered is used",
           "using": "{{name}} currently uses {{model}}",
           "usingOriginal": "{{name}} uses its original setting",
-          "off": "{{name}} is not turned on"
+          "off": "{{name}} is not turned on",
+          "noKey": "{{name}} can't run yet: add a DeepSeek API key first."
         },
         "officialWarning": "For your account's safety, make sure the text sent to the official API contains no sexual content",
         "pending": "Not saved yet; after saving, it takes effect the next time Rinne starts.",

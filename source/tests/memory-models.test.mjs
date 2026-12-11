@@ -186,6 +186,17 @@ test('status lines: the sentences decided with the user, from what is saved now'
   assert.equal(status('events', { source: 'default', model: null }), '当前每日事件使用原来的设置');
   // The same lines exist in English.
   assert.match(section.memoryStatusText(translator('en'), 'events', { source: 'custom', model: 'm' }), /Daily events currently uses m/);
+  // No key to use at all.
+  assert.equal(status('diary', { source: 'nokey', model: null }), '日记目前用不了，需要先填入Deepseek的API-Key');
+  assert.equal(section.memoryStatusText(translator('en'), 'layer2', { source: 'nokey', model: null }),
+    "Personal background can't run yet: add a DeepSeek API key first.");
+  // The page keeps that state, and shows no key tail under it.
+  const snapshot = api.normalizeSettingsSnapshot({
+    type: 'settings-snapshot', keys: { memory_diary: { filled: true, last4: 'abcd' } },
+    memory_models: { diary: { source: 'nokey', model: null } },
+  });
+  assert.equal(snapshot.memory_models.diary.source, 'nokey');
+  assert.equal(api.memoryModelSummary(snapshot, 'diary'), null);
 });
 
 // --------------------------------------------------------- diary reminder

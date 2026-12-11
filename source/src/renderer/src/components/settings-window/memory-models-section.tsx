@@ -31,6 +31,7 @@ const rowButton = {
 export function memoryStatusText(t: (key: string, options?: any) => string, job: MemoryJob, state: MemoryModelState) {
   const name = t(`settings.models.memoryModels.jobs.${job}`);
   if (state.source === 'off') return t('settings.models.memoryModels.status.off', { name });
+  if (state.source === 'nokey') return t('settings.models.memoryModels.status.noKey', { name });
   if (state.source === 'deepseek') return t('settings.models.memoryModels.status.defaultDeepseek');
   return state.model
     ? t('settings.models.memoryModels.status.using', { name, model: state.model })

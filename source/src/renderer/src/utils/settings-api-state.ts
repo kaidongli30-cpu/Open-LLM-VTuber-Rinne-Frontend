@@ -6,7 +6,7 @@ export type MemoryJob = typeof MEMORY_JOBS[number];
 export type MemoryTarget = `memory_${MemoryJob}`;
 export type KeyTestTarget = 'deepseek' | 'relay' | MemoryTarget;
 /** Where a memory job's model comes from now: its own, DeepSeek, the original setup, or switched off. */
-export interface MemoryModelState { source: 'custom' | 'deepseek' | 'default' | 'off'; model: string | null; official: boolean }
+export interface MemoryModelState { source: 'custom' | 'deepseek' | 'default' | 'off' | 'nokey'; model: string | null; official: boolean }
 export interface SettingsSnapshot {
   revision: string; pending_restart: boolean; official_route_enabled: boolean; use_mcpp: boolean; route: string;
   values: Record<string, unknown>; keys: Record<string, KeySummary>;
@@ -18,7 +18,7 @@ export interface SettingsError { code: string; field?: string }
 /** Summarize only this job's saved source; never borrow another row's model. */
 export function memoryModelSummary(snapshot: SettingsSnapshot | null, job: MemoryJob): { last4: string; model: string | null } | null {
   const state = snapshot?.memory_models?.[job];
-  if (!state || state.source === 'off') return null;
+  if (!state || state.source === 'off' || state.source === 'nokey') return null;
   const key = snapshot?.keys[state.source === 'deepseek' ? 'deepseek' : `memory_${job}`];
   return key?.filled && typeof key.last4 === 'string' && key.last4.length === 4
     ? { last4: key.last4, model: state.model } : null;
@@ -112,7 +112,7 @@ export function normalizeSettingsSnapshot(raw: any): SettingsSnapshot {
     for (const job of MEMORY_JOBS) {
       const input = raw.memory_models[job];
       memoryModels[job] = {
-        source: ['custom', 'deepseek', 'default', 'off'].includes(input?.source) ? input.source : 'default',
+        source: ['custom', 'deepseek', 'default', 'off', 'nokey'].includes(input?.source) ? input.source : 'default',
         model: typeof input?.model === 'string' && input.model ? input.model : null,
         official: input?.official === true,
       };
