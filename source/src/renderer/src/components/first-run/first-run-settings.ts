@@ -136,8 +136,8 @@ export class FirstRunSettings {
   pickFolder = () => firstRunPickerLocked(this.state) ? Promise.resolve({ ok: false }) : this.run('pick', () => this.bridge.pickFolder());
   retry = () => this.run('retry', () => this.bridge.retry());
   legacy = (action: LegacyAction): Promise<{ ok: boolean }> => {
-    // Giving up a folder check has to get through while the check itself is still pending.
-    if (action === 'skip' && this.state?.legacy?.step === 'checking') {
+    // Leaving a folder check has to get through while the check itself is still pending.
+    if ((action === 'skip' || action === 'choose') && this.state?.legacy?.step === 'checking') {
       return this.active ? this.bridge.legacy(action).then(({ ok }) => ({ ok }), () => ({ ok: false })) : Promise.resolve({ ok: false });
     }
     return this.run('legacy', () => this.bridge.legacy(action));

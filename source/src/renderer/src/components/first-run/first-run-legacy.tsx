@@ -59,9 +59,10 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
         </Box>
       )}
       {step === 'checking' && (
-        // Reading a slow drive can take long, so giving up stays possible meanwhile.
+        // Reading a slow drive can take long, so choosing another folder or giving up stays possible meanwhile.
         <Flex gap="12px" align="center" wrap="wrap">
           <Text fontSize="14px" color="rinne.ink" role="status">{t('firstRun.legacy.checking')}</Text>
+          <Button type="button" {...actionStyle} onClick={() => onAction('choose')} data-legacy-choose="true">{t('firstRun.legacy.chooseAnother')}</Button>
           {skip(false)}
         </Flex>
       )}

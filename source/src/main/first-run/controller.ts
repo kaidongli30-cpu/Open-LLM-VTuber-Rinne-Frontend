@@ -534,8 +534,8 @@ export class FirstRunController {
       if (!failedStart) {
         if (this.state.phase !== 'legacy' || this.state.legacy?.step === 'copying') return { ok: false };
         if (this.state.legacy?.step === 'checking') {
-          // Only giving up is accepted while a folder is being read.
-          if (action !== 'skip') return { ok: false };
+          // Only choosing another folder or giving up is accepted while a folder is being read.
+          if (action !== 'skip' && action !== 'choose') return { ok: false };
           this.stopCheck();
           await this.legacyTask;
         }

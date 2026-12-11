@@ -1082,6 +1082,27 @@ test('a key that could not be written into the settings is not thrown away', asy
   assert.equal(h.state().keyNotSaved, true, 'the page says to type it again');
 });
 
+test('while a folder is being read another one can be chosen, without answering "first time"', async () => {
+  const h = controllerFixture({ askOldVersion: true, storedKey: false });
+  h.pick = OLD;
+  await h.controller.start();
+  await until(() => h.controller.job === null);
+  const first = h.invoke('legacy', 'choose');
+  await until(() => h.children.length === 1);
+  let killed = false;
+  // A drive that stopped answering: the process does not end when it is told to.
+  h.children[0].kill = () => { killed = true; };
+  const second = h.invoke('legacy', 'choose');
+  await until(() => h.children.length === 2);
+  assert.equal(killed, true);
+  assert.equal((await first).ok, true);
+  assert.equal(h.state().legacy.step, 'checking');
+  answer(h.children[1], summaryLine());
+  assert.equal((await second).ok, true);
+  assert.equal(h.state().legacy.step, 'found');
+  assert.ok(!h.disk.existsSync(stateFile) || !JSON.parse(h.disk.readFileSync(stateFile, 'utf8')).legacySettled);
+});
+
 test('an empty field tests the key already in the settings being replaced, without copying it', async () => {
   const h = await replacingWithSummary({ configKey: 'configured-key-1234' });
   const sent = [];
