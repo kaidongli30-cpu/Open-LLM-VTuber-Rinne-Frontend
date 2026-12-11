@@ -40,6 +40,7 @@
     "background": "记忆检索模型在后台下载：{{percent}}",
     "existingData": "在 {{path}} 找到了以前的数据，会接着用里面的密钥和记忆",
     "keyTestDeferred": "暂时连不上 DeepSeek，先存着",
+    "keyNotSaved": "密钥没能存进设置，请在「模型与密钥」里再填一次。",
     "repairing": "凛祢的有些文件不见了，正在补回来",
     "repairLimit": "“{{item}}”补了两次还是找不到。可以打开日志查看详情。",
     "locked": "凛祢醒了以后就能用",

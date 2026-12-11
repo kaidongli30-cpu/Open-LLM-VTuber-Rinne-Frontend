@@ -40,6 +40,7 @@
     "background": "Memory retrieval model downloading in the background: {{percent}}",
     "existingData": "Found existing data at {{path}}. Its key and memories will be reused.",
     "keyTestDeferred": "Can't reach DeepSeek right now. You can still save your key.",
+    "keyNotSaved": "Your key could not be saved to the settings. Enter it again under “Models & keys”.",
     "repairing": "Some of Rinne's files are missing. Restoring them now.",
     "repairLimit": "“{{item}}” is still missing after two repair attempts. Open the logs for details.",
     "locked": "Available once Rinne is awake",

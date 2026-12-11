@@ -1079,6 +1079,7 @@ test('a key that could not be written into the settings is not thrown away', asy
   h.children[2].emit('close', 0);
   await until(() => h.controller.job === null);
   assert.equal(h.keyStore.read(), secret);
+  assert.equal(h.state().keyNotSaved, true, 'the page says to type it again');
 });
 
 test('an empty field tests the key already in the settings being replaced, without copying it', async () => {

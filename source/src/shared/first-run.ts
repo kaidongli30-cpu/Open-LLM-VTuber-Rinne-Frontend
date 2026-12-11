@@ -77,6 +77,8 @@ export interface FirstRunState {
   diary: FirstRunDiary | null;
   /** Settings asked to import: the data is replaced where it is, so the location stays. */
   importRequested: boolean;
+  /** A key typed during an import that was given up could not be written into the settings. */
+  keyNotSaved?: boolean;
 }
 export interface FirstRunActionResult {
   ok: boolean;

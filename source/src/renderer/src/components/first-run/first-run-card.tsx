@@ -70,6 +70,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
             <Button type="button" {...actionStyle} onClick={onShowDiary} data-first-run-diary-open="true">{t('firstRun.diaryOpen')}</Button>
           </Flex>
         )}
+        {state?.keyNotSaved && <Box role="alert" color="rinne.warn" fontSize="13px" data-first-run-key-not-saved="true">{t('firstRun.keyNotSaved')}</Box>}
         {errorText && <Box role="alert" color="rinne.warn" fontSize="13px" data-first-run-error="true">{errorText}</Box>}
         {repairLimit && (
           <Button type="button" {...actionStyle} alignSelf="start" onClick={() => { void window.api?.rinneLauncher?.openLogs(); }}>

@@ -368,7 +368,9 @@ export class FirstRunController {
       if (!this.keys.summary().filled) return;
       if (await legacy.setKey(root, this.keys.read(), (line) => this.log(line))) { this.keys.clear(); return; }
     } catch (error) { this.log(`could not keep the typed key: ${(error as Error).name}`); }
+    // The stored copy only lasts until the next start, so the user is told to type it again.
     this.keepStoredKey = true;
+    this.update({ keyNotSaved: true });
   }
   private async skipLegacy(): Promise<void> {
     if (!this.ownership.root) {
