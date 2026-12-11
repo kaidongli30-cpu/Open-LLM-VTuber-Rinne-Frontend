@@ -626,7 +626,9 @@ export class RinneLauncher {
             continue;
           }
           this.log(source, `[client-event] ${describeEventForLog(event)}`);
-          if (eventsFrom === this.backend && !eventsFrom.exited && !this.stopped) this.onBackendEvent(event);
+          // The reason for quitting can arrive after the process has been seen to exit.
+          const heard = !eventsFrom.exited || (event.event === 'fatal' && !eventsFrom.stopRequested);
+          if (eventsFrom === this.backend && heard && !this.stopped) this.onBackendEvent(event);
           continue;
         }
         this.log(source, line);
@@ -642,7 +644,9 @@ export class RinneLauncher {
       case 'fatal':
         if (event.reason === 'runtime_piece_missing' && this.options.onMissingPiece) {
           this.options.onMissingPiece(event.piece);
-        } else this.fail('backend', 'backendExit', { code: 3 });
+        } else if (event.reason === 'config_invalid') {
+          this.fail('backend', 'configInvalid', { section: event.piece });
+        } else this.fail('backend', 'backendExited', { code: 3 });
         break;
       case 'hello':
         if ((event.protocol ?? 0) > CLIENT_PROTOCOL_VERSION) {

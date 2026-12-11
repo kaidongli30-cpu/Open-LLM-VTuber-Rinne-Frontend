@@ -429,3 +429,32 @@ test('backend starts with the same settings path the client reads, resolved at s
   await until(legacy, () => legacy.backends.length === 1, 'backend with legacy override');
   assert.equal(legacy.backends[0].options.env.RINNE_RENDERER_SETTINGS_PATH, 'C:\\fixture\\legacy.json');
 });
+
+test('a setting written wrong is named on screen, even when the exit is noticed first', async () => {
+  const section = 'character_config.diary_generation';
+  for (const exitFirst of [false, true]) {
+    const h = harness();
+    await until(h, () => h.backends.length === 1, 'the backend');
+    const child = h.backends[0];
+    const say = () => child.say({ event: 'fatal', reason: 'config_invalid', piece: section });
+    if (!exitFirst) say();
+    child.exited = true;
+    child.emit('exit', 1, null);
+    if (exitFirst) say();
+    while (h.timers.fireNext()) await tick();
+    const { phase, error } = plain(h.launcher.getState());
+    assert.deepEqual([phase, error.code, error.params], ['error', 'configInvalid', { section }], `exit first: ${exitFirst}`);
+  }
+  for (const language of ['zh', 'en']) {
+    const words = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')).launcher;
+    assert.ok(words.errors.configInvalid.includes('{{section}}'), language);
+    assert.ok(words.errors.configInvalid.includes(words.retry), `${language} names the button`);
+  }
+});
+
+test('any other reason to give up is reported as the backend having quit', async () => {
+  const h = harness();
+  await until(h, () => h.backends.length === 1, 'the backend');
+  h.backends[0].say({ event: 'fatal', reason: 'something_else', piece: 'x' });
+  assert.equal(h.launcher.getState().error.code, 'backendExited');
+});
