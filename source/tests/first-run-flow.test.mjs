@@ -1117,6 +1117,16 @@ test('a start after a killed client stops the importer it left running', async (
   assert.equal(h.state().phase, 'legacy');
 });
 
+test('the missing-key hint points at the key field above the setup card', () => {
+  const page = fs.readFileSync('src/renderer/src/components/settings-window/models-settings-page.tsx', 'utf8');
+  const field = page.indexOf("{keyField('deepseek')}");
+  assert.ok(field > 0 && field < page.lastIndexOf('{preparation}'));
+  for (const [language, word] of [['zh', '上面'], ['en', ' above ']]) {
+    const locale = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'));
+    assert.ok(locale.firstRun.legacy.keyHint.includes(word), language);
+  }
+});
+
 test('only a QQ setup reported by the importer brings up the QQ line', () => {
   const h = controllerFixture();
   const summary = (notes) => h.legacy.toSummary({ notes });
