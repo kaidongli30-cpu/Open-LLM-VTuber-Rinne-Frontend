@@ -14,6 +14,7 @@ declare global {
     // Add other custom window properties if needed
     api?: {
       rinneFirstRun: RinneFirstRunApi;
+      getAppVersion: () => Promise<string>;
       setIgnoreMouseEvents: (ignore: boolean) => void;
       showContextMenu?: () => void;
       onModeChanged: (callback: (mode: string) => void) => void;

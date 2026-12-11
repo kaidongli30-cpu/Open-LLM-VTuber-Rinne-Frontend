@@ -1,6 +1,7 @@
 interface Window {
   api?: {
     rinneFirstRun: import('../../shared/first-run').RinneFirstRunApi;
+    getAppVersion: () => Promise<string>;
     setIgnoreMouseEvents: (ignore: boolean) => void;
     showContextMenu?: () => void;
     onModeChanged: (callback: (mode: string) => void) => void;
