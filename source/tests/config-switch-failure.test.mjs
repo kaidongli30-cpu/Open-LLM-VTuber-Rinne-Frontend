@@ -74,6 +74,44 @@ test('a refused switch asks for the running character and tells the picker', () 
   assert.equal(toasts.length, 2, 'the error is still shown');
 });
 
+test('the line on screen comes back after a refused switch', () => {
+  const subtitles = [], listeners = new Set();
+  const modules = {
+    react: { useCallback: (callback) => callback, useRef: (value) => ({ current: value }) },
+    '@/context/websocket-context': { useWebSocket: () => ({ sendMessage() {} }) },
+    '@/context/character-config-context': {
+      useConfig: () => ({ confName: 'Running', getFilenameByName: () => 'conf.yaml' }),
+    },
+    '@/components/canvas/live2d': { useInterrupt: () => ({ interrupt() {} }) },
+    '@/context/vad-context': { useVAD: () => ({ stopMic() {} }) },
+    '@/context/subtitle-context': {
+      useSubtitle: () => ({
+        dialogueText: '刚才说的话', subtitleKind: 'character',
+        setSubtitleText: (text, kind) => subtitles.push([text, kind]),
+      }),
+    },
+    '@/context/ai-state-context': { useAiState: () => ({ setAiState() {} }) },
+    '@/context/live2d-config-context': { useLive2DConfig: () => ({ setModelInfo() {} }) },
+  };
+  const { useSwitchCharacter } = compile('src/renderer/src/hooks/utils/use-switch-character.tsx', (name) => {
+    if (!(name in modules)) throw new Error(`Unexpected dependency ${name}`);
+    return modules[name];
+  }, {
+    console: { log() {} },
+    window: {
+      addEventListener: (_type, listener) => listeners.add(listener),
+      removeEventListener: (_type, listener) => listeners.delete(listener),
+    },
+  });
+
+  useSwitchCharacter().switchCharacter('first.yaml');
+  useSwitchCharacter().switchCharacter('broken.yaml');
+  assert.equal(listeners.size, 1, 'only the latest switch can put its line back');
+  assert.deepEqual(subtitles.at(-1), ['New Character Loading...', 'system']);
+  [...listeners][0]();
+  assert.deepEqual(subtitles.at(-1), ['刚才说的话', 'character']);
+});
+
 test('the character picker goes back to the running character after a refused switch', () => {
   const switched = [], listeners = new Map();
   const cells = [], lastDeps = [];
