@@ -278,7 +278,7 @@ export function ModelsSettingsPage({ page, onNavigate, firstRun = false, control
           </SettingsCard>
         </ModelFields>
         <SettingsCard>
-          <ModelSwitch labelKey="settings.models.media" descriptionKey={canUseMedia ? 'settings.models.mediaHelp' : 'settings.models.mediaNeedsKey'} checked={mediaEnabled} disabled={disabled || (!canUseMedia && !mediaEnabled)} onChange={(next) => { if (!next || canUseMedia) setField('media_enabled', next); }} />
+          <ModelSwitch labelKey="settings.models.media" descriptionKey={canUseMedia ? 'settings.models.mediaHelp' : 'settings.models.mediaNeedsKey'} checked={mediaEnabled && canUseMedia} disabled={disabled || !canUseMedia} onChange={(next) => { if (!next || canUseMedia) setField('media_enabled', next); }} />
           <Button type="button" variant="plain" fontFamily="inherit" color="rinne.accent" px="0" mb="8px" h="36px" aria-expanded={geminiExpanded || mediaEnabled} onClick={() => setGeminiExpanded((open) => !open)} _hover={{ color: 'rinne.accentHover' }}>{t('settings.models.geminiSettings')}</Button>
           {(geminiExpanded || mediaEnabled) && (
             <ModelFields disabled={disabled}>

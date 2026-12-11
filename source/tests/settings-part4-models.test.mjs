@@ -142,6 +142,23 @@ for (const [name, page, descriptionKey] of [
   });
 }
 
+test('part4 models: video watching shows off and locked until there is a Gemini key', () => {
+  for (const [filled, checked, locked, help] of [
+    [false, false, true, 'settings.models.mediaNeedsKey'],
+    [true, true, false, 'settings.models.mediaHelp'],
+  ]) {
+    const snapshot = pageSnapshot(); // the settings file has video watching on
+    snapshot.keys.gemini = { filled };
+    const ModelsSettingsPage = compileModelsSettingsPage(snapshot);
+    const nodes = renderNodes(ModelsSettingsPage({ page: 'models-chat', onNavigate() {} }));
+    const row = nodes.find((node) => node.type === 'SettingsRow' && node.props.labelKey === 'settings.models.media');
+    assert.equal(row.props.descriptionKey, help);
+    const toggle = renderNodes(row.props.children).find((node) => node.type === 'Switch');
+    assert.equal(toggle.props.checked, checked, `key filled: ${filled}`);
+    assert.equal(toggle.props.disabled, locked, `key filled: ${filled}`);
+  }
+});
+
 test('part4 models: rendered official effort menus retain Default before the sorted efforts', () => {
   const ModelsSettingsPage = compileModelsSettingsPage(pageSnapshot());
   const nodes = renderNodes(ModelsSettingsPage({ page: 'models-chat', onNavigate() {} }));
