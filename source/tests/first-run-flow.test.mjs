@@ -1149,6 +1149,38 @@ test('a key that could not be written into the settings is not thrown away', asy
   assert.equal(h.state().keyNotSaved, true, 'the page says to type it again');
 });
 
+test('once a key is in the settings after all, the setup page stops asking for it', async () => {
+  const h = await replacingWithSummary({ configKey: 'configured-key-1234', fakeDownloads: true });
+  const settle = async (child) => {
+    await until(() => h.children.length === child + 1);
+    h.children[child].emit('close', 0);
+    await until(() => h.controller.job === null);
+  };
+  assert.equal((await h.invoke('save-key', secret)).ok, true);
+  const skipping = h.invoke('legacy', 'skip');
+  await until(() => h.children.length === 2);
+  h.children[1].emit('close', 1);
+  await skipping;
+  await settle(2);
+  assert.equal(h.state().keyNotSaved, true);
+
+  // A repair brings the page back. The settings still hold what they held: it still asks.
+  await h.controller.repair('python');
+  await settle(3);
+  assert.equal(h.state().keyNotSaved, true);
+  assert.equal(h.keyStore.read(), secret);
+
+  // Typed under "Models & keys" meanwhile.
+  h.disk.writeFileSync(win.join(root, 'data', 'conf.yaml'), stringify({
+    character_config: { agent_config: { llm_configs: { deepseek_llm: { llm_api_key: 'typed-in-settings-5678' } } } },
+  }));
+  await h.controller.repair('python');
+  assert.equal(h.state().keyNotSaved, false);
+  assert.equal(h.keyStore.read(), '');
+  await settle(4);
+  assert.ok(!firstRunLog(h).includes('typed-in-settings-5678'));
+});
+
 test('while a folder is being read another one can be chosen, without answering "first time"', async () => {
   const h = controllerFixture({ askOldVersion: true, storedKey: false });
   h.pick = OLD;

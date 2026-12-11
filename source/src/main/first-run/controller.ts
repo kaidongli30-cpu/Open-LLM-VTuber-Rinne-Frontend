@@ -36,6 +36,8 @@ export class FirstRunController {
   private abandonCheck: (() => void) | null = null;
   /** A typed key that could not be written into the settings is not thrown away. */
   private keepStoredKey = false;
+  /** What the settings held when a typed key could not be written into them. */
+  private keyAtFailedSave: string | null = null;
   private abort = new AbortController();
   private job: Promise<void> | null = null;
   private changingLocation = false;
@@ -179,13 +181,23 @@ export class FirstRunController {
   }
   private keySummary(root: string, existingConfig: boolean): FirstRunState['key'] {
     if (!existingConfig) return this.keys.summary();
+    return { filled: Boolean(this.settingsKey(root)?.trim()) };
+  }
+  /** The DeepSeek key written in the settings; null when they cannot be read. */
+  private settingsKey(root: string): string | null {
     try {
       const config = parse(readFileSync(join(root, 'data', 'conf.yaml'), 'utf8'));
       const key = config?.character_config?.agent_config?.llm_configs?.deepseek_llm?.llm_api_key;
-      return { filled: typeof key === 'string' && key.trim() !== '' };
+      return typeof key === 'string' ? key : '';
     } catch {
-      return { filled: false };
+      return null;
     }
+  }
+  /** A key is in the settings: the stored copy goes, and so does the request to type it again. */
+  private keyIsSaved(): void {
+    this.keys.clear();
+    this.keepStoredKey = false;
+    if (this.state.keyNotSaved) this.update({ keyNotSaved: false });
   }
   backendReady(): void {
     this.repairAttempts.clear();
@@ -387,10 +399,11 @@ export class FirstRunController {
     if (!existsSync(join(root, 'data', 'conf.yaml'))) return;
     try {
       if (!this.keys.summary().filled) return;
-      if (await legacy.setKey(root, this.keys.read(), (line) => this.log(line))) { this.keys.clear(); return; }
+      if (await legacy.setKey(root, this.keys.read(), (line) => this.log(line))) { this.keyIsSaved(); return; }
     } catch (error) { this.log(`could not keep the typed key: ${(error as Error).name}`); }
     // The stored copy only lasts until the next start, so the user is told to type it again.
     this.keepStoredKey = true;
+    this.keyAtFailedSave = this.settingsKey(root);
     this.update({ keyNotSaved: true });
   }
   private async skipLegacy(): Promise<void> {
@@ -502,6 +515,9 @@ export class FirstRunController {
     const root = this.ownership.root;
     const existingConfig = existsSync(join(root, 'data', 'conf.yaml'));
     const key = this.keySummary(root, existingConfig);
+    // The page comes back: by now the key may have been typed in the settings.
+    const written = this.state.keyNotSaved ? this.settingsKey(root) : null;
+    if (written?.trim() && written !== this.keyAtFailedSave) this.keyIsSaved();
     const attempts = this.repairAttempts.get(piece) ?? 0;
     if (attempts >= 2) {
       this.log('runtime piece still missing after two repairs: ' + piece);
