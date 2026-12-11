@@ -146,6 +146,16 @@ export const useGeneralSettings = ({
     }
   }, [confName]);
 
+  // A refused switch leaves the old character running: show it in the picker again.
+  useEffect(() => {
+    const restore = () => setSettings((prev) => ({
+      ...prev,
+      selectedCharacterPreset: getCurrentCharacterFilename(),
+    }));
+    window.addEventListener('rinne:config-switch-failed', restore);
+    return () => window.removeEventListener('rinne:config-switch-failed', restore);
+  }, [confName, configFiles]);
+
   // Add save/cancel effect
   useEffect(() => {
     if (!onSave || !onCancel) return;

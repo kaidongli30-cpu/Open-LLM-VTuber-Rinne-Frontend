@@ -243,6 +243,12 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
           type: 'error',
           duration: 2000,
         });
+        if (message.request === 'switch-config') {
+          // The switch cleared the figure and set "loading": put both back from the
+          // character still running, and let the picker show that one again.
+          wsService.sendMessage({ type: 'request-init-config' });
+          window.dispatchEvent(new CustomEvent('rinne:config-switch-failed'));
+        }
         break;
       case 'memory-notification': {
         if (isDiaryMissingNotice(message)) {

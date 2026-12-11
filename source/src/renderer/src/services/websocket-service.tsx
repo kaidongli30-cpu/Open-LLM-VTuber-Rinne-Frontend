@@ -83,6 +83,7 @@ export interface MessageEvent {
   histories?: HistoryInfo[];
   configs?: ConfigFile[];
   message?: string;
+  request?: string;
   description?: string;
   level?: "success" | "error";
   /** Memory reminder: "open-memory" adds a button that opens that day. */
