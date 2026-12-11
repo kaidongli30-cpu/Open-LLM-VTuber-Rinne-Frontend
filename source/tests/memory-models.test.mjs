@@ -189,7 +189,7 @@ test('status lines: the sentences decided with the user, from what is saved now'
   // No key to use at all.
   assert.equal(status('diary', { source: 'nokey', model: null }), '日记目前用不了，需要先填入Deepseek的API-Key');
   assert.equal(section.memoryStatusText(translator('en'), 'layer2', { source: 'nokey', model: null }),
-    "Personal background can't run yet: add a DeepSeek API key first.");
+    "Personal background can't run yet: add a DeepSeek API key first");
   // The page keeps that state, and shows no key tail under it.
   const snapshot = api.normalizeSettingsSnapshot({
     type: 'settings-snapshot', keys: { memory_diary: { filled: true, last4: 'abcd' } },
