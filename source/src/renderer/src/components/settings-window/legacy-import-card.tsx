@@ -27,7 +27,7 @@ export function LegacyImportCard({ compact = false }: { compact?: boolean } = {}
     return () => { cancelled = true; };
   }, [api]);
 
-  if (!compact && !available) return null;
+  if (!available) return null;
   const start = async () => {
     setStarting(true);
     setFailed(false);
@@ -40,7 +40,7 @@ export function LegacyImportCard({ compact = false }: { compact?: boolean } = {}
   };
 
   const openButton = !confirming && (
-    <Button type="button" {...buttonStyle} h={compact ? '32px' : buttonStyle.h} disabled={!available}
+    <Button type="button" {...buttonStyle} h={compact ? '32px' : buttonStyle.h}
       onClick={() => setConfirming(true)} data-legacy-import-open="true">{t('settings.general.legacyImportButton')}</Button>
   );
   return (

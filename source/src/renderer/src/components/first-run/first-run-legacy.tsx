@@ -43,7 +43,7 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
   const percent = copied && copied.total > 0 ? Math.min(100, Math.floor((copied.done / copied.total) * 100)) : 0;
   const skip = (disabled: boolean) => (
     <Button type="button" {...actionStyle} disabled={disabled} onClick={() => onAction('skip')} data-legacy-skip="true">
-      {t(legacy.replacing ? 'firstRun.legacy.cancel' : 'firstRun.legacy.skip')}
+      {t(legacy.replacing ? 'firstRun.legacy.cancel' : legacy.updatePrompt ? 'firstRun.legacy.skipUpdate' : 'firstRun.legacy.skip')}
     </Button>
   );
 

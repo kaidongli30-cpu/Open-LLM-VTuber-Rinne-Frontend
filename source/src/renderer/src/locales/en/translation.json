@@ -62,6 +62,7 @@
       "choose": "Choose the old folder",
       "chooseAnother": "Choose another folder",
       "skip": "This is my first time",
+      "skipUpdate": "No need to import",
       "cancel": "Don't import",
       "folder": "Old folder: {{path}}",
       "checking": "Looking through the old version…",

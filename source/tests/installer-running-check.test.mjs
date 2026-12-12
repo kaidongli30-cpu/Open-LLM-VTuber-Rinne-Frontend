@@ -55,6 +55,7 @@ test('silent runs: go on when the app is closed, give up when it is open, wait f
     'RequestExecutionLevel user',
     '!include LogicLib.nsh',
     '!include FileFunc.nsh',
+    '!define UNINSTALL_DISPLAY_NAME "Rinne\'s Eden R3Test"',
     `!define APP_EXECUTABLE_FILENAME "${appName}"`,
     // electron-builder generates this test for its --updated switch.
     '!macro _isUpdated _a _b _t _f',
@@ -65,6 +66,7 @@ test('silent runs: go on when the app is closed, give up when it is open, wait f
     '!macroend',
     '!define isUpdated `"" isUpdated ""`',
     `!include "${script}"`,
+    '!insertmacro customHeader',
     'Section',
     '  !insertmacro customCheckAppRunning',
     '  FileOpen $0 "$EXEDIR\\passed.txt" w',

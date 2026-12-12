@@ -237,7 +237,7 @@ test('the compact Memory entry and General entry open one confirmation and resta
     render(compact);
     await Promise.resolve();
     const open = render(compact).find((props) => props['data-legacy-import-open']);
-    assert.equal(open.disabled, false);
+    assert.notEqual(open.disabled, true);
     open.onClick();
     const confirmation = render(compact);
     assert.ok(confirmation.some((props) => props.children === 'settings.general.legacyImportConfirm'));

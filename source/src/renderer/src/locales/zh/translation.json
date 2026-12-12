@@ -61,6 +61,7 @@
       "choose": "选择旧版文件夹",
       "chooseAnother": "换一个文件夹",
       "skip": "我是第一次用",
+      "skipUpdate": "不用导入",
       "cancel": "不导入了",
       "folder": "旧版文件夹：{{path}}",
       "checking": "正在看旧版里有什么……",

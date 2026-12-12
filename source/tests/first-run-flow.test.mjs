@@ -751,6 +751,15 @@ test('accepting the update question hands off to the Settings restart path', asy
   assert.deepEqual(h.importRestarts, [root]);
   assert.equal(h.wakeCalls.length, 0);
   assert.equal(h.dialogs, 0);
+  assert.equal(h.storage.loadState(userData).updatePending, true);
+  h.legacy.writeImportRequest(userData, { root, movedTo: null });
+  h.controller.stop();
+  h.controller = h.makeController();
+  await h.controller.start(false);
+  await until(() => h.state().legacy?.replacing && h.controller.job === null);
+  assert.equal(h.state().legacy.updatePrompt, false);
+  assert.equal(h.state().updating, true);
+  assert.equal(h.wakeCalls.length, 0);
 });
 
 test('only the codes for a held file are reworded', () => {
