@@ -124,7 +124,7 @@
       "back": "‹ 返回",
       "generalDescription": "界面和陪伴方式",
       "generalAdvanced": "通用 · 高级",
-      "generalAdvancedDescription": "后台地址、图片压缩、图片最大宽度、开发者后台",
+      "generalAdvancedDescription": "从旧版导入、后台地址、图片压缩、图片最大宽度、开发者后台",
       "saving": "正在保存…"
     },
     "appearance": {
@@ -394,6 +394,7 @@
       "viewLicense": "查看许可证"
     },
     "memory": {
+      "legacyImportDescription": "用过旧版凛祢？可以把以前的聊天、日记和记忆搬过来。",
       "description": "凛祢每天整理好的记忆都在这里：个人背景和事件。改完点最下面的“保存”才会生效。",
       "folderTitle": "记忆所在的文件夹",
       "diaryTitle": "这一天的日记原文",
@@ -614,7 +615,8 @@
     "historyDeleteFail": "删除历史记录失败",
     "diaryMissing": "昨日日记尚未产生，凛祢此时无{{date}}的记忆",
     "diaryMissingDate": "{{month}}月{{day}}日",
-    "diaryMissingDetail": "日记没有写出来，详情请看后台日志。"
+    "diaryMissingDetail": "日记没有写出来，详情请看后台日志。",
+    "diaryMissingDeepSeekKey": "日记没有写出来，需要先填入Deepseek的API-Key"
   },
   "error": {
     "cameraApiNotSupported": "此设备不支持摄像头API",

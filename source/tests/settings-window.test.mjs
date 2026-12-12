@@ -197,3 +197,52 @@ test('window: when saving is refused or busy, 「重启凛祢」 neither closes 
   assert.equal(restarts, 0);
   busy.cleanup();
 });
+
+test('the compact Memory entry and General entry open one confirmation and restart through one API', async () => {
+  const jsx = (type, props) => ({ type, props });
+  let stateIndex = 0;
+  const state = [];
+  let pending;
+  let restarts = 0;
+  const { LegacyImportCard } = compile(base + 'legacy-import-card.tsx', {
+    '@chakra-ui/react': { Button: 'Button', Flex: 'Flex', Stack: 'Stack', Text: 'Text' },
+    'react': {
+      useState: (value) => {
+        const index = stateIndex++;
+        state[index] ??= value;
+        return [state[index], (next) => { state[index] = next; }];
+      },
+      useEffect: (effect) => { effect(); },
+    },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    './settings-fields': { SettingsCard: 'SettingsCard', SettingsRow: 'SettingsRow' },
+  }, { window: { api: { rinneImport: {
+    available: async () => true,
+    start: () => { restarts++; return pending = Promise.resolve({ ok: true }); },
+  } } } });
+  function* nodes(node) {
+    if (Array.isArray(node)) yield* node.flatMap((child) => [...nodes(child)]);
+    else if (node?.props) {
+      yield node.props;
+      yield* nodes(node.props.children);
+    }
+  }
+  const render = (compact) => {
+    stateIndex = 0;
+    return [...nodes(LegacyImportCard({ compact }))];
+  };
+  for (const compact of [true, false]) {
+    state.length = 0;
+    render(compact);
+    await Promise.resolve();
+    const open = render(compact).find((props) => props['data-legacy-import-open']);
+    assert.equal(open.disabled, false);
+    open.onClick();
+    const confirmation = render(compact);
+    assert.ok(confirmation.some((props) => props.children === 'settings.general.legacyImportConfirm'));
+    confirmation.find((props) => props['data-legacy-import-restart']).onClick();
+    await pending;
+  }
+  assert.equal(restarts, 2);
+});

@@ -51,7 +51,7 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
     <Stack gap="10px" data-legacy-step={step}>
       <Text fontSize="16px" color="rinne.ink">{t(legacy.replacing ? 'firstRun.legacy.replaceTitle' : 'firstRun.legacy.question')}</Text>
       <Text {...note}>{t('firstRun.legacy.intro')}</Text>
-      {legacy.replacing && <Text {...note}>{t('firstRun.legacy.replaceIntro')}</Text>}
+      {(legacy.replacing || legacy.updatePrompt) && <Text {...note}>{t('firstRun.legacy.replaceIntro')}</Text>}
       {legacy.folder && <Text {...note} data-legacy-folder="true">{t('firstRun.legacy.folder', { path: legacy.folder })}</Text>}
       {legacy.error && (
         <Box role="alert" color="rinne.warn" fontSize="13px" overflowWrap="anywhere" data-legacy-error={legacy.error}>
@@ -119,8 +119,9 @@ export function FirstRunLegacyStep({ state, busy, onAction }: {
       )}
       {(step === 'choose' || step === 'found') && (
         <Flex gap="12px" wrap="wrap">
-          <Button type="button" {...(step === 'choose' ? mainActionStyle : actionStyle)} disabled={busy} onClick={() => onAction('choose')} data-legacy-choose="true">
-            {t(step === 'found' ? 'firstRun.legacy.chooseAnother' : 'firstRun.legacy.choose')}
+          <Button type="button" {...(step === 'choose' ? mainActionStyle : actionStyle)} disabled={busy} onClick={() => onAction(legacy.updatePrompt ? 'restart-import' : 'choose')} data-legacy-choose="true">
+            {t(legacy.updatePrompt ? 'settings.general.legacyImportButton'
+              : step === 'found' ? 'firstRun.legacy.chooseAnother' : 'firstRun.legacy.choose')}
           </Button>
           {skip(busy)}
         </Flex>

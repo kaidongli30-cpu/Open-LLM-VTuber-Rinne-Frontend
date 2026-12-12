@@ -58,7 +58,8 @@ export class FirstRunController {
     private readonly wake: (config: string, ready: () => void, missing: (piece: string) => void,
       diary: (waiting: FirstRunDiary | null) => void) => void,
     private readonly meet: () => void, private readonly prepareMeet: () => Promise<void>,
-    private readonly showDiary: () => boolean = () => false) {
+    private readonly showDiary: () => boolean = () => false,
+    private readonly restartForImport: (root: string) => void = () => { throw new Error('import unavailable'); }) {
     this.keys = new KeyStore(userData);
     this.options = readTestOptions(process.env, (line) => this.log(line));
     this.manifest = parseManifest(readFileSync(this.options.runtimeManifest ?? (app.isPackaged ? join(process.resourcesPath, 'rinne-runtime-manifest.json') : join(app.getAppPath(), 'resources', 'rinne-runtime-manifest.json')), 'utf8'));
@@ -84,6 +85,7 @@ export class FirstRunController {
     root: this.ownership.root, createdPaths: this.ownership.createdPaths, pieces: this.installed, progress: this.state.progress,
     startedAt: this.startedAt, completedAt: this.state.phase === 'ready' ? Date.now() : undefined, initStarted: this.state.initStarted,
     legacySettled: this.legacySettled,
+    updatePending: this.state.updating || undefined,
   });
   static ownsLaunch(userData: string, launch: string): boolean {
     const state = loadState(userData);
@@ -93,7 +95,7 @@ export class FirstRunController {
   async needsRepair(): Promise<boolean> {
     const previous = loadState(this.userData);
     if (!previous) return false;
-    if (!this.appCurrent(previous.root)) return true;
+    if (previous.updatePending === true || !this.appCurrent(previous.root)) return true;
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'first')) {
       if (!(await this.pieceReady(previous.root, piece))) return true;
     }
@@ -174,9 +176,9 @@ export class FirstRunController {
       const sameRoot = previous && samePath(previous.root, info.root);
       this.ownership = { root: info.root, createdPaths: sameRoot ? previous.createdPaths : [] };
       this.installed = sameRoot ? previous.pieces : {};
-      if (sameRoot && previous.legacySettled) this.legacySettled = true;
+      if (sameRoot && previous.legacySettled === true) this.legacySettled = true;
       this.readImportRequest(info.root, info.existingConfig);
-      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, updating: repairing && this.isUpdate(info.root), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
+      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, updating: Boolean(sameRoot && previous.updatePending === true) || (repairing && info.existingConfig && this.isUpdate(info.root)), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
       this.persist(); this.run();
     } catch (error) { this.fail(error, 'location'); }
   }
@@ -274,9 +276,11 @@ export class FirstRunController {
     writeJson(launch, generateLaunchConfig(root, this.options.runtimeManifest ? { backendPort: 23451, voicePort: 23452 } : {}));
     this.update({ phase: 'launching' });
     this.wake(launch, () => {
+      if (this.state.phase !== 'launching') return;
       this.backendReady();
       this.update({ phase: 'ready', repairing: false, diary: null });
       this.persist();
+      if (this.state.updating) void this.finishMeeting();
     }, (piece) => { void this.repair(piece); }, (waiting) => {
       if (JSON.stringify(waiting) !== JSON.stringify(this.state.diary)) this.update({ diary: waiting });
     });
@@ -298,19 +302,20 @@ export class FirstRunController {
     // The first start answered the question once; Settings asks it again.
     this.legacySettled = false;
   }
-  /** Asked once on a new installation, or when Settings requested an import. */
+  /** Asked once on a new installation or update, and on request from Settings. */
   private asksAboutOldVersion(): boolean {
     if (this.legacySettled) return false;
-    return this.legacyReplacing || (!this.state.existingConfig && !this.state.initStarted && !this.state.repairing);
+    return this.legacyReplacing || this.state.updating === true || (!this.state.existingConfig && !this.state.initStarted && !this.state.repairing);
   }
   private updateLegacy(patch: Partial<FirstRunLegacy>): void {
     if (this.state.legacy) this.update({ legacy: { ...this.state.legacy, ...patch } });
   }
   private async enterLegacy(): Promise<void> {
     if (this.state.legacy) { this.update({ phase: 'legacy', activity: null, item: null }); return; }
-    const folder = legacy.rememberedFolder(this.userData);
+    const updatePrompt = this.state.updating === true && !this.legacyReplacing;
+    const folder = updatePrompt ? null : legacy.rememberedFolder(this.userData);
     this.update({ phase: 'legacy', activity: null, item: null,
-      legacy: { replacing: this.legacyReplacing, step: 'choose', folder, summary: null, copied: null, error: null } });
+      legacy: { replacing: this.legacyReplacing, updatePrompt, step: 'choose', folder, summary: null, copied: null, error: null } });
     if (folder) await this.checkLegacy(folder);
   }
   /** The keys already filled in here travel along when the data is replaced. */
@@ -547,14 +552,17 @@ export class FirstRunController {
     this.repairAttempts.set(piece, attempts + 1);
     this.installed[piece] = false;
     await rm(join(root, 'runtime', definition.target, installer.PIECE_MARKER), { force: true });
-    this.update({ repairing: true, updating: false, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
+    this.update({ repairing: true, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
   }
   stop(): void { this.abort.abort(); this.initChild?.kill(); this.legacyChild?.kill(); }
   private async actOnLegacy(action: unknown): Promise<{ ok: boolean }> {
     this.legacyBusy = true;
     try {
       await this.job;
-      if (action === 'choose') {
+      if (this.state.legacy?.updatePrompt && action !== 'skip') {
+        if (action !== 'restart-import') return { ok: false };
+        this.restartForImport(this.ownership.root);
+      } else if (action === 'choose') {
         const folder = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
         if (folder) await this.checkLegacy(folder);
       } else if (action === 'check' && this.state.legacy?.folder) {
@@ -574,7 +582,7 @@ export class FirstRunController {
   private registerIpc(): void {
     const authorized = (event: Electron.IpcMainInvokeEvent) => this.active && this.window()?.webContents === event.sender;
     // While importing, the key typed here is what the importer writes.
-    const locked = () => this.state.phase === 'legacy' ? this.state.legacy?.step === 'copying'
+    const locked = () => this.state.phase === 'legacy' ? this.state.legacy?.updatePrompt || this.state.legacy?.step === 'copying'
       : this.state.initStarted || this.state.existingConfig;
     ipcMain.handle('rinne-first-run:get-state', (event) => authorized(event) ? this.state : null);
     ipcMain.handle('rinne-first-run:save-key', async (event, key: unknown) => {
@@ -629,13 +637,13 @@ export class FirstRunController {
       this.run(); return { ok: true };
     });
     ipcMain.handle('rinne-first-run:pick-folder', async (event) => {
-      if (!authorized(event) || this.state.initStarted || this.legacyReplacing || this.legacyBusy || this.state.legacy?.step === 'checking') return { ok: false };
+      if (!authorized(event) || this.state.initStarted || this.legacyReplacing || this.legacyBusy || this.state.legacy?.updatePrompt || this.state.legacy?.step === 'checking') return { ok: false };
       const next = this.options.pickFolder ?? (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0];
       if (!next) return { ok: false };
       try {
         // Choosing the current location again is not a change: it only needs room for what is still missing.
         const info = await inspectLocation(next, { needBytes: async (checked) => (checked.toLowerCase() === this.ownership.root.toLowerCase() ? this.spaceStillNeeded(checked) : undefined) });
-        if (this.state.initStarted) return { ok: false };
+        if (this.state.initStarted || this.state.legacy?.updatePrompt) return { ok: false };
         if (info.root.toLowerCase() === this.ownership.root.toLowerCase()) return { ok: true };
         this.changingLocation = true; this.abort.abort(); await this.job;
         await cleanupOwnedPaths(this.ownership, this.persist);
@@ -646,21 +654,27 @@ export class FirstRunController {
         return { ok: true };
       } catch (error) { this.changingLocation = false; this.fail(error, 'location'); return { ok: false }; }
     });
-    ipcMain.handle('rinne-first-run:meet', async (event) => {
-      if (!authorized(event) || this.state.phase !== 'ready' || this.meeting) return { ok: false };
-      this.meeting = true;
-      try {
-        await this.prepareMeet();
-        if (!authorized(event) || this.state.phase !== 'ready') return { ok: false };
-        this.active = false;
-        this.meet();
-        return { ok: true };
-      } catch {
-        this.log('unable to prepare portrait for first meeting');
-        return { ok: false };
-      } finally {
-        this.meeting = false;
+    ipcMain.handle('rinne-first-run:meet', (event) =>
+      authorized(event) ? this.finishMeeting(() => authorized(event)) : { ok: false });
+  }
+  private async finishMeeting(stillAuthorized: () => boolean = () => true): Promise<{ ok: boolean }> {
+    if (!this.active || this.state.phase !== 'ready' || this.meeting) return { ok: false };
+    this.meeting = true;
+    try {
+      await this.prepareMeet();
+      if (!this.active || !stillAuthorized() || this.state.phase !== 'ready' || this.abort.signal.aborted) return { ok: false };
+      if (this.state.updating) {
+        this.update({ updating: false });
+        this.persist();
       }
-    });
+      this.active = false;
+      this.meet();
+      return { ok: true };
+    } catch {
+      this.log('unable to prepare portrait for first meeting');
+      return { ok: false };
+    } finally {
+      this.meeting = false;
+    }
   }
 }

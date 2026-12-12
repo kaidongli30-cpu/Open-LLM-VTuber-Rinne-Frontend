@@ -3,8 +3,8 @@ import { MEMORY_JOBS, normalizeSettingsSnapshot, type KeyTestTarget, type Settin
 
 export const firstRunLocked = (state: FirstRunState | null) => {
   if (!state) return true;
-  // The older-version step takes a key even over existing data, until copying starts.
-  if (state.phase === 'legacy') return state.legacy?.step === 'copying';
+  // The importer can take a key before copying; the update reminder only asks a question.
+  if (state.phase === 'legacy') return state.legacy?.updatePrompt === true || state.legacy?.step === 'copying';
   return state.existingConfig || state.initStarted || ['initializing', 'launching', 'ready'].includes(state.phase);
 };
 
@@ -12,7 +12,7 @@ export const firstRunPickerLocked = (state: FirstRunState | null) => !state || s
   || ['initializing', 'launching', 'ready'].includes(state.phase)
   // An import asked for in Settings replaces the data right where it is.
   || state.importRequested === true
-  || (state.phase === 'legacy' && (state.legacy?.replacing === true || ['checking', 'copying'].includes(state.legacy?.step ?? '')));
+  || (state.phase === 'legacy' && (state.legacy?.replacing === true || state.legacy?.updatePrompt === true || ['checking', 'copying'].includes(state.legacy?.step ?? '')));
 
 /**
  * During an update the page above the card is locked, so the card is scrolled to when it appears

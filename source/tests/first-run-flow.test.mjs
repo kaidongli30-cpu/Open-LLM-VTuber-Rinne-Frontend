@@ -301,7 +301,7 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
   if (storedKey) keyStore.save(secret);
   const handlers = new Map();
   const sender = { send: () => {} };
-  const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0,
+  const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0, importRestarts: [],
     free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null, longTimers: [] };
   // Timeouts of a minute or more wait until the test fires them.
   const timers = {
@@ -379,12 +379,18 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
       },
       PIECE_MARKER: '.rinne-piece.json', SevenZipError: class SevenZipError extends Error {},
       markerMatches: async (_root, piece) => disk.existsSync(win.join(root, 'runtime', piece.target, '.rinne-piece.json')),
-      installApp: async () => { const error = h.appError; h.appError = null; if (error) throw error; }, installArchive: install,
+      installApp: async () => {
+        const error = h.appError;
+        h.appError = null;
+        if (error) throw error;
+        disk.writeFileSync(win.join(root, 'runtime', 'app', 'rinne-app.json'),
+          disk.readFileSync(win.join('G:\\FlowResources', 'rinne-app', 'rinne-app.json')));
+      }, installArchive: install,
       installFiles: install, extractTarMembers: impossible,
     },
   });
   h.Controller = controllerModule.FirstRunController;
-  h.controller = new h.Controller(userData, () => ({ webContents: sender, isDestroyed: () => false }),
+  h.makeController = () => new h.Controller(userData, () => ({ webContents: sender, isDestroyed: () => false }),
     (config, ready, missing, diary) => {
       h.keyAtWake = keyStore.read();
       h.wakeCalls.push(config);
@@ -392,7 +398,9 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
       h.ready = ready;
       h.diaryWaiting = diary;
       if (autoReady) ready();
-    }, () => { h.meetCalls += 1; }, async () => {}, () => { h.diaryShown = (h.diaryShown ?? 0) + 1; return true; });
+    }, () => { h.meetCalls += 1; }, async () => {}, () => { h.diaryShown = (h.diaryShown ?? 0) + 1; return true; },
+    (target) => h.importRestarts.push(target));
+  h.controller = h.makeController();
   // Most tests are about a user who has already answered "no older version".
   h.controller.legacySettled = !askOldVersion;
   h.invoke = (action, value, allowed = true) => handlers.get(`rinne-first-run:${action}`)({ sender: allowed ? sender : {} }, value);
@@ -628,21 +636,22 @@ const finishStart = async (h) => {
   await until(() => h.children.length === 1);
   h.children[0].emit('close', 0);
   await until(() => h.controller.job === null);
-  assert.equal(h.state().phase, 'ready');
+  assert.equal(h.controller.state.phase, 'ready');
 };
 
-test('an update that only puts a new program in stays marked as one through ready', async () => {
+test('an update that only puts a new program in stays marked until chat opens', async () => {
   const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
   newVersion(h);
   await h.controller.start(true);
   assert.equal(h.state().updating, true);
   assert.equal(h.state().repairing, true);
   await finishStart(h);
-  assert.equal(h.state().updating, true, 'the button the update ends with is still followed');
-  assert.equal(h.state().repairing, false);
+  await until(() => h.meetCalls === 1);
+  assert.equal(h.controller.state.updating, false);
+  assert.equal(h.controller.state.repairing, false);
   // A part reported lost afterwards is an ordinary repair.
   h.missing('outfit-mp-summer-uniform');
-  await until(() => h.state().repairing === true);
+  await until(() => h.state()?.repairing === true);
   assert.equal(h.state().updating, false);
   await until(() => h.children.length === 2);
   h.children[1].emit('close', 0);
@@ -679,8 +688,69 @@ test('an update stopped by a held file says so, and can be retried', async () =>
   assert.match(firstRunLog(h), /download stopped: EBUSY: resource busy or locked, rename 'app' -> 'app\.previous'/);
   assert.equal((await h.invoke('retry')).ok, true);
   await finishStart(h);
-  assert.equal(h.state().updating, true);
-  assert.equal(h.state().error, null);
+  await until(() => h.meetCalls === 1);
+  assert.equal(h.controller.state.updating, false);
+  assert.equal(h.controller.state.error, null);
+});
+
+test('updates ask about legacy import for missing or false legacySettled, even after closing', async () => {
+  for (const settled of [undefined, false]) {
+    const h = controllerFixture({ existingConfig: true, storedKey: false, askOldVersion: true });
+    const state = win.join(userData, 'rinne-first-run.json');
+    h.storage.writeJson(state, { ...h.storage.loadState(userData), legacySettled: settled });
+    newVersion(h);
+    await h.controller.start(true);
+    await until(() => h.state().legacy?.updatePrompt && h.controller.job === null);
+    assert.equal(h.wakeCalls.length, 0);
+    assert.equal((await h.invoke('pick-folder')).ok, false);
+    assert.equal((await h.invoke('save-key', secret)).ok, false);
+    assert.equal(h.storage.loadState(userData).updatePending, true);
+    h.controller.stop();
+    h.controller = h.makeController();
+    assert.equal(await h.controller.needsRepair(), true, 'backend files were already updated');
+    await h.controller.start(true);
+    await until(() => h.state().legacy?.updatePrompt && h.controller.job === null);
+    assert.equal((await h.invoke('legacy', 'skip')).ok, true);
+    await finishStart(h);
+    await until(() => h.meetCalls === 1);
+    assert.equal(h.storage.loadState(userData).legacySettled, true);
+    assert.equal(await h.controller.needsRepair(), false);
+  }
+});
+
+test('a settled updated user goes directly to chat; a fresh setup still waits for Meet', async () => {
+  const update = controllerFixture({ existingConfig: true, storedKey: false, askOldVersion: true });
+  update.storage.writeJson(win.join(userData, 'rinne-first-run.json'), {
+    ...update.storage.loadState(userData), legacySettled: true,
+  });
+  newVersion(update);
+  await update.controller.start(true);
+  await finishStart(update);
+  await until(() => update.meetCalls === 1);
+  assert.equal(update.updates.some((state) => state.legacy?.updatePrompt), false);
+  const fresh = controllerFixture({ storedKey: false, askOldVersion: true });
+  await fresh.controller.start();
+  await until(() => fresh.state().phase === 'legacy' && fresh.controller.job === null);
+  assert.equal(fresh.state().legacy.updatePrompt, false);
+  await fresh.invoke('legacy', 'skip');
+  await until(() => fresh.state().phase === 'awaiting-key');
+  assert.equal(fresh.meetCalls, 0);
+  await fresh.invoke('save-key', secret);
+  await finishStart(fresh);
+  assert.equal(fresh.meetCalls, 0);
+  assert.equal((await fresh.invoke('meet')).ok, true);
+  assert.equal(fresh.meetCalls, 1);
+});
+
+test('accepting the update question hands off to the Settings restart path', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false, askOldVersion: true });
+  newVersion(h);
+  await h.controller.start(true);
+  await until(() => h.state().legacy?.updatePrompt && h.controller.job === null);
+  assert.equal((await h.invoke('legacy', 'restart-import')).ok, true);
+  assert.deepEqual(h.importRestarts, [root]);
+  assert.equal(h.wakeCalls.length, 0);
+  assert.equal(h.dialogs, 0);
 });
 
 test('only the codes for a held file are reworded', () => {

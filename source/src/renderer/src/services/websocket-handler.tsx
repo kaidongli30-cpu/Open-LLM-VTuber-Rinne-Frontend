@@ -257,7 +257,8 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
           toaster.create({
             id: `diary-missing-${typeof message.memory_day === 'string' ? message.memory_day : 'unknown'}`,
             title: date ? t('notification.diaryMissing', { date: t('notification.diaryMissingDate', date) }) : message.message,
-            description: t('notification.diaryMissingDetail'),
+            description: t(message.reason === 'missing_deepseek_key'
+              ? 'notification.diaryMissingDeepSeekKey' : 'notification.diaryMissingDetail'),
             type: 'error',
             duration: Infinity,
             meta: { source: 'daily-child-events', petClickable: true, closable: true, diaryMissing: true },

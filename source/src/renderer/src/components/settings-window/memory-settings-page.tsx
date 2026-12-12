@@ -10,6 +10,7 @@ import {
   FilesCard, FolderLine, Notice, dayLabel, desktopFiles, filesErrorText, problemText, quietButton, smallButton,
 } from './files-settings-shared';
 import { Layer2Section } from './layer2-section';
+import { LegacyImportCard } from './legacy-import-card';
 import { scrollSettingsToTop } from './settings-window-state';
 import type { SettingsPage } from './settings-pages';
 
@@ -258,6 +259,7 @@ export function MemorySettingsPage({ active, onNavigate }: { active: boolean; on
   const general = day ? store.memoryErrors[day]?.general : undefined;
   return (
     <Stack gap="14px" data-memory-page="true">
+      <LegacyImportCard compact />
       <ModelsPointer onNavigate={onNavigate} />
       <FolderLine title={t('settings.memory.folderTitle')} path={snapshot?.root ?? ''} openLabel={t('settings.files.openFolder')} />
       {store.memoryProblem && <Notice tone="warn" role="alert">{problemText(t, store.memoryProblem)}</Notice>}

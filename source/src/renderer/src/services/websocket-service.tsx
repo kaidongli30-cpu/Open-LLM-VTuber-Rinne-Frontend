@@ -91,6 +91,7 @@ export interface MessageEvent {
   memory_day?: string;
   /** Memory reminder kind, e.g. "diary_missing" (MON-134). */
   code?: string;
+  reason?: string;
   sticky?: boolean;
   members?: string[];
   is_owner?: boolean;

@@ -38,8 +38,8 @@ nsis:
   artifactName: ${name}-${version}-setup.${ext}
   # The name people see (desktop, start menu, installed apps). productName and the exe name stay: the install
   # folder, the user data folder, updates and the running-app check all go by them.
-  shortcutName: RinneEden
-  uninstallDisplayName: RinneEden
+  shortcutName: "Rinne's Eden"
+  uninstallDisplayName: "Rinne's Eden"
   createDesktopShortcut: always
   differentialPackage: false
 mac:

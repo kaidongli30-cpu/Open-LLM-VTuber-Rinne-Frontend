@@ -1,3 +1,9 @@
+; The window captions use the visible name without changing the install identity.
+!macro customHeader
+  Caption "${UNINSTALL_DISPLAY_NAME}"
+  UninstallCaption "${UNINSTALL_DISPLAY_NAME}"
+!macroend
+
 !macro customInstallMode
   !ifndef BUILD_UNINSTALLER
     !echo "RINNE_NSIS_CURRENT_USER_MODE"

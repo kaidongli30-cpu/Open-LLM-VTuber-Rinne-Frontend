@@ -125,7 +125,7 @@
       "back": "‹ Back",
       "generalDescription": "Interface and companionship",
       "generalAdvanced": "General · Advanced",
-      "generalAdvancedDescription": "Backend addresses, image compression, maximum image width, and developer options",
+      "generalAdvancedDescription": "Import from an older version, backend addresses, image compression, maximum image width, and developer options",
       "saving": "Saving…"
     },
     "appearance": {
@@ -398,6 +398,7 @@
       "viewLicense": "View License"
     },
     "memory": {
+      "legacyImportDescription": "Used an older version of Rinne? You can bring over your old chats, diaries and memories.",
       "description": "The memories Rinne sorts out each day: personal background and events. Changes take effect after you press Save at the bottom.",
       "folderTitle": "Memory folder",
       "diaryTitle": "This day's diary",
@@ -618,7 +619,8 @@
     "historyDeleteFail": "Failed to delete history",
     "diaryMissing": "Yesterday's diary hasn't been written; Rinne has no memory of {{date}} for now",
     "diaryMissingDate": "{{month}}/{{day}}",
-    "diaryMissingDetail": "The diary could not be written. See the backend log for details."
+    "diaryMissingDetail": "The diary could not be written. See the backend log for details.",
+    "diaryMissingDeepSeekKey": "The diary wasn't written: add a DeepSeek API key first"
   },
   "error": {
     "cameraApiNotSupported": "Camera API is not supported on this device",

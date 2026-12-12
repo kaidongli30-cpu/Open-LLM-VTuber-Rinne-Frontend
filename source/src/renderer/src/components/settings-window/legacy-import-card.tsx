@@ -13,7 +13,7 @@ const buttonStyle = {
  * Settings → General → Advanced: bring an older installation into this one.
  * The client restarts and the import runs before Rinne starts (MON-276).
  */
-export function LegacyImportCard() {
+export function LegacyImportCard({ compact = false }: { compact?: boolean } = {}) {
   const { t } = useTranslation();
   const api = window.api?.rinneImport;
   const [available, setAvailable] = useState(false);
@@ -27,23 +27,34 @@ export function LegacyImportCard() {
     return () => { cancelled = true; };
   }, [api]);
 
-  if (!api || !available) return null;
+  if (!compact && !available) return null;
   const start = async () => {
     setStarting(true);
     setFailed(false);
     try {
-      if (!(await api.start()).ok) { setFailed(true); setStarting(false); }
+      if (!(await api?.start())?.ok) { setFailed(true); setStarting(false); }
     } catch {
       setFailed(true);
       setStarting(false);
     }
   };
 
+  const openButton = !confirming && (
+    <Button type="button" {...buttonStyle} h={compact ? '32px' : buttonStyle.h} disabled={!available}
+      onClick={() => setConfirming(true)} data-legacy-import-open="true">{t('settings.general.legacyImportButton')}</Button>
+  );
   return (
     <SettingsCard>
-      <SettingsRow labelKey="settings.general.legacyImport" descriptionKey="settings.general.legacyImportDescription">
-        {!confirming && <Button type="button" {...buttonStyle} onClick={() => setConfirming(true)} data-legacy-import-open="true">{t('settings.general.legacyImportButton')}</Button>}
-      </SettingsRow>
+      {compact ? (
+        <Flex gap="12px" align="center" justify="space-between" wrap="wrap" py="6px">
+          <Text fontSize="13px" color="rinne.muted">{t('settings.memory.legacyImportDescription')}</Text>
+          {openButton}
+        </Flex>
+      ) : (
+        <SettingsRow labelKey="settings.general.legacyImport" descriptionKey="settings.general.legacyImportDescription">
+          {openButton}
+        </SettingsRow>
+      )}
       {confirming && (
         <Stack gap="10px" pb="14px">
           <Text fontSize="13px" lineHeight="1.6" color="rinne.ink">{t('settings.general.legacyImportConfirm')}</Text>

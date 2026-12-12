@@ -26,6 +26,8 @@ export type LegacyError = 'no_space' | 'file_in_use' | 'not_old_folder' | 'data_
 export interface FirstRunLegacy {
   /** Started from Settings: the current data is moved aside before importing. */
   replacing: boolean;
+  /** An update asks before restarting into the regular replacement flow. */
+  updatePrompt?: boolean;
   step: 'choose' | 'checking' | 'found' | 'copying' | 'done';
   folder: string | null;
   summary: LegacySummary | null;
@@ -35,7 +37,7 @@ export interface FirstRunLegacy {
   /** Where the current data is when it could not be moved back (error 'restore_failed'). */
   keptAt?: string | null;
 }
-export type LegacyAction = 'choose' | 'check' | 'import' | 'import-recent' | 'skip';
+export type LegacyAction = 'choose' | 'check' | 'import' | 'import-recent' | 'restart-import' | 'skip';
 /** Rinne waits until a diary is checked in the small window (MON-276). */
 export interface FirstRunDiary { index: number | null; total: number | null }
 /** Piece ids come from the validated manifest; app/bge also name grouped activities. */

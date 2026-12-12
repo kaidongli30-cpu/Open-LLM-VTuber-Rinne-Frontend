@@ -338,19 +338,23 @@ function canImportOlderVersion(sender: Electron.WebContents): boolean {
   return launcher?.getState().backend !== "attached" && FirstRunController.ownsLaunch(userData, launch);
 }
 
+function restartForOldVersionImport(userData: string, root: string): void {
+  // The next start shows the import before anything runs from this data.
+  writeImportRequest(userData, { root, movedTo: null });
+  rmSync(join(userData, "rinne-launch.json"), { force: true });
+  setImmediate(() => {
+    app.relaunch();
+    app.quit();
+  });
+}
+
 function registerOldVersionImportIpc(): void {
   ipcMain.handle("rinne-legacy-import:available", (event) => canImportOlderVersion(event.sender));
   ipcMain.handle("rinne-legacy-import:start", (event) => {
     const userData = app.getPath("userData");
     const state = loadState(userData);
     if (!state || !canImportOlderVersion(event.sender)) return { ok: false };
-    // The next start shows the import before anything runs from this data.
-    writeImportRequest(userData, { root: state.root, movedTo: null });
-    rmSync(join(userData, "rinne-launch.json"), { force: true });
-    setImmediate(() => {
-      app.relaunch();
-      app.quit();
-    });
+    restartForOldVersionImport(userData, state.root);
     return { ok: true };
   });
 }
@@ -408,7 +412,8 @@ async function startPrimaryApplication(): Promise<void> {
         if (!rinneLegacyIpc) throw new Error('portrait handlers unavailable');
         await rinneLegacyIpc.refreshForFirstRun();
       },
-      () => launcher?.focusWindow() ?? false);
+      () => launcher?.focusWindow() ?? false,
+      (root) => restartForOldVersionImport(userDataDir, root));
     if (!configPath || await firstRun.needsRepair()) {
       startMainWindow();
       void firstRun.start(Boolean(configPath));

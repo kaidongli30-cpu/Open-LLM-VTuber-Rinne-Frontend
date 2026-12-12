@@ -663,6 +663,7 @@ test('memory page: a backend snapshot with a summary still shows only the diary,
     './settings-window-state': { scrollSettingsToTop: () => {} },
   };
   modules['./files-settings-shared'] = compile(components + 'files-settings-shared.tsx', modules);
+  modules['./legacy-import-card'] = { LegacyImportCard: 'legacy-import' };
   modules['./layer2-section'] = compile(components + 'layer2-section.tsx', modules);
   const { MemorySettingsPage } = compile(components + 'memory-settings-page.tsx', modules);
   function* walk(node) {
@@ -681,4 +682,15 @@ test('memory page: a backend snapshot with a summary still shows only the diary,
   assert.ok(rendered.some((p) => p['data-memory-diary'] === '2026-11-09'));
   assert.ok(rendered.some((p) => p['data-event-file'] === '散步.txt'));
   assert.ok(rendered.some((p) => p.children === '喜欢安静的早晨' || p['data-layer2-view']));
+  assert.ok(rendered.some((p) => p.compact === true));
+
+  // The first real entry is compared to itself by the server, so it must
+  // still show the full text when every row is marked "same".
+  f.store.memory.layer2.beforeDate = '';
+  const first = [...walk(MemorySettingsPage({ active: true }))];
+  assert.ok(first.some((p) => p['data-layer2-view'] === 'all'));
+  assert.ok(first.some((p) => p.children === '喜欢安静的早晨' || p.value === '喜欢安静的早晨'));
+  assert.ok(first.some((p) => p.children === 'settings.memory.layer2.firstOne'));
+  assert.equal(first.some((p) => p.children === 'settings.memory.layer2.noChanges'), false);
+  assert.equal(first.some((p) => p['data-layer2-toggle']), false);
 });

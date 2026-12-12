@@ -99,7 +99,7 @@ function ClauseSpans({ spans }: { spans: Layer2DiffSpan[] }) {
 export function Layer2Section({ day }: { day: string }) {
   const store = useClientFiles();
   const { t } = useTranslation();
-  const [showAll, setShowAll] = useState(false);
+  const [showAllCompared, setShowAll] = useState(false);
   // The full view starts with every part folded to its heading; these are the
   // parts opened by clicking their heading.
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
@@ -110,6 +110,8 @@ export function Layer2Section({ day }: { day: string }) {
   const sticky = useRef(new Set<string>());
   useEffect(() => { setShowAll(false); setOpened(new Set()); setActivePairKey(null); sticky.current = new Set(); }, [day]);
   const view = store.memory?.layer2;
+  const hasPrevious = Boolean(view?.beforeDate);
+  const showAll = !hasPrevious || showAllCompared;
   const sourceBlocks = view?.blocks;
   const displayBlocks = useMemo(() => sourceBlocks?.map(layer2DisplayRows) ?? [], [sourceBlocks]);
   if (!view) return null;
@@ -310,7 +312,7 @@ export function Layer2Section({ day }: { day: string }) {
   const actions = view.state !== 'missing' && view.blocks.length > 0 ? (
     <>
       {changed && <Button type="button" {...quietButton} disabled={store.saving} onClick={() => store.resetLayer2()}>{t('settings.memory.undoAll')}</Button>}
-      {toggleButton('top')}
+      {hasPrevious && toggleButton('top')}
     </>
   ) : undefined;
   return (
@@ -321,13 +323,13 @@ export function Layer2Section({ day }: { day: string }) {
           {view.state === 'running' && <Notice tone="warn">{t('settings.memory.layer2.running')}</Notice>}
           {view.state === 'ok' && !view.isCurrent && <Notice>{t('settings.memory.layer2.onlyLatest')}</Notice>}
           {view.editable && !linesMatch && <Notice tone="warn">{t('settings.memory.layer2.readOnlyFormat')}</Notice>}
-          {blocks.length === 0 && <Notice>{t('settings.memory.layer2.noChanges')}</Notice>}
+          {hasPrevious && blocks.length === 0 && <Notice>{t('settings.memory.layer2.noChanges')}</Notice>}
           {blocks.map((block) => {
             const id = `${block.blockIndex}-${block.title}`;
             // The full view lists the parts by heading, and a click on a heading
             // shows or hides everything under it. Text before the first heading
             // has no heading to click, so it is always shown.
-            const folding = showAll && block.title !== '';
+            const folding = showAll && hasPrevious && block.title !== '';
             const open = !folding || opened.has(id);
             const marks = folding
               ? layer2BlockMarks(view.blocks[block.blockIndex], block.blockIndex, rowEdits, newRows, block.displayRows) : null;
@@ -360,7 +362,7 @@ export function Layer2Section({ day }: { day: string }) {
               </Box>
             );
           })}
-          {showAll && blocks.length > 0 && <Flex justify="flex-end">{toggleButton('bottom')}</Flex>}
+          {hasPrevious && showAll && blocks.length > 0 && <Flex justify="flex-end">{toggleButton('bottom')}</Flex>}
         </Stack>
       )}
       {error && <Box mt="10px"><Notice tone="error" role="alert">{filesErrorText(t, error)}</Notice></Box>}

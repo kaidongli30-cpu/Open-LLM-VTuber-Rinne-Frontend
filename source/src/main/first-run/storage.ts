@@ -9,6 +9,8 @@ export interface InstallState {
   progress?: { done: number; total: number; speed: number; eta: number | null };
   /** The question about an older version was answered. */
   legacySettled?: boolean;
+  /** An update has started and has yet to open the chat. */
+  updatePending?: boolean;
 }
 export function writeJson(path: string, value: unknown): void {
   writeFileSync(`${path}.tmp`, JSON.stringify(value, null, 2), 'utf8');
