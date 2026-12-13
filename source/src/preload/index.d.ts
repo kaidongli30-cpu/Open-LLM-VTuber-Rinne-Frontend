@@ -8,7 +8,7 @@ declare global {
       rinneFirstRun: RinneFirstRunApi;
       getAppVersion: () => Promise<string>;
       onSupportDeveloper?: (callback: () => void) => () => void;
-      shouldShowSmartAppControlNotice?: () => Promise<boolean>;
+      getSmartAppControlNotice?: () => Promise<import('../shared/smart-app-control').SmartAppControlState>;
       dismissSmartAppControlNotice?: () => void;
       setIgnoreMouseEvents: (ignore: boolean) => void;
       toggleForceIgnoreMouse: () => void;

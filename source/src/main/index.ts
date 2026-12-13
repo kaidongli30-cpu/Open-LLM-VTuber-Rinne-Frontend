@@ -21,7 +21,8 @@ import { selectEntryState } from './first-run/entry-state';
 import { loadState } from './first-run/storage';
 import { writeImportRequest } from './first-run/legacy';
 import { installQuietWindows } from './test-quiet-windows';
-import { readSmartAppControlState, smartAppControlWarns } from './smart-app-control';
+import { readSmartAppControlState } from './smart-app-control';
+import { createSmartAppControlStartupNotice } from './smart-app-control-startup';
 import { startReleaseChecks } from "./release-update";
 
 installQuietWindows();
@@ -368,18 +369,16 @@ function registerOldVersionImportIpc(): void {
 async function startPrimaryApplication(): Promise<void> {
   registerLauncherIpc(() => launcher);
   registerOldVersionImportIpc();
-  const smartAppControl = readSmartAppControlState();
-  let smartAppControlNoticeDismissed = false;
-  ipcMain.handle('smart-app-control:startup-notice', async (event) => {
-    if (windowManager?.getWindow()?.webContents !== event.sender) return false;
-    const state = await smartAppControl;
-    return !smartAppControlNoticeDismissed && smartAppControlWarns(state);
+  const userDataDir = app.getPath("userData");
+  const notice = createSmartAppControlStartupNotice(readSmartAppControlState(), userDataDir);
+  ipcMain.handle('smart-app-control:startup-notice', (event) => {
+    return windowManager?.getWindow()?.webContents === event.sender ? notice.state() : 0;
   });
   ipcMain.on('smart-app-control:dismiss', (event) => {
-    if (windowManager?.getWindow()?.webContents === event.sender) smartAppControlNoticeDismissed = true;
+    if (windowManager?.getWindow()?.webContents !== event.sender) return;
+    void notice.dismiss().catch(() => console.warn('Unable to save Smart App Control notice settings'));
   });
   ipcMain.on('rinne-first-run:mode-sync', (event) => { event.returnValue = firstRun?.active === true; });
-  const userDataDir = app.getPath("userData");
   const configPath = findLaunchConfig({
     env: process.env,
     executablePath: process.execPath,

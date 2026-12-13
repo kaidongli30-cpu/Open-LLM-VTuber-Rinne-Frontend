@@ -1,6 +1,6 @@
 import { app, dialog, shell } from 'electron';
-import { readSmartAppControlState, type SmartAppControlState } from './smart-app-control';
-import { smartAppControlNotice } from '../shared/smart-app-control';
+import { readSmartAppControlState } from './smart-app-control';
+import { smartAppControlNotice, type SmartAppControlState } from '../shared/smart-app-control';
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -154,8 +154,8 @@ export function compareVersions(a: string, b: string): number | null {
 }
 
 /** found, ready: the two questions; failed, mismatch, notstarted: the three ways an update can end without installing. */
-export type DialogKind = 'found' | 'ready' | 'failed' | 'mismatch' | 'notstarted';
-export interface DialogText { title: string; message: string; buttons: [string, string] }
+export type DialogKind = 'found' | 'ready' | 'failed' | 'mismatch' | 'notstarted' | 'smart-app-control';
+export interface DialogText { title: string; message: string; buttons: [string] | [string, string] }
 
 /**
  * `language` is the dialog language; notes are used only in their own language. English notes are followed by a
@@ -166,6 +166,11 @@ export function dialogText(
   language: 'zh' | 'en',
   values: { version: string; sizeMb: number; notes?: string },
 ): DialogText {
+  if (kind === 'smart-app-control') return {
+    title: language === 'zh' ? '智能应用控制' : 'Smart App Control',
+    message: smartAppControlNotice[language],
+    buttons: [language === 'zh' ? '确定' : 'OK'],
+  };
   const notes = values.notes ? (language === 'zh' ? values.notes : `${values.notes} `) : '';
   if (language === 'zh') {
     switch (kind) {
@@ -519,7 +524,7 @@ export class ReleaseUpdater {
     if (!downloaded) {
       const pressed = await this.ask('found', feed);
       if (pressed === 0 || this.stopped) { this.snoozed.add(feed.version); this.log('dialog', `found: later (${feed.version})`); return; }
-      if (await this.blockForSmartAppControl() || this.stopped) return;
+      if (await this.blockForSmartAppControl(feed, 'download') || this.stopped) return;
       this.log('dialog', `found: update (${feed.version})`);
       downloaded = await this.download(feed, installer);
       if (!downloaded) return;
@@ -528,21 +533,16 @@ export class ReleaseUpdater {
     }
     const pressed = await this.ask('ready', feed);
     if (pressed === 0 || this.stopped) { this.snoozed.add(feed.version); this.log('dialog', `ready: later (${feed.version})`); return; }
-    if (await this.blockForSmartAppControl() || this.stopped) return;
+    if (await this.blockForSmartAppControl(feed, 'install') || this.stopped) return;
     this.log('dialog', `ready: install now (${feed.version})`);
     await this.install(feed, installer, dir);
   }
 
-  private async blockForSmartAppControl(): Promise<boolean> {
-    if (await this.deps.readSmartAppControl?.() !== 1) return false;
-    if (!this.stopped) {
-      await this.deps.showMessage({
-        type: 'warning',
-        message: smartAppControlNotice[this.language],
-        buttons: [this.language === 'zh' ? '确定' : 'OK'],
-        noLink: true,
-      });
-    }
+  private async blockForSmartAppControl(feed: UpdateFeed, action: 'download' | 'install'): Promise<boolean> {
+    const state = await this.deps.readSmartAppControl?.();
+    if (state !== 1) return false;
+    this.log('policy', 'Smart App Control state=' + state + '; blocked ' + action + ' (' + feed.version + ')');
+    if (!this.stopped) await this.ask('smart-app-control', feed);
     return true;
   }
 
@@ -620,7 +620,7 @@ export class ReleaseUpdater {
     let pressed: number;
     if (this.test) {
       const answer = this.test.answers.shift();
-      pressed = answer !== undefined && SECOND_BUTTON_ANSWERS.has(answer) ? 1 : 0;
+      pressed = text.buttons.length === 2 && answer !== undefined && SECOND_BUTTON_ANSWERS.has(answer) ? 1 : 0;
       this.log('dialog', `${kind}: test answer ${answer ?? 'none (first button)'}`);
     } else {
       pressed = await this.deps.showMessage({

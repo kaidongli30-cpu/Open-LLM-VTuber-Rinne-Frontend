@@ -1,19 +1,13 @@
 import { execFile } from 'node:child_process';
 import { basename, win32 } from 'node:path';
+import type { SmartAppControlState } from '../shared/smart-app-control';
 
 const policy = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy';
 const valueName = 'VerifiedAndReputablePolicyState';
-const warnInEvaluationMode = false;
-
-export type SmartAppControlState = 0 | 1 | 2;
 
 export function parseSmartAppControlState(stdout: string): SmartAppControlState {
   const match = /^\s*VerifiedAndReputablePolicyState[ \t]+REG_DWORD[ \t]+0x([012])[ \t]*\r?$/mi.exec(stdout);
   return match?.[1] === '1' ? 1 : match?.[1] === '2' ? 2 : 0;
-}
-
-export function smartAppControlWarns(state: SmartAppControlState): boolean {
-  return state === 1 || (warnInEvaluationMode && state === 2);
 }
 
 function queryPolicy(executable: string): Promise<string> {

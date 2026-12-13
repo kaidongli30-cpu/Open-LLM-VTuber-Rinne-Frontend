@@ -3,7 +3,7 @@ interface Window {
     rinneFirstRun: import('../../shared/first-run').RinneFirstRunApi;
     getAppVersion: () => Promise<string>;
     onSupportDeveloper?: (callback: () => void) => () => void;
-    shouldShowSmartAppControlNotice?: () => Promise<boolean>;
+    getSmartAppControlNotice?: () => Promise<import('../../shared/smart-app-control').SmartAppControlState>;
     dismissSmartAppControlNotice?: () => void;
     setIgnoreMouseEvents: (ignore: boolean) => void;
     showContextMenu?: () => void;

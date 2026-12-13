@@ -1644,4 +1644,43 @@ test('accepting an update with Smart App Control on warns before any installer d
   assert.equal(fs.existsSync(w.installerPath), false);
   assert.equal(w.dialogs.length, 2);
   assert.match(w.dialogs[1].message, /智能应用控制.*选「关」/u);
+  assert.match(w.log(), /policy Smart App Control state=1; blocked download \(3\.0\.1\)/u);
+});
+
+test('a verified cached installer is blocked with scripted answers and a logged Smart App Control state', async (t) => {
+  const feed = goodFeed();
+  feed.installer.sources = [{ host: 'test', url: TEST_INSTALLER_URL }];
+  const w = await world(t, {
+    env: { RINNE_TEST_UPDATE_FEED: TEST_FEED_URL, RINNE_TEST_UPDATE_ANSWERS: 'install,ok' },
+    route: routeFor({ feed }),
+    readSmartAppControl: async () => 1,
+  });
+  await fsp.mkdir(w.updates, { recursive: true });
+  await fsp.writeFile(w.installerPath, INSTALLER.bytes);
+
+  w.start();
+  await w.fire();
+
+  assert.deepEqual(w.requests.map(({ url }) => url), [TEST_FEED_URL]);
+  assert.deepEqual(w.dialogs, [], 'the test answer dismisses the warning without a real dialog');
+  assert.equal(w.spawns.length, 0);
+  assert.equal(w.quits, 0);
+  assert.deepEqual(await fsp.readFile(w.installerPath), INSTALLER.bytes);
+  assert.match(w.log(), /policy Smart App Control state=1; blocked install \(3\.0\.1\)/u);
+  assert.match(w.log(), /dialog smart-app-control: test answer ok/u);
+});
+
+test('an evaluating Smart App Control policy allows both download and installation', async (t) => {
+  let reads = 0;
+  const w = await world(t, {
+    answers: [1, 1],
+    readSmartAppControl: async () => { reads += 1; return 2; },
+  });
+  w.start();
+  await w.fire();
+  assert.equal(reads, 2);
+  assert.deepEqual(w.titles(), ['凛祢有新版本', '新版本下载好了']);
+  assert.equal(w.spawns.length, 1);
+  assert.equal(w.quits, 1);
+  assert.doesNotMatch(w.log(), /policy Smart App Control/u);
 });

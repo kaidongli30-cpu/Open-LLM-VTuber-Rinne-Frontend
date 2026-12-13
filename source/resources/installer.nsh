@@ -96,7 +96,11 @@
     ${Else}
       StrCpy $R2 "${RINNE_SAC_INSTALL_EN}"
     ${EndIf}
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$R2" /SD IDOK
+    ${If} ${isUpdated}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$R2"
+    ${Else}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$R2" /SD IDOK
+    ${EndIf}
     SetErrorLevel 3
     Quit
   ${EndIf}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -26,7 +27,7 @@ const registryFile = 'src/main/smart-app-control.ts';
 const policy = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy';
 const valueName = 'VerifiedAndReputablePolicyState';
 
-test('Smart App Control reads a single 64-bit DWORD, and only state 1 warns', async () => {
+test('Smart App Control reads a single 64-bit DWORD', async () => {
   let value = 0;
   const state = load(registryFile, {
     'node:path': path,
@@ -45,7 +46,6 @@ test('Smart App Control reads a single 64-bit DWORD, and only state 1 warns', as
     value = expected;
     assert.equal(await state.readSmartAppControlState(), expected ?? 0);
   }
-  assert.deepEqual([0, 1, 2].map(state.smartAppControlWarns), [false, true, false]);
 });
 
 test('the test twin can inject the Smart App Control state without reading the registry', async () => {
@@ -124,4 +124,27 @@ test('the support page uses English strings and hides the entire scan area on im
   scan = getScan(SupportDeveloperPage());
   assert.equal(scan.props.hidden, true);
   assert.equal(scan.props.display, 'none');
+});
+
+test('evaluation is shown until dismissed, and the stored dismissal does not hide an enabled policy', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rinne-sac-settings-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const userData = path.join(root, 'user-data');
+  const storage = load('src/main/first-run/storage.ts', { electron: {}, 'node:fs': fs, 'node:path': path });
+  const { createSmartAppControlStartupNotice } = load('src/main/smart-app-control-startup.ts', {
+    'node:fs': fs, 'node:path': path, './first-run/storage': storage,
+  });
+  const start = (state) => createSmartAppControlStartupNotice(Promise.resolve(state), userData);
+  const first = start(2);
+  assert.equal(await first.state(), 2);
+  assert.equal(await start(2).state(), 2, 'closing the program before dismissing does not acknowledge the notice');
+  await first.dismiss();
+  assert.equal(await first.state(), 0);
+  assert.equal(await start(2).state(), 0, 'the user-data setting survives a new start');
+  const enabled = start(1);
+  assert.equal(await enabled.state(), 1);
+  await enabled.dismiss();
+  assert.equal(await enabled.state(), 0);
+  assert.equal(await start(1).state(), 1, 'enabled warns again on the next start');
+  assert.equal(await start(0).state(), 0);
 });

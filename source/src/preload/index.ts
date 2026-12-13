@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer, desktopCapturer } = electron;
 import { electronAPI } from "@electron-toolkit/preload";
 import { ConfigFile } from "../main/menu-manager";
 import type { FirstRunState, RinneFirstRunApi } from "../shared/first-run";
+import type { SmartAppControlState } from "../shared/smart-app-control";
 
 // This must be known before either exposing the API or touching backend URLs.
 const firstRunInitialMode = ipcRenderer.sendSync("rinne-first-run:mode-sync") === true;
@@ -45,7 +46,7 @@ const api = {
     ipcRenderer.on('support-developer', handler);
     return () => { ipcRenderer.removeListener('support-developer', handler); };
   },
-  shouldShowSmartAppControlNotice: (): Promise<boolean> => ipcRenderer.invoke('smart-app-control:startup-notice'),
+  getSmartAppControlNotice: (): Promise<SmartAppControlState> => ipcRenderer.invoke('smart-app-control:startup-notice'),
   dismissSmartAppControlNotice: () => ipcRenderer.send('smart-app-control:dismiss'),
   rinneFirstRun,
   getAppVersion: (): Promise<string> => ipcRenderer.invoke("get-app-version"),
