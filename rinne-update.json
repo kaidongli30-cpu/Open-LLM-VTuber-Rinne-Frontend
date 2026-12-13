@@ -1,20 +1,24 @@
 {
   "schema_version": 1,
-  "version": "3.0.3",
-  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.3",
+  "version": "3.0.4",
+  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.4",
   "installer": {
-    "name": "open-llm-vtuber-3.0.3-setup.exe",
-    "size": 420240550,
-    "sha256": "e614019e09e4c263172f04402921dc050b45904a7eaf840ca400d3d4551fe438",
+    "name": "open-llm-vtuber-3.0.4-setup.exe",
+    "size": 420378763,
+    "sha256": "82c18297072ae117f3423f9862c223ca1001837995de313079d6a177437f2326",
     "sources": [
       {
         "host": "modelscope",
-        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.3-setup.exe"
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.4-setup.exe"
       },
       {
         "host": "github",
-        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.3/open-llm-vtuber-3.0.3-setup.exe"
+        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.4/open-llm-vtuber-3.0.4-setup.exe"
       }
     ]
+  },
+  "notes": {
+    "zh": "设置和桌宠右键菜单新增「支持开发者」，安装和更新时增加 Windows 智能应用控制提示，并更新建议配置。个人背景里凛祢改过的句子，改回整句对照显示。",
+    "en": "Adds a Support the Developer page, Smart App Control notices, and updated system requirements. In Personal Background, Rinne’s edits are shown as whole-sentence comparisons again."
   }
 }
