@@ -280,192 +280,9 @@ export function layer2RowChanged(line: Layer2Line, edit: Layer2RowEdit | undefin
   return edit.text !== undefined && cleanLayer2Line(edit.text) !== cleanLayer2Line(line.text);
 }
 
-export interface Layer2DiffSpan { text: string; change: Layer2Line['change'] }
-interface Layer2Fragment { text: string; punctuation: boolean }
-
-export function layer2Fragments(text: string): Layer2Fragment[] {
-  return text.split(/((?:[，。、；：！？…—～“”‘’「」『』（）《》〈〉【】〔〕［］,;:!?()[\]"']|\.(?=\s|$))+)/u)
-    .map((part, index) => ({ text: part, punctuation: index % 2 === 1 }))
-    .filter((part) => part.text !== '');
-}
-
-interface Layer2DiffRun extends Layer2DiffSpan { content: string }
-
-/** Walks the longest common subsequence, keeping equal fragments first and preferring removals on ties. */
-function layer2DiffRuns(oldParts: Layer2Fragment[], newParts: Layer2Fragment[]): Layer2DiffRun[] {
-  const lengths = Array.from({ length: oldParts.length + 1 }, () => new Uint32Array(newParts.length + 1));
-  for (let old = oldParts.length - 1; old >= 0; old -= 1) {
-    for (let next = newParts.length - 1; next >= 0; next -= 1) {
-      lengths[old][next] = oldParts[old].text === newParts[next].text
-        ? 1 + lengths[old + 1][next + 1] : Math.max(lengths[old + 1][next], lengths[old][next + 1]);
-    }
-  }
-  const runs: Layer2DiffRun[] = [];
-  const append = (change: Layer2DiffRun['change'], text: string, punctuation: boolean) => {
-    const content = punctuation ? '' : text;
-    const previous = runs[runs.length - 1];
-    if (previous?.change === change) {
-      previous.text += text;
-      previous.content += content;
-    } else {
-      runs.push({ change, text, content });
-    }
-  };
-  let old = 0;
-  let next = 0;
-  while (old < oldParts.length || next < newParts.length) {
-    const left = oldParts[old];
-    const right = newParts[next];
-    if (left && right && left.text === right.text) {
-      append('same', left.text, left.punctuation || right.punctuation);
-      old += 1;
-      next += 1;
-    } else if (left && lengths[old + 1][next] === lengths[old][next]) {
-      append('removed', left.text, left.punctuation);
-      old += 1;
-    } else {
-      append('added', right.text, right.punctuation);
-      next += 1;
-    }
-  }
-  return runs;
-}
-
-export function layer2ClauseDiff(oldText: string, newText: string): Layer2DiffSpan[] {
-  return layer2DiffRuns(layer2Fragments(oldText), layer2Fragments(newText))
-    .map(({ change, text }) => ({ change, text }));
-}
-
-function commonCharacterCount(oldText: string, newText: string) {
-  const right = Array.from(newText);
-  const lengths = new Uint32Array(right.length + 1);
-  for (const character of oldText) {
-    let diagonal = 0;
-    right.forEach((other, index) => {
-      const above = lengths[index + 1];
-      lengths[index + 1] = character === other ? diagonal + 1 : Math.max(above, lengths[index]);
-      diagonal = above;
-    });
-  }
-  return lengths[right.length];
-}
-
-function layer2Comparison(oldParts: Layer2Fragment[], newParts: Layer2Fragment[]) {
-  if (oldParts.length > 400 || newParts.length > 400) return { similarity: 0, canPair: false, spans: [] };
-  const runs = layer2DiffRuns(oldParts, newParts);
-  const contentLength = (parts: Layer2Fragment[]) => parts.reduce((total, part) => (
-    total + (part.punctuation ? 0 : Array.from(part.text).length)
-  ), 0);
-  const oldLength = contentLength(oldParts);
-  const newLength = contentLength(newParts);
-  let unchanged = 0;
-  let nearby = 0;
-  runs.forEach((run, index) => {
-    if (run.change === 'same') unchanged += Array.from(run.content).length;
-    const next = runs[index + 1];
-    if (run.change === 'removed' && next?.change === 'added') {
-      nearby += commonCharacterCount(run.content, next.content);
-    }
-  });
-  const similarity = oldLength && newLength ? 2 * (unchanged + nearby) / (oldLength + newLength) : 0;
-  return {
-    similarity,
-    canPair: unchanged > 0 && similarity >= 0.5,
-    spans: runs.map(({ change, text }) => ({ change, text })),
-  };
-}
-
-export function compareLayer2Lines(oldText: string, newText: string) {
-  return layer2Comparison(layer2Fragments(oldText), layer2Fragments(newText));
-}
-
-interface Layer2DisplayLine { key: string; line: Layer2Line }
-export interface Layer2PairedRow extends Layer2DisplayLine {
-  pair: Layer2DisplayLine & { spans: Layer2DiffSpan[] };
-}
-export type Layer2DisplayRow = Layer2DisplayLine & { pair?: Layer2PairedRow['pair'] };
-
-function pairLayer2Run(removed: Layer2DisplayLine[], added: Layer2DisplayLine[]): Layer2DisplayRow[] {
-  const newParts = added.map(({ line }) => layer2Fragments(line.text));
-  const pairs = removed.map(({ line }) => {
-    const oldParts = layer2Fragments(line.text);
-    return newParts.map((parts) => layer2Comparison(oldParts, parts));
-  });
-  // totals[i][j] is the best sum attainable using only the remaining rows.
-  const totals = Array.from({ length: removed.length + 1 }, () => new Float64Array(added.length + 1));
-  for (let old = removed.length - 1; old >= 0; old -= 1) {
-    for (let next = added.length - 1; next >= 0; next -= 1) {
-      const pair = pairs[old][next];
-      const score = pair.canPair ? pair.similarity + totals[old + 1][next + 1] : 0;
-      totals[old][next] = Math.max(score, totals[old + 1][next], totals[old][next + 1]);
-    }
-  }
-
-  const unmatched: Layer2DisplayLine[] = [];
-  const newRows: Layer2DisplayRow[] = [...added];
-  let start = 0;
-  removed.forEach((row, old) => {
-    const best = totals[old][start];
-    // Visit the earliest old row first, then the earliest matching new row.
-    for (let next = start; next < added.length; next += 1) {
-      const pair = pairs[old][next];
-      const score = pair.similarity + totals[old + 1][next + 1];
-      if (pair.canPair && best - score <= Number.EPSILON * Math.max(1, best)) {
-        newRows[next] = { ...added[next], pair: { ...row, spans: pair.spans } };
-        start = next + 1;
-        return;
-      }
-    }
-    unmatched.push(row);
-  });
-  return [...unmatched, ...newRows];
-}
-
-/** Display rows keep the keys of the original backend rows. */
-export function layer2DisplayRows(block: Layer2Block, blockIndex: number): Layer2DisplayRow[] {
-  const source = block.lines.map((line, index) => ({ key: layer2RowKey(blockIndex, index), line }));
-  const rows: Layer2DisplayRow[] = [];
-  let start = 0;
-  while (start < source.length) {
-    let end = start + 1;
-    if (source[start].line.change !== 'same') {
-      while (end < source.length && source[end].line.change !== 'same') end += 1;
-    }
-    const run = source.slice(start, end);
-    const split = run.findIndex(({ line }) => line.change === 'added');
-    if (split > 0 && run.slice(split).every(({ line }) => line.change === 'added')) {
-      rows.push(...pairLayer2Run(run.slice(0, split), run.slice(split)));
-    } else {
-      rows.push(...run);
-    }
-    start = end;
-  }
-  return rows;
-}
-
-export type Layer2PairAction = { type: 'revert' | 'remove' | 'undo' } | { type: 'text'; text: string };
-
-export function layer2PairEdit(
-  row: Layer2PairedRow,
-  action: Layer2PairAction,
-  current?: Layer2RowEdit,
-): { key: string; edit: Layer2RowEdit | null } {
-  const key = row.key;
-  switch (action.type) {
-    case 'revert': return { key, edit: { text: row.pair.line.text } };
-    case 'remove': return { key, edit: { ...current, deleted: true } };
-    case 'undo': return { key, edit: null };
-    case 'text': {
-      const edit = { ...current, text: action.text };
-      const matchesNew = cleanLayer2Line(action.text) === cleanLayer2Line(row.line.text);
-      return { key, edit: matchesNew && !edit.deleted ? null : edit };
-    }
-  }
-}
-
 /**
  * What a folded heading in the full view tells about the part under it: how
- * many lines this version changed, added or took away, and whether it holds an
+ * many lines this version added and took away there, and whether it holds an
  * unsaved edit (an empty new line is not one: saving drops it).
  */
 export function layer2BlockMarks(
@@ -473,21 +290,18 @@ export function layer2BlockMarks(
   blockIndex: number,
   edits: Record<string, Layer2RowEdit>,
   newRows: Layer2NewRow[],
-  rows = layer2DisplayRows(block, blockIndex),
 ) {
-  let changed = 0;
   let added = 0;
   let removed = 0;
   let pending = false;
-  rows.forEach(({ key, line, pair }) => {
-    if (pair) changed += 1;
-    else if (line.change === 'added') added += 1;
-    else if (line.change === 'removed') removed += 1;
-    if (layer2RowChanged(line, edits[key])) pending = true;
+  block.lines.forEach((line, rowIndex) => {
+    if (line.change === 'added') added += 1;
+    if (line.change === 'removed') removed += 1;
+    if (layer2RowChanged(line, edits[layer2RowKey(blockIndex, rowIndex)])) pending = true;
   });
   const prefix = `${blockIndex}:`;
   if (newRows.some((row) => row.anchor.startsWith(prefix) && cleanLayer2Line(row.text) !== '')) pending = true;
-  return { changed, added, removed, pending };
+  return { added, removed, pending };
 }
 
 /**

@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Box, Button, Flex, Stack, Text, Textarea } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { useClientFiles } from '@/context/client-files-context';
 import {
-  cleanLayer2Line, layer2BlockEndKey, layer2BlockMarks, layer2ClauseDiff, layer2DisplayRows, layer2LinesMatch,
-  layer2NewRowsByAnchor, layer2PairEdit, layer2RowChanged, layer2RowKey,
-  type Layer2DiffSpan, type Layer2Line, type Layer2NewRow, type Layer2PairAction, type Layer2PairedRow, type Layer2RowEdit,
+  cleanLayer2Line, layer2BlockEndKey, layer2BlockMarks, layer2LinesMatch, layer2NewRowsByAnchor, layer2RowChanged, layer2RowKey,
+  type Layer2Line, type Layer2NewRow, type Layer2RowEdit,
 } from '@/utils/client-files-state';
 import { FilesCard, Notice, dayLabel, filesErrorText, quietButton, smallButton } from './files-settings-shared';
 
@@ -27,7 +26,6 @@ interface ShownRow {
   key: string;
   kind: 'base' | 'new';
   line?: Layer2Line;
-  pair?: Layer2PairedRow['pair'];
   edit?: Layer2RowEdit;
   row?: Layer2NewRow;
   /** The row whose new lines this row starts (base rows), or the new row's own anchor. */
@@ -43,12 +41,10 @@ function splitLines(value: string, pasted: boolean) {
   return { first: parts[0], rest: parts.slice(1).map((part) => (pasted ? part.replace(LIST_MARK, '') : part)) };
 }
 
-function RowField({ rowKey, value, placeholder, label, focus, disabled, onText, onBreak, onEmptyBackspace, onFocus, onBlur }: {
+function RowField({ rowKey, value, placeholder, label, focus, disabled, onText, onBreak, onEmptyBackspace }: {
   rowKey: string; value: string; placeholder?: string; label: string; focus: MutableRefObject<FocusRequest>;
   disabled: boolean; onText: (text: string) => void; onBreak: (first: string, rest: string[], typed: boolean) => void;
   onEmptyBackspace?: () => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   useLayoutEffect(() => {
@@ -65,7 +61,6 @@ function RowField({ rowKey, value, placeholder, label, focus, disabled, onText, 
       data-layer2-field={rowKey} style={growing} resize="none" minH="0" h="auto" p="0" border="0" borderRadius="0"
       bg="transparent" color="inherit" fontFamily="inherit" fontSize="14px" lineHeight="1.6" overflow="hidden"
       _focusVisible={{ outline: 'none', boxShadow: 'none' }} _placeholder={{ color: 'rinne.muted' }}
-      onFocus={onFocus} onBlur={onBlur}
       onChange={(event) => {
         const next = event.target.value;
         if (!/[\r\n]/.test(next)) { onText(next); return; }
@@ -82,18 +77,9 @@ function RowField({ rowKey, value, placeholder, label, focus, disabled, onText, 
   );
 }
 
-function Tag({ tone, children }: { tone: 'ok' | 'accent' | 'pink'; children: string }) {
-  return <Text as="span" fontSize="12px" fontWeight="normal" color={`rinne.${tone}`} flexShrink={0} whiteSpace="nowrap">{children}</Text>;
-}
-
-function ClauseSpans({ spans }: { spans: Layer2DiffSpan[] }) {
-  return <>{spans.map(({ change, text }, index) => {
-    if (change === 'same') return <span key={index}>{text}</span>;
-    const removed = change === 'removed';
-    return <Box key={index} as={removed ? 'del' : 'ins'} color={removed ? 'rinne.accent' : 'rinne.ok'}
-      bg={removed ? REMOVED_BG : ADDED_BG} textDecoration={removed ? 'line-through' : 'none'}
-      borderRadius="3px" px="2px">{text}</Box>;
-  })}</>;
+function Tag({ tone, children }: { tone: 'ok' | 'accent' | 'muted'; children: string }) {
+  const color = tone === 'ok' ? 'rinne.ok' : tone === 'accent' ? 'rinne.accent' : 'rinne.muted';
+  return <Text as="span" fontSize="12px" fontWeight="normal" color={color} flexShrink={0} whiteSpace="nowrap">{children}</Text>;
 }
 
 export function Layer2Section({ day }: { day: string }) {
@@ -103,17 +89,14 @@ export function Layer2Section({ day }: { day: string }) {
   // The full view starts with every part folded to its heading; these are the
   // parts opened by clicking their heading.
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
-  const [activePairKey, setActivePairKey] = useState<string | null>(null);
   const focus = useRef<FocusRequest>(null);
   // Rows stay listed in "只看变化" while it is open, even if an edit makes
   // them match the old text again, so a row never vanishes under the cursor.
   const sticky = useRef(new Set<string>());
-  useEffect(() => { setShowAll(false); setOpened(new Set()); setActivePairKey(null); sticky.current = new Set(); }, [day]);
+  useEffect(() => { setShowAll(false); setOpened(new Set()); sticky.current = new Set(); }, [day]);
   const view = store.memory?.layer2;
   const hasPrevious = Boolean(view?.beforeDate);
   const showAll = !hasPrevious || showAllCompared;
-  const sourceBlocks = view?.blocks;
-  const displayBlocks = useMemo(() => sourceBlocks?.map(layer2DisplayRows) ?? [], [sourceBlocks]);
   if (!view) return null;
   const draft = store.draftFor(day);
   const rowEdits = draft.layer2Rows ?? {};
@@ -125,7 +108,7 @@ export function Layer2Section({ day }: { day: string }) {
   const editable = canEdit && !store.saving;
   const changed = newRows.some((row) => cleanLayer2Line(row.text) !== '')
     || view.blocks.some((block, blockIndex) => block.lines.some((line, rowIndex) => layer2RowChanged(line, rowEdits[layer2RowKey(blockIndex, rowIndex)])));
-  const toggle = (value: boolean) => { sticky.current = new Set(); setOpened(new Set()); setActivePairKey(null); setShowAll(value); };
+  const toggle = (value: boolean) => { sticky.current = new Set(); setOpened(new Set()); setShowAll(value); };
   const flip = (id: string) => setOpened((current) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -137,9 +120,9 @@ export function Layer2Section({ day }: { day: string }) {
     const pushNew = (anchor: string) => {
       for (const row of groups.get(anchor) ?? []) rows.push({ key: row.id, kind: 'new', row, anchor });
     };
-    const displayRows = displayBlocks[blockIndex];
-    displayRows.forEach(({ line, key, pair }) => {
-      rows.push({ key, kind: 'base', line, pair, edit: rowEdits[key], anchor: key });
+    block.lines.forEach((line, rowIndex) => {
+      const key = layer2RowKey(blockIndex, rowIndex);
+      rows.push({ key, kind: 'base', line, edit: rowEdits[key], anchor: key });
       pushNew(key);
     });
     const endKey = layer2BlockEndKey(blockIndex);
@@ -150,7 +133,7 @@ export function Layer2Section({ day }: { day: string }) {
       if (shown) sticky.current.add(row.key);
       return shown;
     });
-    return { title: block.title, blockIndex, endKey, rows: visible, displayRows };
+    return { title: block.title, blockIndex, endKey, rows: visible, total: rows.length };
   }).filter((block) => showAll || block.rows.length > 0);
 
   // ------------------------------------------------------------ editing
@@ -165,16 +148,8 @@ export function Layer2Section({ day }: { day: string }) {
     const ids = store.insertLayer2Rows(endKey, [''], { atEnd: true });
     if (ids.length) focus.current = { key: ids[0], caret: 0 };
   };
-  const actOnPair = (row: Layer2PairedRow, action: Layer2PairAction, current?: Layer2RowEdit) => {
-    const { key, edit } = layer2PairEdit(row, action, current);
-    store.setLayer2Row(key, edit);
-  };
   const setBaseText = (row: ShownRow, text: string) => {
     const line = row.line!;
-    if (row.pair) {
-      actOnPair({ key: row.key, line, pair: row.pair }, { type: 'text', text }, row.edit);
-      return;
-    }
     const edit = { ...(row.edit ?? {}), text };
     if (line.change !== 'removed' && cleanLayer2Line(text) === cleanLayer2Line(line.text) && !edit.deleted) {
       store.setLayer2Row(row.key, null);
@@ -194,45 +169,32 @@ export function Layer2Section({ day }: { day: string }) {
 
   const renderRow = (row: ShownRow, blockTitle: string, blockRows: ShownRow[], index: number) => {
     const line = row.line;
-    const pair = row.pair && { key: row.key, line: line!, pair: row.pair };
     const isNew = row.kind === 'new';
     const removed = line?.change === 'removed';
+    const restored = removed && row.edit?.restored === true;
     const deleted = !removed && row.edit?.deleted === true;
-    const text = isNew ? row.row!.text : row.edit?.text ?? line!.text;
-    const rowChanged = !isNew && !removed && layer2RowChanged(line!, row.edit);
-    const restored = pair ? rowChanged && !deleted && cleanLayer2Line(text) === cleanLayer2Line(pair.pair.line.text)
-      : removed && row.edit?.restored === true;
     const struck = (removed && !restored) || deleted;
-    const edited = rowChanged && !deleted && !restored;
+    const edited = !isNew && !removed && !deleted && layer2RowChanged(line!, row.edit);
     const pending = isNew || restored || deleted || edited;
-    const tone = pair ? 'same' : struck ? 'removed' : isNew || line?.change === 'added' ? 'added' : 'same';
+    const tone = struck ? 'removed' : isNew || line?.change === 'added' ? 'added' : 'same';
     const colors = tone === 'added' ? { bg: ADDED_BG, color: 'rinne.ok' }
       : tone === 'removed' ? { bg: REMOVED_BG, color: 'rinne.accent' } : { bg: 'transparent', color: 'rinne.ink' };
-    const mark = pair ? t('settings.memory.layer2.changedMark') : struck ? '−' : isNew || line?.change === 'added' ? '+' : '·';
-    const canEnterPair = Boolean(pair && editable && !struck);
-    const fieldShown = pair ? canEnterPair && (activePairKey === row.key || focus.current?.key === row.key)
-      : canEdit && !struck;
-    const enterPair = () => {
-      focus.current = { key: row.key, caret: 'end' };
-      setActivePairKey(row.key);
-    };
+    const mark = struck ? '−' : isNew || line?.change === 'added' ? '+' : '·';
+    const text = isNew ? row.row!.text : row.edit?.text ?? line!.text;
+    const fieldShown = canEdit && !struck;
     const label = t('settings.memory.layer2.lineLabel', { title: blockTitle || t('settings.memory.layer2.title'), line: index + 1 });
     return (
       <Flex key={row.key} align="flex-start" gap="8px" px="10px" py="5px" borderRadius="rinne.control" {...colors}
-        borderLeft="3px solid" borderLeftColor={edited || restored || (pair && deleted) ? 'rinne.accent' : 'transparent'}
-        data-layer2-change={pair ? 'changed' : isNew ? 'new' : line!.change} data-layer2-row={row.key}
-        data-layer2-pair={pair?.pair.key}
+        borderLeft="3px solid" borderLeftColor={edited || restored ? 'rinne.accent' : 'transparent'}
+        data-layer2-change={isNew ? 'new' : line!.change} data-layer2-row={row.key}
         data-layer2-state={deleted ? 'deleted' : restored ? 'restored' : edited ? 'edited' : isNew ? 'new' : undefined}
-        _hover={!pair && editable && tone === 'same' ? { bg: 'rinne.panel' } : undefined}
+        _hover={editable && tone === 'same' ? { bg: 'rinne.panel' } : undefined}
         _focusWithin={fieldShown ? { bg: 'rinne.surface', outline: '1px solid', outlineColor: 'rinne.line' } : undefined}
         css={showAll ? { '& .layer2-actions': { opacity: 0 }, '&:hover .layer2-actions, &:focus-within .layer2-actions, & .layer2-actions[data-pending="true"]': { opacity: 1 } } : undefined}>
-        <Text w="12px" flexShrink={0} fontSize="14px" lineHeight="1.6" textAlign="center"
-          color={pair ? 'rinne.pink' : undefined} aria-hidden="true">{mark}</Text>
+        <Text w="12px" flexShrink={0} fontSize="14px" lineHeight="1.6" textAlign="center" aria-hidden="true">{mark}</Text>
         <Box flex="1" minW="0">
           {fieldShown ? (
             <RowField rowKey={row.key} value={text} focus={focus} disabled={!editable} label={label}
-              onFocus={pair ? () => setActivePairKey(row.key) : undefined}
-              onBlur={pair ? () => setActivePairKey((key) => key === row.key ? null : key) : undefined}
               placeholder={t('settings.memory.layer2.emptyLine')}
               onText={(value) => (isNew ? store.setLayer2NewRow(row.key, value) : setBaseText(row, value))}
               onBreak={(first, rest, typed) => {
@@ -244,13 +206,6 @@ export function Layer2Section({ day }: { day: string }) {
                 store.removeLayer2NewRow(row.key);
                 if (previous) focus.current = { key: previous, caret: 'end' };
               } : undefined} />
-          ) : pair ? (
-            <Text fontSize="14px" lineHeight="1.6" wordBreak="break-word" whiteSpace="pre-wrap"
-              color={deleted ? 'rinne.accent' : undefined} textDecoration={deleted ? 'line-through' : undefined}
-              tabIndex={canEnterPair ? 0 : undefined} cursor={canEnterPair ? 'text' : undefined}
-              onFocus={canEnterPair ? enterPair : undefined} onClick={canEnterPair ? enterPair : undefined}>
-              {deleted || restored ? text : <ClauseSpans spans={edited ? layer2ClauseDiff(pair.pair.line.text, text) : pair.pair.spans} />}
-            </Text>
           ) : (
             <Text fontSize="14px" lineHeight="1.6" wordBreak="break-word" textDecoration={struck ? 'line-through' : undefined}>{text}</Text>
           )}
@@ -262,12 +217,6 @@ export function Layer2Section({ day }: { day: string }) {
             {edited && <Tag tone="ok">{t('settings.memory.edited')}</Tag>}
             {restored && <Tag tone="ok">{t('settings.memory.layer2.restored')}</Tag>}
             {deleted && <Tag tone="accent">{t('settings.memory.layer2.willRemove')}</Tag>}
-            {pair && !restored && !deleted && (
-              <Button type="button" {...quietButton} h="28px" fontSize="12px" data-layer2-action="revert"
-                onClick={() => actOnPair(pair, { type: 'revert' }, row.edit)}>
-                {t('settings.memory.layer2.revertLine')}
-              </Button>
-            )}
             {removed && !restored && (
               <Button type="button" {...quietButton} h="28px" fontSize="12px" data-layer2-action="restore"
                 onClick={() => { store.setLayer2Row(row.key, { restored: true }); focus.current = { key: row.key, caret: 'end' }; }}>
@@ -276,8 +225,7 @@ export function Layer2Section({ day }: { day: string }) {
             )}
             {!removed && !deleted && !isNew && (
               <Button type="button" {...quietButton} h="28px" fontSize="12px" data-layer2-action="remove"
-                onClick={() => pair ? actOnPair(pair, { type: 'remove' }, row.edit)
-                  : store.setLayer2Row(row.key, { ...(row.edit ?? {}), deleted: true })}>
+                onClick={() => store.setLayer2Row(row.key, { ...(row.edit ?? {}), deleted: true })}>
                 {t('settings.memory.layer2.removeLine')}
               </Button>
             )}
@@ -289,7 +237,7 @@ export function Layer2Section({ day }: { day: string }) {
             )}
             {(edited || restored || deleted) && (
               <Button type="button" {...quietButton} h="28px" fontSize="12px" data-layer2-action="undo"
-                onClick={() => pair ? actOnPair(pair, { type: 'undo' }, row.edit) : store.setLayer2Row(row.key, null)}>
+                onClick={() => store.setLayer2Row(row.key, null)}>
                 {t('settings.memory.undo')}
               </Button>
             )}
@@ -331,8 +279,7 @@ export function Layer2Section({ day }: { day: string }) {
             // has no heading to click, so it is always shown.
             const folding = showAll && hasPrevious && block.title !== '';
             const open = !folding || opened.has(id);
-            const marks = folding
-              ? layer2BlockMarks(view.blocks[block.blockIndex], block.blockIndex, rowEdits, newRows, block.displayRows) : null;
+            const marks = folding ? layer2BlockMarks(view.blocks[block.blockIndex], block.blockIndex, rowEdits, newRows) : null;
             return (
               <Box key={id} data-layer2-block={block.title} data-layer2-open={folding ? String(open) : undefined}>
                 {marks ? (
@@ -340,7 +287,6 @@ export function Layer2Section({ day }: { day: string }) {
                     data-layer2-heading={block.blockIndex} onClick={() => flip(id)}>
                     <Text as="span" w="12px" flexShrink={0} textAlign="center" color="rinne.muted" aria-hidden="true">{open ? '▾' : '▸'}</Text>
                     <Text as="span" flex="1" minW="0" textAlign="left" whiteSpace="normal" wordBreak="break-word">{block.title}</Text>
-                    {marks.changed > 0 && <Tag tone="pink">{t('settings.memory.layer2.changedCount', { count: marks.changed })}</Tag>}
                     {marks.added > 0 && <Tag tone="ok">{`+${marks.added}`}</Tag>}
                     {marks.removed > 0 && <Tag tone="accent">{`−${marks.removed}`}</Tag>}
                     {marks.pending && <Tag tone="ok">{t('settings.memory.edited')}</Tag>}

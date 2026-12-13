@@ -115,9 +115,9 @@ test('helpers: an edited line replaces only itself, and untouched lines stay byt
 
 test('helpers: a folded heading in the full view tells what changed under it', () => {
   const { files } = stateFixture();
-  assert.deepEqual(plain(files.layer2BlockMarks(blocks[0], 0, {}, [])), { changed: 0, added: 1, removed: 1, pending: false });
-  assert.deepEqual(plain(files.layer2BlockMarks(blocks[1], 1, {}, [])), { changed: 0, added: 0, removed: 0, pending: false });
-  assert.deepEqual(plain(files.layer2BlockMarks(blocks[2], 2, {}, [])), { changed: 0, added: 0, removed: 1, pending: false });
+  assert.deepEqual(plain(files.layer2BlockMarks(blocks[0], 0, {}, [])), { added: 1, removed: 1, pending: false });
+  assert.deepEqual(plain(files.layer2BlockMarks(blocks[1], 1, {}, [])), { added: 0, removed: 0, pending: false });
+  assert.deepEqual(plain(files.layer2BlockMarks(blocks[2], 2, {}, [])), { added: 0, removed: 1, pending: false });
   // Only a real edit counts: the same text with other spaces, or an empty new line, is none.
   assert.equal(files.layer2BlockMarks(blocks[1], 1, { '1:0': { text: ' 在写一个客户端 ' } }, []).pending, false);
   assert.equal(files.layer2BlockMarks(blocks[1], 1, {}, [{ id: 'n1', anchor: '1:end', text: '   ' }]).pending, false);
