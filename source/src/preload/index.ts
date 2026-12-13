@@ -34,7 +34,19 @@ declare global {
 
 let contextMenuRequested: (() => void) | undefined;
 
+function settingsLanguage(): string | undefined {
+  try { return localStorage.getItem('i18nextLng') ?? undefined; }
+  catch { return undefined; }
+}
+
 const api = {
+  onSupportDeveloper: (callback: () => void) => {
+    const handler = () => callback();
+    ipcRenderer.on('support-developer', handler);
+    return () => { ipcRenderer.removeListener('support-developer', handler); };
+  },
+  shouldShowSmartAppControlNotice: (): Promise<boolean> => ipcRenderer.invoke('smart-app-control:startup-notice'),
+  dismissSmartAppControlNotice: () => ipcRenderer.send('smart-app-control:dismiss'),
   rinneFirstRun,
   getAppVersion: (): Promise<string> => ipcRenderer.invoke("get-app-version"),
   setIgnoreMouseEvents: (ignore: boolean) => {
@@ -51,7 +63,7 @@ const api = {
   },
   showContextMenu: () => {
     if (contextMenuRequested) contextMenuRequested();
-    else ipcRenderer.send("show-context-menu", []);
+    else ipcRenderer.send("show-context-menu", [], null, settingsLanguage());
   },
   onContextMenuRequested: (callback: () => void) => {
     contextMenuRequested = callback;
@@ -61,7 +73,7 @@ const api = {
     items: { value: string; label: string; checked: boolean }[],
     watch: { label: string; enabled: boolean; watching: boolean } | null = null,
   ) => {
-    ipcRenderer.send("show-context-menu", items, watch);
+    ipcRenderer.send("show-context-menu", items, watch, settingsLanguage());
   },
   onWatchSelected: (callback: (watching: boolean) => void) => {
     const handler = (_event: unknown, watching: boolean) => callback(watching);

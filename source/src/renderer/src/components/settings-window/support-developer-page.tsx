@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { Box, Grid, Stack, Text } from '@chakra-ui/react';
+import { useTranslation } from 'react-i18next';
+import rewardUrl from './wechat-reward.jpg?url';
+
+export function SupportDeveloperPage() {
+  const { t } = useTranslation();
+  const [imageReady, setImageReady] = useState(false);
+  return (
+    <Stack as="section" data-settings-page="support" aria-labelledby="settings-page-support" gap="16px">
+      <Grid minW="0" alignItems="start" gap="16px" templateColumns="minmax(0, 1fr)"
+        css={imageReady ? { '@container rinne-settings-pages (min-width: 680px)': {
+          gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)',
+        } } : undefined}>
+        <Stack minW="0" bg="rinne.surface" borderRadius="rinne.card" p={{ base: '5', md: '7' }} gap="4">
+          <Text as="h2" id="settings-page-support" fontSize="24px" fontWeight="600" color="rinne.accent">
+            {t('settings.support.title')}
+          </Text>
+          <Stack gap="3" color="rinne.ink" lineHeight="1.75">
+            {(['letter1', 'letter2', 'letter3', 'letter4'] as const).map((key) =>
+              <Text key={key}>{t(`settings.support.${key}`)}</Text>)}
+          </Stack>
+          <Stack as="blockquote" borderTop="1px solid" borderColor="rinne.lineStrong" pt="4"
+            color="rinne.accent" gap="2" lineHeight="1.75">
+            <Text>{t('settings.support.dream1')}</Text>
+            <Text>{t('settings.support.dream2')}</Text>
+          </Stack>
+          <Text textAlign="end" color="rinne.muted">—— いざよいみく（MoneShizuka）</Text>
+        </Stack>
+        <Stack as="aside" data-support-scan hidden={!imageReady} display={imageReady ? 'flex' : 'none'}
+          minW="0" alignItems="center" textAlign="center" gap="3" bg="rinne.blush"
+          borderRadius="rinne.card" p={{ base: '4', md: '6' }}>
+          <Text as="h3" fontSize="17px" fontWeight="600">{t('settings.support.scan')}</Text>
+          <Box w="100%" maxW="288px" bg="white" p="2" borderRadius="rinne.control">
+            <img src={rewardUrl} alt={t('settings.support.alt')} width={1152} height={1152}
+              style={{ display: 'block', width: '100%', height: 'auto' }}
+              onLoad={() => setImageReady(true)} onError={() => setImageReady(false)} />
+          </Box>
+          <Text>{t('settings.support.amount')}</Text>
+          <Text fontSize="13px" color="rinne.muted">{t('settings.support.recipient')}</Text>
+        </Stack>
+      </Grid>
+      <Text textAlign="center" fontSize="13px" color="rinne.muted">{t('settings.support.voluntary')}</Text>
+    </Stack>
+  );
+}

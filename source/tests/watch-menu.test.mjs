@@ -77,7 +77,7 @@ test('main shows a tick only for a well-formed state and sends the opposite on c
 
 test('right-click menu puts the tick between the routes and Hide, each with one separator', () => {
   const handlers = {}, popups = [], dialogs = [], sent = [];
-  const electron = { ipcMain: { on: (name, callback) => { handlers[name] = callback; } },
+  const electron = { app: { getLocale: () => 'zh-CN' }, ipcMain: { on: (name, callback) => { handlers[name] = callback; } },
     BrowserWindow: { fromWebContents: () => ({ isDestroyed: () => false }), getAllWindows: () => [] },
     screen: { getCursorScreenPoint: () => ({ x: 10, y: 20 }) },
     Menu: { buildFromTemplate: (items) => ({ popup: () => popups.push(items) }) },
@@ -119,13 +119,13 @@ test('right-click menu puts the tick between the routes and Hide, each with one 
 
 test('preload forwards the tick with the routes and the selection back', () => {
   const sent = [], listeners = {}, window = {};
-  const ipcRenderer = { send: (...args) => sent.push(args), on: (name, fn) => { listeners[name] = fn; },
+  const ipcRenderer = { sendSync: () => false, send: (...args) => sent.push(args), on: (name, fn) => { listeners[name] = fn; },
     removeListener: (name, fn) => { if (listeners[name] === fn) delete listeners[name]; } };
   compile('src/preload/index.ts', { electron: { default: { ipcRenderer } }, '@electron-toolkit/preload': { electronAPI: {} } },
-    { window, process: { contextIsolated: false } });
+    { window, localStorage: { getItem: () => 'en' }, process: { contextIsolated: false } });
   const api = window.api, watch = { label: '陪看', enabled: true, watching: true };
   api.showContextMenuWithRoutes(routes, watch); api.showContextMenuWithRoutes(routes);
-  assert.deepEqual(plain(sent), [['show-context-menu', routes, watch], ['show-context-menu', routes, null]]);
+  assert.deepEqual(plain(sent), [['show-context-menu', routes, watch, 'en'], ['show-context-menu', routes, null, 'en']]);
   let selected;
   const remove = api.onWatchSelected((next) => { selected = next; });
   listeners['watch-selected']({}, false); assert.equal(selected, false);

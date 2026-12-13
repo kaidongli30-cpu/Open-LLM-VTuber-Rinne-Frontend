@@ -62,6 +62,8 @@ function loadUpdate(transport = { createRequestFile() { throw new Error('unexpec
     './first-run/test-options': testOptions,
     './first-run/transport': transport,
     './release-update-helper': helperModule,
+    './smart-app-control': { readSmartAppControlState: async () => 0 },
+    '../shared/smart-app-control': compile('src/shared/smart-app-control.ts'),
   }, { process: { env: {}, platform: 'win32', resourcesPath: 'C:\\Rinne\\resources', execPath: 'C:\\Rinne\\app.exe', pid: 1, argv: [] } });
 }
 
@@ -133,7 +135,7 @@ async function world(t, {
   version = '3.0.0', languages = ['zh-CN'], env = {}, manifestPath = null, route = routeFor(), answers = [],
   isBusy = () => false, installRoot = 'auto', platform = 'win32', packaged = true, spawnFails = false, helperMode = 'ok',
   helperLimits = { exitMs: 300, proofMs: 600, pollMs: 10 },
-  argv = ['electron.exe', '--remote-debugging-port=23455'], createRequest = null, feedTimeoutMs = 10_000, updateModule = update,
+  argv = ['electron.exe', '--remote-debugging-port=23455'], createRequest = null, feedTimeoutMs = 10_000, updateModule = update, readSmartAppControl = undefined,
 } = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-update-'));
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
@@ -163,6 +165,7 @@ async function world(t, {
     },
     installRoot: () => (typeof installRoot === 'function' ? installRoot(root) : installRoot === 'auto' ? root : installRoot),
     helperLimits,
+    readSmartAppControl,
     createRequest: (options) => { w.transport.push(plain(options)); return createRequest ? createRequest(options) : send; },
     download: downloader.downloadFile,
     downloadRetryWaitMs: 10,
@@ -1625,4 +1628,20 @@ test('test mode: a feed that names a real installer address is invalid, and the 
     await w.fire();
     assert.equal(w.spawns[0].options.env.RINNE_UPDATE_ARGS, '', argv.join(' '));
   }
+});
+
+test('accepting an update with Smart App Control on warns before any installer download', async (t) => {
+  let reads = 0;
+  const w = await world(t, {
+    answers: [1, 0],
+    readSmartAppControl: async () => { reads += 1; return 1; },
+  });
+  w.start();
+  await w.fire();
+  assert.equal(reads, 1);
+  assert.deepEqual(w.requests.map(({ url }) => url), [FEED_URL]);
+  assert.equal(w.spawns.length, 0);
+  assert.equal(fs.existsSync(w.installerPath), false);
+  assert.equal(w.dialogs.length, 2);
+  assert.match(w.dialogs[1].message, /智能应用控制.*选「关」/u);
 });

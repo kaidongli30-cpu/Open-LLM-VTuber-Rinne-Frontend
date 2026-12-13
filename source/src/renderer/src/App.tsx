@@ -37,7 +37,7 @@ import { RinneOutfitProvider } from "./context/rinne-outfit-context";
 import { UsageTodayProvider } from "./context/usage-today-context";
 import { UsageTodayButton } from "./components/usage/usage-today-button";
 import { ConnectedSettingsWindow as SettingsWindow, type SettingsOpenRequest } from "./components/settings-window/connected-settings-window";
-import { OPEN_SETTINGS_EVENT, readOpenSettingsDetail } from "./utils/open-settings-event";
+import { OPEN_SETTINGS_EVENT, readOpenSettingsDetail, requestOpenSettings } from "./utils/open-settings-event";
 
 import { useRouteMenu } from './hooks/electron/use-route-menu';
 import { useWatchSpeechStart } from './hooks/electron/use-watch-speech-start';
@@ -45,6 +45,7 @@ import { RestartButton } from './components/canvas/restart-button';
 import { watchRestartNeeded } from './utils/rinne-restart';
 import { wsService } from './services/websocket-service';
 import { FirstRunWindow } from './components/first-run/first-run-window';
+import { SmartAppControlNotice } from './components/electron/smart-app-control-notice';
 
 function AppContent(): JSX.Element {
   useRouteMenu();
@@ -72,7 +73,11 @@ function AppContent(): JSX.Element {
       setSettingsOpen(true);
     };
     window.addEventListener(OPEN_SETTINGS_EVENT, open);
-    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+    const unsubscribe = window.api?.onSupportDeveloper?.(() => requestOpenSettings({ page: 'support' }));
+    return () => {
+      window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+      unsubscribe?.();
+    };
   }, []);
   const footerRef = useRef<HTMLDivElement>(null);
   const [footerHeight, setFooterHeight] = useState(88);
@@ -179,6 +184,7 @@ function AppContent(): JSX.Element {
                 <AIStateIndicator />
                 <UsageTodayButton />
               </Flex>
+              {isElectron && <SmartAppControlNotice />}
               <StageControls />
               <Box
                 position="absolute"

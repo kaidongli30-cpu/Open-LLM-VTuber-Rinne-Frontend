@@ -109,6 +109,20 @@
     "accept": "Accept"
   },
   "settings": {
+    "support": {
+      "title": "Support the developer ♡",
+      "letter1": "I currently pay for Rinne’s development, model training, and servers myself. I’m still a student and don’t have a steady income yet.",
+      "letter2": "As I write this, I’ve already spent several thousand yuan developing Rinne.",
+      "letter3": "If you enjoy Rinne and would like to help the project keep going, you can buy me a cup of bubble tea.",
+      "letter4": "Every bit of support helps me keep working on Rinne. Thank you!",
+      "dream1": "My dream is to bring Rinne into the real world one day.",
+      "dream2": "Until then, I’m happy she can make her way from my desktop to yours and keep you company.",
+      "scan": "Scan with WeChat to support the developer",
+      "alt": "WeChat reward QR code for Rinne’s developer",
+      "amount": "After scanning, you can choose a preset amount or enter your own.",
+      "recipient": "Please verify the recipient before confirming your contribution.",
+      "voluntary": "Supporting the developer is entirely optional and does not affect any feature."
+    },
     "window": {
       "title": "Settings",
       "close": "Close settings",
@@ -119,6 +133,7 @@
         "sound": "Sound",
         "models": "Models & keys",
         "about": "About",
+        "support": "Support the developer",
         "memory": "Memory",
         "library": "Photos & files"
       },

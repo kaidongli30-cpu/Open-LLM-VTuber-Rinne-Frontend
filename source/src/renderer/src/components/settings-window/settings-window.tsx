@@ -7,7 +7,7 @@ import { SettingsPages, type SettingsPage } from './settings-pages';
 import { createSettingsCallbacks, escapeCancelsSettings, OPEN_SETTINGS_DROPDOWN } from './settings-window-state';
 import type { StageRendererMode } from '@/utils/stage-renderer-mode';
 
-const sections = ['general', 'appearance', 'sound', 'models', 'memory', 'library', 'about'] as const;
+const sections = ['general', 'appearance', 'sound', 'models', 'memory', 'library', 'about', 'support'] as const;
 
 /** The window's own save; `after` runs once it has saved and closed (MON-135). */
 export type SettingsSave = (after?: () => void) => void;

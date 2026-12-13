@@ -17,8 +17,9 @@ import {
 } from './settings-fields';
 import { DeveloperSettingsCard } from './developer-card';
 import { LegacyImportCard } from './legacy-import-card';
+import { SupportDeveloperPage } from './support-developer-page';
 
-export type SettingsPage = 'general' | 'general-advanced' | 'appearance' | 'sound' | 'sound-advanced' | 'models' | 'models-chat' | 'models-memory' | 'models-relay' | 'memory' | 'library' | 'about' | 'about-license';
+export type SettingsPage = 'general' | 'general-advanced' | 'appearance' | 'sound' | 'sound-advanced' | 'models' | 'models-chat' | 'models-memory' | 'models-relay' | 'memory' | 'library' | 'about' | 'about-license' | 'support';
 
 export interface SettingsPagesProps {
   activePage: SettingsPage;
@@ -257,6 +258,7 @@ export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licens
           <SettingsRow labelKey="settings.about.copyright"><Text fontSize="13px" color="rinne.muted">© {new Date().getFullYear()} Open LLM VTuber Team</Text></SettingsRow>
         </SettingsCard>}
       </Page>
+      {activePage === 'support' && <SupportDeveloperPage />}
     </Box>
   );
 }

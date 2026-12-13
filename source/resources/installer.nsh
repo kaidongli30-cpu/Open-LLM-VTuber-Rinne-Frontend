@@ -65,3 +65,40 @@
     !insertmacro rinneFindRunningApp
   ${Loop}
 !macroend
+
+; Stop before multi-user setup and before any installation section.
+!ifndef BUILD_UNINSTALLER
+!define RINNE_SAC_INSTALL_ZH "Windows 的「智能应用控制」开着，会拦下凛祢，装不上。请到「Windows 安全中心 › 应用和浏览器控制 › 智能应用控制设置」里选「关」，再重新运行安装程序。凛祢以后还会更新，请一直关着。"
+!define RINNE_SAC_INSTALL_EN "Windows Smart App Control is on and will block Rinne from installing. In Windows Security, go to App & browser control › Smart App Control settings, select Off, and run the installer again. Leave it off for future Rinne updates."
+
+!macro preInit
+  SetRegView 64
+  ClearErrors
+  ReadRegDWORD $R0 HKLM "SYSTEM\CurrentControlSet\Control\CI\Policy" "VerifiedAndReputablePolicyState"
+  ${If} ${Errors}
+    StrCpy $R0 0
+  ${EndIf}
+  ClearErrors
+  SetRegView lastused
+  !if "${APP_ID}" == "com.rinneeden.firstruntest"
+    ReadEnvStr $R1 "RINNE_TEST_SAC_STATE"
+    ${If} $R1 == "0"
+    ${OrIf} $R1 == "1"
+    ${OrIf} $R1 == "2"
+      StrCpy $R0 $R1
+    ${EndIf}
+  !endif
+  ${If} $R0 == 1
+    System::Call 'kernel32::GetUserDefaultUILanguage() i .R1'
+    IntOp $R1 $R1 & 0x3FF
+    ${If} $R1 == 4
+      StrCpy $R2 "${RINNE_SAC_INSTALL_ZH}"
+    ${Else}
+      StrCpy $R2 "${RINNE_SAC_INSTALL_EN}"
+    ${EndIf}
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$R2" /SD IDOK
+    SetErrorLevel 3
+    Quit
+  ${EndIf}
+!macroend
+!endif

@@ -109,7 +109,7 @@ export class MenuManager {
     this.tray.setContextMenu(contextMenu);
   }
 
-  private getContextMenuItems(event: Electron.IpcMainEvent, routes: unknown = [], watch: unknown = null): MenuItemConstructorOptions[] {
+  private getContextMenuItems(event: Electron.IpcMainEvent, routes: unknown = [], watch: unknown = null, language: unknown = app.getLocale()): MenuItemConstructorOptions[] {
     const routeItems = routeMenuItems(routes, (route) => event.sender.send('route-selected', route));
     const watchItems = watchMenuItems(watch, (watching) => event.sender.send('watch-selected', watching));
     const template: MenuItemConstructorOptions[] = [
@@ -190,6 +190,10 @@ export class MenuManager {
           app.quit();
         },
       },
+      ...(!this.firstRun ? [{
+        label: typeof language === 'string' && language.startsWith('zh') ? '支持开发者' : 'Support the developer',
+        click: () => event.sender.send('support-developer'),
+      }] : []),
     ];
     return template;
   }
@@ -205,12 +209,12 @@ export class MenuManager {
       void dialog.showMessageBox({ type: 'error', title: '凛祢',
         message: '陪看没有切换成功，请重新打开右键菜单确认后再试。' });
     });
-    ipcMain.on('show-context-menu', (event, routes: unknown = [], watch: unknown = null) => {
+    ipcMain.on('show-context-menu', (event, routes: unknown = [], watch: unknown = null, language?: unknown) => {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (win) {
         const screenPoint = screen.getCursorScreenPoint();
         if (win.isDestroyed()) return;
-        const menu = Menu.buildFromTemplate(this.getContextMenuItems(event, routes, watch));
+        const menu = Menu.buildFromTemplate(this.getContextMenuItems(event, routes, watch, language));
         menu.popup({
           window: win,
           x: Math.round(screenPoint.x),

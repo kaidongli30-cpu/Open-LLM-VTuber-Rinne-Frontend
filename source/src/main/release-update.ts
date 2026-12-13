@@ -1,4 +1,6 @@
 import { app, dialog, shell } from 'electron';
+import { readSmartAppControlState, type SmartAppControlState } from './smart-app-control';
+import { smartAppControlNotice } from '../shared/smart-app-control';
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -260,6 +262,7 @@ export interface ReleaseCheckDeps {
   /** The pause before a download that got nothing is tried once more; tests shorten it. */
   downloadRetryWaitMs?: number;
   fileMatches: typeof fileMatches;
+  readSmartAppControl?: () => Promise<SmartAppControlState>;
   showMessage: (options: Electron.MessageBoxOptions) => Promise<number>;
   openExternal: (url: string) => Promise<void>;
   spawn: SpawnFunction;
@@ -292,6 +295,7 @@ function defaultDeps(): ReleaseCheckDeps {
     createRequest: createRequestFile,
     download: downloadFile,
     fileMatches,
+    readSmartAppControl: readSmartAppControlState,
     showMessage: async (options) => (await dialog.showMessageBox(options)).response,
     openExternal: (url) => shell.openExternal(url),
     spawn: spawn as SpawnFunction,
@@ -515,6 +519,7 @@ export class ReleaseUpdater {
     if (!downloaded) {
       const pressed = await this.ask('found', feed);
       if (pressed === 0 || this.stopped) { this.snoozed.add(feed.version); this.log('dialog', `found: later (${feed.version})`); return; }
+      if (await this.blockForSmartAppControl() || this.stopped) return;
       this.log('dialog', `found: update (${feed.version})`);
       downloaded = await this.download(feed, installer);
       if (!downloaded) return;
@@ -523,8 +528,22 @@ export class ReleaseUpdater {
     }
     const pressed = await this.ask('ready', feed);
     if (pressed === 0 || this.stopped) { this.snoozed.add(feed.version); this.log('dialog', `ready: later (${feed.version})`); return; }
+    if (await this.blockForSmartAppControl() || this.stopped) return;
     this.log('dialog', `ready: install now (${feed.version})`);
     await this.install(feed, installer, dir);
+  }
+
+  private async blockForSmartAppControl(): Promise<boolean> {
+    if (await this.deps.readSmartAppControl?.() !== 1) return false;
+    if (!this.stopped) {
+      await this.deps.showMessage({
+        type: 'warning',
+        message: smartAppControlNotice[this.language],
+        buttons: [this.language === 'zh' ? '确定' : 'OK'],
+        noLink: true,
+      });
+    }
+    return true;
   }
 
   /** The first source that answers with a valid notice wins. Anything wrong is a log line, never a dialog. */

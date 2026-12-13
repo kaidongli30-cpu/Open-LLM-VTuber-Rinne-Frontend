@@ -4,7 +4,7 @@
  */
 export const OPEN_SETTINGS_EVENT = 'rinne:open-settings';
 
-export interface OpenSettingsDetail { page: 'memory' | 'library' | 'models'; day?: string }
+export interface OpenSettingsDetail { page: 'memory' | 'library' | 'models' | 'support'; day?: string }
 
 export function requestOpenSettings(detail: OpenSettingsDetail) {
   if (typeof window === 'undefined') return;
@@ -15,6 +15,6 @@ export function readOpenSettingsDetail(event: Event): OpenSettingsDetail | null 
   const detail = (event as CustomEvent<unknown>).detail;
   if (!detail || typeof detail !== 'object') return null;
   const { page, day } = detail as { page?: unknown; day?: unknown };
-  if (page !== 'memory' && page !== 'library' && page !== 'models') return null;
+  if (page !== 'memory' && page !== 'library' && page !== 'models' && page !== 'support') return null;
   return { page, ...(typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { day } : {}) };
 }

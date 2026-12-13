@@ -519,13 +519,15 @@ test('store: when the library save fails after the custom instructions were writ
   assert.deepEqual(waiting, ['settings-library-read', 'settings-memory-read']);
 });
 
-test('open-settings event: only the memory and library pages, and only a real day', () => {
+test('open-settings event: opens named settings pages and validates the day format', () => {
   const events = compile('src/renderer/src/utils/open-settings-event.ts');
   const read = (detail) => plain(events.readOpenSettingsDetail({ detail }));
   assert.deepEqual(read({ page: 'memory', day: '2026-11-09' }), { page: 'memory', day: '2026-11-09' });
   assert.deepEqual(read({ page: 'library' }), { page: 'library' });
   assert.deepEqual(read({ page: 'memory', day: '../../x' }), { page: 'memory' });
-  assert.equal(read({ page: 'models' }), null);
+  assert.deepEqual(read({ page: 'models' }), { page: 'models' });
+  assert.deepEqual(read({ page: 'support' }), { page: 'support' });
+  assert.equal(read({ page: 'unknown' }), null);
   assert.equal(read(null), null);
 });
 

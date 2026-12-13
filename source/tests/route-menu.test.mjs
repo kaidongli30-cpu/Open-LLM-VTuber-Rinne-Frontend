@@ -123,7 +123,7 @@ test('stale reads, repeated selection and disposal cannot perform a second save 
 test('main menu preserves position and the rest of the menu and returns selection to renderer', async () => {
   const handlers = {}, popups = [], selected = [], dialogs = [];
   const win = { isDestroyed: () => false };
-  const electron = { ipcMain: { on: (name, callback) => { handlers[name] = callback; } },
+  const electron = { app: { getLocale: () => 'zh-CN' }, ipcMain: { on: (name, callback) => { handlers[name] = callback; } },
     BrowserWindow: { fromWebContents: () => win, getAllWindows: () => [] },
     screen: { getCursorScreenPoint: () => ({ x: 10, y: 20 }) },
     Menu: { buildFromTemplate: (items) => ({ popup: () => popups.push(items) }) },
@@ -169,17 +169,23 @@ test('main rejects malformed or duplicate renderer route choices', () => {
 
 test('preload forwards context requests and selections, and unregisters listeners', () => {
   const sent = [], listeners = {}, window = {};
-  const ipcRenderer = { send: (...args) => sent.push(args), on: (name, fn) => { listeners[name] = fn; },
+  const ipcRenderer = { sendSync: () => false, send: (...args) => sent.push(args), on: (name, fn) => { listeners[name] = fn; },
     removeListener: (name, fn) => { if (listeners[name] === fn) delete listeners[name]; } };
   compile('src/preload/index.ts', { electron: { default: { ipcRenderer } }, '@electron-toolkit/preload': { electronAPI: {} } },
-    { window, process: { contextIsolated: false } });
+    { window, localStorage: { getItem: () => 'en' }, process: { contextIsolated: false } });
   const api = window.api; let requests = 0, selected;
   const off = api.onContextMenuRequested(() => { requests += 1; });
   api.showContextMenu(); assert.equal(requests, 1); assert.equal(sent.length, 0);
-  api.showContextMenuWithRoutes([]); assert.equal(sent[0][0], 'show-context-menu');
+  api.showContextMenuWithRoutes([]); assert.deepEqual(plain(sent[0]), ['show-context-menu', [], null, 'en']);
   const remove = api.onRouteSelected((route) => { selected = route; });
   listeners['route-selected']({}, 'openai'); assert.equal(selected, 'openai'); remove();
   assert.equal(listeners['route-selected'], undefined);
+  let supportClicks = 0;
+  const offSupport = api.onSupportDeveloper(() => { supportClicks += 1; });
+  listeners['support-developer']({});
+  assert.equal(supportClicks, 1);
+  offSupport();
+  assert.equal(listeners['support-developer'], undefined);
   off(); api.showContextMenu(); assert.equal(sent.length, 2);
 });
 
