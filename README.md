@@ -6,6 +6,7 @@
 
 | 版本 | 发布日期 | 主要变化 |
 | --- | --- | --- |
+| 3.0.4 | 待发布 | 设置和桌宠右键菜单新增「支持开发者」。Windows 智能应用控制开启时会提示。 |
 | [3.0.3](CHANGELOG.md#303---2026-12-12) | 2026-12-12 | 更新时补问是否导入旧资料，记忆页可发起导入。桌面和安装列表统一显示 Rinne's Eden。 |
 | [3.0.2](CHANGELOG.md#302---2026-12-11) | 2026-12-11 | 预发布。能把 2.x 的聊天、日记、记忆、相册和设置搬过来；慢网下载不再中途放弃；出错提示更清楚；名字显示为 RinneEden。 |
 | [3.0.1](CHANGELOG.md#301---2026-12-11) | 2026-12-11 | 预发布。修好了第一次打开时密钥框打不进字、粘贴不进的问题。 |
@@ -16,6 +17,18 @@
 | [2.1.1](CHANGELOG.md#211---2026-09-30) | 2026-09-30 | 改善代理网络下的更新下载；配套后端修复旧版升级并改进记忆。 |
 
 [查看客户端更新日志](CHANGELOG.md) · [查看完整功能更新](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/blob/main/CHANGELOG.md) · [下载 3.0.3（魔搭）](https://www.modelscope.cn/models/MoneShizuka/rinne-desktop) · [下载 3.0.3（GitHub）](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.3)
+
+## 建议配置
+
+| | 最低 | 推荐 |
+|---|---|---|
+| 系统 | Windows 10/11 64 位 | 同左 |
+| 硬盘 | 空出 20 GB | 空出 30 GB |
+| 内存 | 16 GB | 32 GB |
+| 显卡 | 不需要 | NVIDIA 4 GB 以上（装显卡版语音，说话快约 3 倍） |
+| 网络 | 第一次打开要下载约 5 GB；聊天要能连上 DeepSeek | 同左 |
+
+处理器没有硬性要求，越快她开口前等得越短。
 
 ## 安装和启动
 
@@ -35,3 +48,8 @@
 - 根目录的 `index.html` 等文件：供后端使用的前端构建文件。
 
 本项目基于 [Open-LLM-VTuber-Web](https://github.com/Open-LLM-VTuber/Open-LLM-VTuber-Web)。许可证见 [LICENSE](LICENSE)。
+
+如果你喜欢凛祢，可以[支持开发者](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne#支持开发者)。
+
+作者：<img src="docs/images/avatar-moneshizuka.png" alt="" width="26" height="26" align="middle"> MoneShizuka（いざよい＿みく）、<img src="docs/images/avatar-claude.png" alt="" width="26" height="26" align="middle"> Claude（Anthropic）、<img src="docs/images/avatar-codex.png" alt="" width="26" height="26" align="middle"> Codex（OpenAI）<br>
+<sub>头像图：@hhxk233（Claude、Codex）、@date_a_sketch（MoneShizuka）</sub>
