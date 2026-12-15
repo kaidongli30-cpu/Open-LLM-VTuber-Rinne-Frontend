@@ -1,8 +1,9 @@
 Microsoft Visual C++ runtime files
 ==================================
 
-Version 14.52.37032.0, unmodified, digitally signed by Microsoft Corporation. They were copied from the Windows
-System32 folder of a computer that has the Microsoft Visual C++ Redistributable installed.
+Version 14.52.37032.0, unmodified. They were copied from the Windows System32 folder of a computer that has the
+Microsoft Visual C++ Redistributable installed. Each file still carries Microsoft's digital signature, which Windows
+reports as valid (signer: Microsoft Windows Software Compatibility Publisher).
 
 What the client does with them: before it starts a bundled Python program (speech recognition, the backend, the voice),
 it copies each file below next to that program's python.exe if the file is not there yet. Programs that were built
