@@ -166,6 +166,31 @@ test('a file missing from the bundle itself is a problem, not a crash', (t) => {
   assert.equal(result.copied.length, 9);
 });
 
+test('a client that has no runtime folder says so once in the log: no problem, no file written, no line for each file', (t) => {
+  const f = fixture(t);
+  const notThere = path.join(f.base, 'resources', 'not-there');
+  const aFile = path.join(f.bundle, 'msvcp140.dll');
+  for (const bundle of [notThere, aFile]) {
+    const lines = [];
+    const result = plain(mod.ensureRuntimeLibraries(bundle, [f.backendExe], (line) => lines.push(line)));
+    assert.deepEqual(result, { copied: [], problems: [] }, bundle);
+    assert.equal(lines.length, 1, `one line, not one for each of the ten files: ${lines.join(' | ')}`);
+    assert.ok(lines[0].includes(bundle) && !/ENOENT|could not be added/.test(lines[0]), lines[0]);
+  }
+  assert.deepEqual(filesIn(f.backend), ['python.exe']);
+  assert.deepEqual(filesIn(f.voice), ['python.exe']);
+  // Each program is asked about on its own, so each start gives one line per program.
+  const lines = [];
+  mod.ensureRuntimeLibraries(notThere, [f.backendExe], (line) => lines.push(line));
+  mod.ensureRuntimeLibraries(notThere, [f.voiceExe], (line) => lines.push(line));
+  assert.equal(lines.length, 2);
+  // With no python.exe there is nothing to fill and nothing to say; the folder being there again fills as before.
+  const quiet = [];
+  assert.deepEqual(plain(mod.ensureRuntimeLibraries(notThere, [path.join(f.base, 'runtime', 'nowhere', 'python.exe')], (line) => quiet.push(line))), { copied: [], problems: [] });
+  assert.deepEqual(quiet, []);
+  assert.equal(plain(mod.ensureRuntimeLibraries(f.bundle, [f.backendExe])).copied.length, 10);
+});
+
 test('no sentence that mentions a runtime file shows more than the file, the part and the address of the installer', () => {
   for (const language of ['zh', 'en']) {
     const words = JSON.parse(fs.readFileSync(path.join(project, `src/renderer/src/locales/${language}/translation.json`), 'utf8')).launcher.errors;

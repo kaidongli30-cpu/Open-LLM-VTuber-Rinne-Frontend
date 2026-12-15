@@ -282,6 +282,89 @@ test("card: error shows previous read time only when present, with bilingual bac
   );
 });
 
+// The sentences the backend gives for a reading that failed (usage_today.py); each says that chat is fine.
+const BACKEND_REASONS = [
+  ["查询等太久没回音，稍后会再试，不影响聊天", "no reply in time; will retry later; chat is not affected"],
+  ["这家服务不提供用量查询，不影响聊天", "this service has no usage lookup; chat is not affected"],
+  ["服务那边暂时忙或出错，稍后会再试，不影响聊天", "the service is busy or failing; will retry later; chat is not affected"],
+  ["服务返回的内容看不懂，不影响聊天", "the service's reply could not be understood; chat is not affected"],
+  ["服务返回的内容里没有余额这一项，不影响聊天", "the reply has no balance figure; chat is not affected"],
+  ["查询时出了意外，不影响聊天", "something unexpected happened during the lookup; chat is not affected"],
+  ["还没查询过，不影响聊天", "not looked up yet; chat is not affected"],
+];
+const failedItem = (payload, error, readAt = null) => {
+  const item = payload.cny.items[0];
+  item.status = "error";
+  item.error = error;
+  item.read_at = readAt;
+  return item;
+};
+const cardError = (payload, language) =>
+  formatUsageCard(payload, language).sections[0].rows[0].error;
+
+test("card: the backend's current reasons show as the backend wrote them in Chinese and in short English that says chat is fine", () => {
+  const p = fixture();
+  for (const [sentence, english] of BACKEND_REASONS) {
+    failedItem(p, sentence);
+    assert.equal(cardError(p, zh), `没读到（${sentence}）`);
+    assert.equal(cardError(p, en), `Could not read (${english})`);
+    assert.match(english, /chat is not affected$/);
+    assert.doesNotMatch(cardError(p, en), /[\u4e00-\u9fff]/, "no Chinese on the English card");
+  }
+  failedItem(p, BACKEND_REASONS[0][0], "2026-11-06T21:10:00+09:00");
+  assert.equal(
+    cardError(p, zh),
+    "没读到（查询等太久没回音，稍后会再试，不影响聊天），用的是 21:10 的数",
+  );
+  assert.equal(
+    cardError(p, en),
+    "Could not read (no reply in time; will retry later; chat is not affected); using the value from 21:10",
+  );
+});
+
+test("card: the status code of an unexpected reply is taken out of the backend's sentence and put back in each language", () => {
+  const p = fixture();
+  for (const code of [302, 400, 418, 451]) {
+    failedItem(p, `服务返回了意外的状态（${code}），不影响聊天`);
+    assert.equal(cardError(p, zh), `没读到（服务返回了意外的状态（${code}），不影响聊天）`);
+    assert.equal(
+      cardError(p, en),
+      `Could not read (the service returned an unexpected status (${code}); chat is not affected)`,
+    );
+  }
+  // Anything that is not exactly that sentence is shown the way it came.
+  for (const other of [
+    "服务返回了意外的状态（abc），不影响聊天",
+    "服务返回了意外的状态（418）",
+    "服务返回了意外的状态（12345），不影响聊天",
+    "又一个服务返回了意外的状态（418），不影响聊天",
+    "constructor",
+  ]) {
+    failedItem(p, other);
+    assert.equal(cardError(p, en), `Could not read (${other})`, other);
+  }
+});
+
+test("card: both languages have the same reasons with the same blanks, and the four old words still read as before", () => {
+  const reasons = (language) => dictionaries[language].usage.errors;
+  assert.deepEqual(Object.keys(reasons("en")).sort(), Object.keys(reasons("zh")).sort());
+  const blanks = (text) => (text.match(/{{\w+}}/g) ?? []).sort().join();
+  for (const key of Object.keys(reasons("zh"))) {
+    assert.equal(blanks(reasons("en")[key]), blanks(reasons("zh")[key]), key);
+  }
+  const p = fixture();
+  for (const [word, english] of [
+    ["超时", "timed out"],
+    ["连不上", "could not connect"],
+    ["密钥无效", "invalid key"],
+    ["读不到", "unavailable"],
+  ]) {
+    failedItem(p, word);
+    assert.equal(cardError(p, zh), `没读到（${word}）`);
+    assert.equal(cardError(p, en), `Could not read (${english})`);
+  }
+});
+
 test("card: displayed hours and minutes keep the supplied offset rather than converting timezone", () => {
   const p = fixture();
   p.updated_at = "2026-11-06T21:13:05-07:00";

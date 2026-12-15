@@ -507,7 +507,10 @@ test('any other reason to give up is reported as the backend having quit', async
 
 // ---- MON-293: a Microsoft C++ runtime that is too old, and a part that could not start --------------------------
 
-const PARTS = [['asr', 'asr'], ['tts', 'tts'], ['vad', 'vad'], ['live2d', 'live2d'], ['something_new', 'unknown'], ['', 'unknown']];
+const PARTS = [
+  ['asr', 'asr'], ['tts', 'tts'], ['vad', 'vad'], ['live2d', 'live2d'], ['mcp', 'mcp'], ['agent', 'agent'], ['recall', 'recall'],
+  ['translate', 'translate'], ['something_new', 'unknown'], ['', 'unknown'],
+];
 
 for (const exitFirst of [false, true]) {
   test(`a runtime too old to load a part is named with the part, whichever of the news and the exit is noticed first (exit first: ${exitFirst})`, async () => {
@@ -572,7 +575,7 @@ test('the sentences for the new failures are in both languages, with the address
     }
     assert.ok(words.errors.runtimeDllCopyFailed.includes('{{file}}'));
     assert.ok(words.errors.contextInitFailed.includes('{{part}}') && words.errors.contextInitFailed.includes('{{logs}}'), language);
-    for (const part of ['asr', 'tts', 'vad', 'live2d', 'unknown']) assert.ok(typeof words.parts[part] === 'string' && words.parts[part], `${language} part ${part}`);
+    for (const part of ['asr', 'tts', 'vad', 'live2d', 'mcp', 'agent', 'recall', 'translate', 'unknown']) assert.ok(typeof words.parts[part] === 'string' && words.parts[part], `${language} part ${part}`);
   }
   const zh = JSON.parse(fs.readFileSync('src/renderer/src/locales/zh/translation.json', 'utf8')).launcher.errors;
   assert.equal(zh.runtimeDllFailed, '凛祢的{{part}}加载不了：电脑上的微软运行库太旧。装一下 https://aka.ms/vc14/vc_redist.x64.exe 再重新打开凛祢。');

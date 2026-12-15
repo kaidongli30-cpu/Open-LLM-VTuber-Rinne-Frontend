@@ -11,7 +11,7 @@
  * missing beside its python.exe is copied there.  A file that is already there is never replaced, so nothing newer
  * is lost and a second run does nothing.
  */
-import { constants, copyFileSync, existsSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** One matching set, copied unchanged from the Windows folder of a computer with Visual C++ 14.52.37032.0. */
@@ -55,12 +55,20 @@ function reasonOf(error: unknown): RuntimeLibraryProblemReason {
  * Adds the missing runtime files beside each python.exe in `executables`.  Never throws: a file that cannot be
  * copied is reported in `problems` (and in the log) and the program is started anyway, because the computer's own
  * runtime may well be recent enough.
+ *
+ * A client whose installed shell never carried the files (only its program file was replaced) has no such folder.
+ * That is not a failed copy: one line in the log says so, nothing is reported as a problem, and the message the
+ * window gives for an old runtime is then the general one, without a file name.
  */
 export function ensureRuntimeLibraries(
   bundle: string, executables: string[], log: (line: string) => void = () => undefined,
 ): RuntimeLibraryResult {
   const result: RuntimeLibraryResult = { copied: [], problems: [] };
   const folders = [...new Set(executables.filter((executable) => existsSync(executable)).map((executable) => dirname(executable)))];
+  if (folders.length > 0 && !statSync(bundle, { throwIfNoEntry: false })?.isDirectory()) {
+    log(`runtime library folder is not there, nothing is added: ${bundle}`);
+    return result;
+  }
   for (const folder of folders) {
     for (const file of RUNTIME_LIBRARY_FILES) {
       const target = join(folder, file);

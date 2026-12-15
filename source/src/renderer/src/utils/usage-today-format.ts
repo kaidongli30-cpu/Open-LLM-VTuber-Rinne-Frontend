@@ -96,12 +96,34 @@ const sourceKeys: Record<string, string> = {
   openai_diary_edit: "usage.sources.openai_diary_edit",
   bocha: "usage.sources.bocha",
 };
+// The four short words that older backends give as the reason for a failed reading.
 const errorKeys: Record<string, string> = {
   超时: "usage.errors.timeout",
   连不上: "usage.errors.connection",
   密钥无效: "usage.errors.invalidKey",
   读不到: "usage.errors.unavailable",
 };
+// The sentences the backend gives now (usage_today.py, 2026-12-16). Each says that chat is not affected. The
+// Chinese text is the backend's own sentence; the other languages translate it by key.
+const errorSentenceKeys: Record<string, string> = {
+  "查询等太久没回音，稍后会再试，不影响聊天": "usage.errors.queryTimeout",
+  "这家服务不提供用量查询，不影响聊天": "usage.errors.noQuery",
+  "服务那边暂时忙或出错，稍后会再试，不影响聊天": "usage.errors.busy",
+  "服务返回的内容看不懂，不影响聊天": "usage.errors.unreadable",
+  "服务返回的内容里没有余额这一项，不影响聊天": "usage.errors.noBalance",
+  "查询时出了意外，不影响聊天": "usage.errors.other",
+  "还没查询过，不影响聊天": "usage.errors.notYet",
+};
+// The one sentence that carries the status code of the service's reply.
+const unexpectedStatusSentence = /^服务返回了意外的状态（(\d{1,4})），不影响聊天$/;
+
+function reasonText(reason: string, t: UsageTranslator): string {
+  for (const keys of [errorKeys, errorSentenceKeys]) {
+    if (Object.prototype.hasOwnProperty.call(keys, reason)) return t(keys[reason]);
+  }
+  const status = unexpectedStatusSentence.exec(reason);
+  return status ? t("usage.errors.unexpectedStatus", { status: status[1] }) : reason;
+}
 
 function translatedLabel(
   item: { id: string; label: string },
@@ -178,12 +200,7 @@ export function formatUsageCard(
           });
         if (item.status === "error") {
           const reason = item.error ?? t("usage.errors.unavailable");
-          const translatedReason = Object.prototype.hasOwnProperty.call(
-            errorKeys,
-            reason,
-          )
-            ? t(errorKeys[reason])
-            : reason;
+          const translatedReason = reasonText(reason, t);
           const time = clockTime(item.read_at);
           row.error = t(time ? "usage.readErrorPrevious" : "usage.readError", {
             reason: translatedReason,

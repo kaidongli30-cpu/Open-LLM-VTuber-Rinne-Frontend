@@ -167,9 +167,13 @@ const DEV_CONSOLE_PS1 = [
   '',
 ].join('\r\n');
 
-/** The part of the backend that a failure names; the window turns it into words. */
+/**
+ * The part of the backend that a failure names; the window turns it into words.  These are the names the backend
+ * reports (the speech engines, its tools, chat model, memory and translator); any other name reads as "a component".
+ */
+const BACKEND_PARTS = ['asr', 'tts', 'vad', 'live2d', 'mcp', 'agent', 'recall', 'translate'];
 function backendPart(piece: string): string {
-  return ['asr', 'tts', 'vad', 'live2d'].includes(piece) ? piece : 'unknown';
+  return BACKEND_PARTS.includes(piece) ? piece : 'unknown';
 }
 
 function delay(ms: number): Promise<void> {

@@ -703,6 +703,14 @@
       "usd": "官方今天已用 {{total}}，到美元提醒线 {{line}} 了"
     },
     "errors": {
+      "queryTimeout": "查询等太久没回音，稍后会再试，不影响聊天",
+      "noQuery": "这家服务不提供用量查询，不影响聊天",
+      "busy": "服务那边暂时忙或出错，稍后会再试，不影响聊天",
+      "unreadable": "服务返回的内容看不懂，不影响聊天",
+      "noBalance": "服务返回的内容里没有余额这一项，不影响聊天",
+      "other": "查询时出了意外，不影响聊天",
+      "notYet": "还没查询过，不影响聊天",
+      "unexpectedStatus": "服务返回了意外的状态（{{status}}），不影响聊天",
       "timeout": "超时",
       "connection": "连不上",
       "invalidKey": "密钥无效",
@@ -804,6 +812,10 @@
       "tts": "语音合成",
       "vad": "语音检测",
       "live2d": "Live2D 形象",
+      "mcp": "工具",
+      "agent": "对话模型",
+      "recall": "记忆",
+      "translate": "翻译",
       "unknown": "某个部件"
     },
     "errors": {

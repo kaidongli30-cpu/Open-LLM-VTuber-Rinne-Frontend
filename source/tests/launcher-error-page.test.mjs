@@ -131,6 +131,26 @@ test('every failure the launcher can raise is worded with every blank filled', (
   }
 });
 
+test('every part the backend can name is put into words on screen, in both languages', () => {
+  const spoken = {
+    asr: ['语音识别', 'its speech recognition'], tts: ['语音合成', 'its speech synthesis'], vad: ['语音检测', 'its voice detection'],
+    live2d: ['Live2D 形象', 'its Live2D avatar'], mcp: ['工具', 'its tools'], agent: ['对话模型', 'its chat model'],
+    recall: ['记忆', 'its memory'], translate: ['翻译', 'its translator'], unknown: ['某个部件', 'one of its components'],
+  };
+  for (const [index, language] of ['zh', 'en'].entries()) {
+    const page = openPage(language);
+    for (const [part, words] of Object.entries(spoken)) {
+      for (const code of ['runtimeDllFailed', 'contextInitFailed']) {
+        const text = page.show({ service: 'backend', code, params: { part, logs: 'C:\\r\\logs' } });
+        assert.ok(text.includes(words[index]), `${language} ${code} ${part}: ${text}`);
+        assert.ok(!text.includes('{{') && !new RegExp(`\\b${part}\\b`).test(text), `${language} ${code} ${part} shows its code name: ${text}`);
+      }
+    }
+  }
+  assert.equal(openPage('zh').show({ service: 'backend', code: 'runtimeDllFailed', params: { part: 'recall' } }),
+    '凛祢的记忆加载不了：电脑上的微软运行库太旧。装一下 ' + ADDRESS + ' 再重新打开凛祢。');
+});
+
 test('the page keeps the log, the retry button and the existing messages for a wrong settings file', () => {
   const page = openPage('zh');
   assert.equal(page.show({ service: 'backend', code: 'configSyntax', params: { line: '470' } }, { logTail: [] }),

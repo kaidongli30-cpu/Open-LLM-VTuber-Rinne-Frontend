@@ -707,6 +707,14 @@
       "usd": "Spent {{total}} on official APIs today, reaching the USD reminder line of {{line}}"
     },
     "errors": {
+      "queryTimeout": "no reply in time; will retry later; chat is not affected",
+      "noQuery": "this service has no usage lookup; chat is not affected",
+      "busy": "the service is busy or failing; will retry later; chat is not affected",
+      "unreadable": "the service's reply could not be understood; chat is not affected",
+      "noBalance": "the reply has no balance figure; chat is not affected",
+      "other": "something unexpected happened during the lookup; chat is not affected",
+      "notYet": "not looked up yet; chat is not affected",
+      "unexpectedStatus": "the service returned an unexpected status ({{status}}); chat is not affected",
       "timeout": "timed out",
       "connection": "could not connect",
       "invalidKey": "invalid key",
@@ -808,6 +816,10 @@
       "tts": "its speech synthesis",
       "vad": "its voice detection",
       "live2d": "its Live2D avatar",
+      "mcp": "its tools",
+      "agent": "its chat model",
+      "recall": "its memory",
+      "translate": "its translator",
       "unknown": "one of its components"
     },
     "errors": {

@@ -86,7 +86,7 @@ test('the words about the settings page, and the line about local models, were n
 });
 
 test('every part the backend can name has words in both languages, and so does the one nobody named', () => {
-  for (const part of ['asr', 'tts', 'vad', 'live2d', 'unknown']) {
+  for (const part of ['asr', 'tts', 'vad', 'live2d', 'mcp', 'agent', 'recall', 'translate', 'unknown']) {
     assert.ok(zh[`launcher.parts.${part}`] && en[`launcher.parts.${part}`], part);
   }
   // The part a message is about is spoken as a noun that fits in the sentence, never as the short word.
