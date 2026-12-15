@@ -142,7 +142,15 @@ test('translations: all newly added settings keys pair in Chinese and English; u
     const file = `src/renderer/src/locales/${lang}/translation.json`;
     const old = previousTranslations[lang];
     const now = JSON.parse(read(file));
-    assert.deepEqual(now.usage, old.usage);
+    // Every usage text of the earlier fixture stays word for word. The only keys added since are the reasons a
+    // failed reading can give (MON-293), which the backend now words in a sentence of its own.
+    const oldUsage = Object.fromEntries(leaves(old.usage)), nowUsage = Object.fromEntries(leaves(now.usage));
+    for (const key of Object.keys(oldUsage)) assert.equal(nowUsage[key], oldUsage[key], lang + ' usage text changed: ' + key);
+    assert.deepEqual(
+      Object.keys(nowUsage).filter((key) => !(key in oldUsage)).sort(),
+      ['busy', 'noBalance', 'noQuery', 'notYet', 'other', 'queryTimeout', 'unexpectedStatus', 'unreadable'].map((name) => 'errors.' + name).sort(),
+      lang + ' usage keys added',
+    );
     const before = Object.fromEntries(leaves(old.settings)), current = Object.fromEntries(leaves(now.settings));
     currentByLanguage[lang] = current;
     for (const key of Object.keys(before)) assert.ok(key in current, 'Old settings key removed: ' + key);
