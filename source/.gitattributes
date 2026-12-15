@@ -4,6 +4,10 @@
 # Keep the approved runtime manifest byte-for-byte, including on autocrlf checkouts.
 /resources/rinne-runtime-manifest.json -text
 
+# The Microsoft C++ runtime files are copied out unchanged; their checksums are listed beside them.
+/resources/vc-runtime/*.dll -text
+/resources/vc-runtime/README.txt -text
+
 # Preserve exact SDK bytes for the vendored files checked by vendor-manifest.json.
 /src/renderer/src/vendor/rinne-legacy-runtime/bundle-loader.mjs -text
 /src/renderer/src/vendor/rinne-legacy-runtime/desktop-runtime.mjs -text

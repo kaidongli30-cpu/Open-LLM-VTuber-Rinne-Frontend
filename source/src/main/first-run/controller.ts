@@ -13,6 +13,8 @@ import { createRequestFile } from './transport';
 import { KeyStore, loadState, writeJson } from './storage';
 import { generateLaunchConfig } from './launch-file';
 import { readLaunchConfig } from '../launcher/launch-config';
+import { ensureRuntimeLibraries } from '../launcher/runtime-libs';
+import { describeFailure } from './failure';
 import { selectDefaultRoot, listDrives, inspectLocation, ensureOwnedDirectory, cleanupOwnedPaths, removeOwnedPath, LocationSpaceError, type Ownership } from './location';
 import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
@@ -53,6 +55,8 @@ export class FirstRunController {
   private readonly startedAt = Date.now();
   private readonly source: string;
   private readonly sevenZip: string;
+  /** The Microsoft C++ runtime files that come with the client. */
+  private readonly runtimeLibraries: string;
   private readonly request: RequestFile;
   constructor(private readonly userData: string, private readonly window: () => BrowserWindow | null,
     private readonly wake: (config: string, ready: () => void, missing: (piece: string) => void,
@@ -67,6 +71,7 @@ export class FirstRunController {
     this.request = createRequestFile({ testMode: this.options.runtimeManifest !== undefined });
     this.source = this.options.appSource ?? join(process.resourcesPath, 'rinne-app');
     this.sevenZip = app.isPackaged ? join(process.resourcesPath, '7zip', '7z.exe') : join(app.getAppPath(), 'resources', '7zip', '7z.exe');
+    this.runtimeLibraries = app.isPackaged ? join(process.resourcesPath, 'vc-runtime') : join(app.getAppPath(), 'resources', 'vc-runtime');
     try { this.state.model = parse(readFileSync(join(this.source, 'conf.yaml'), 'utf8'))?.character_config?.agent_config?.llm_configs?.deepseek_llm?.model ?? null; } catch { /* 4c supplies the public program. */ }
     this.registerIpc();
   }
@@ -178,7 +183,12 @@ export class FirstRunController {
       this.installed = sameRoot ? previous.pieces : {};
       if (sameRoot && previous.legacySettled === true) this.legacySettled = true;
       this.readImportRequest(info.root, info.existingConfig);
-      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true, repairing, updating: Boolean(sameRoot && previous.updatePending === true) || (repairing && info.existingConfig && this.isUpdate(info.root)), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
+      // The setup got as far as starting the settings once, but their file is gone and no key is waiting to be
+      // used: the data folder was deleted, as before a reinstall. The mark no longer matches anything, and
+      // keeping it would lock the key box. A key that is still stored means a setup cut short, which carries on.
+      const staleInit = previous?.initStarted === true && !info.existingConfig && !this.keys.summary().filled && !this.legacyReplacing;
+      if (staleInit) this.log('the settings file is gone and no key is waiting: the setup asks for the key again');
+      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true && !staleInit, repairing, updating: Boolean(sameRoot && previous.updatePending === true) || (repairing && info.existingConfig && this.isUpdate(info.root)), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
       this.persist(); this.run();
     } catch (error) { this.fail(error, 'location'); }
   }
@@ -227,19 +237,16 @@ export class FirstRunController {
       this.update({ phase: 'error', error: { kind: 'space', need: error.need, free: error.free } }); return;
     }
     // Never return raw init/net output or authentication details to renderer/logs.
-    let reason = error instanceof installer.SevenZipError ? error.message.slice(-240)
+    const original = error instanceof installer.SevenZipError ? error.message.slice(-240)
       : error instanceof Error && !/key|token|secret|bearer|sk-/i.test(error.message) ? error.message.slice(0, 240) : 'operation failed';
     const background = this.state.phase === 'ready' || this.state.phase === 'launching' || this.backgroundOnly;
-    // The screen says in one sentence that the network is at fault, or that a file is held; the log keeps what happened.
-    const network = kind === 'download' && (error as { from?: unknown }).from === 'network';
-    // The codes Windows gives when another program holds a file that has to be renamed or replaced.
-    const held = kind !== 'location' && ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '');
-    if (background) this.log(`background downloads stopped: ${reason}`);
-    else if (network || held) this.log(`download stopped: ${reason}`);
-    if (network) reason = 'network';
-    else if (held) reason = 'file_in_use';
-    if (background) this.update({ error: { kind, reason } });
-    else this.update({ phase: 'error', error: { kind, reason } });
+    // The screen gets a short code that the page words in plain language; the log keeps what really happened.
+    const shown = describeFailure(error, kind);
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    this.log(`${background ? 'background downloads stopped' : shown.reason === 'network' || shown.reason === 'file_in_use' ? 'download stopped' : 'setup stopped'}: ${original}${code ? ` (${code})` : ''} -> ${shown.reason}`);
+    const failure = { kind, reason: shown.reason, ...(shown.file ? { file: shown.file } : {}) };
+    if (background) this.update({ error: failure });
+    else this.update({ phase: 'error', error: failure });
   }
   private run(): void {
     // Without a checked location (the check failed) there is nowhere to install to.
@@ -263,6 +270,7 @@ export class FirstRunController {
     this.update({ item: 'app', activity: 'copying' });
     await installer.installApp({ root, source: this.source, ownership: this.ownership, persist: this.persist, signal });
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'first')) await this.installPiece(piece);
+    this.addRuntimeLibraries();
     const firstBytes = this.manifest.pieces.filter((p) => p.stage === 'first')
       .reduce((sum, piece) => sum + piece.files.reduce((n, file) => n + file.size, 0), 0);
     this.update({ progress: { done: firstBytes, total: firstBytes, speed: 0, eta: 0 }, extractionPercent: null });
@@ -285,6 +293,15 @@ export class FirstRunController {
       if (JSON.stringify(waiting) !== JSON.stringify(this.state.diary)) this.update({ diary: waiting });
     });
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'background')) await this.installPiece(piece);
+  }
+  /**
+   * Puts the Microsoft C++ runtime files that are missing beside each bundled python.exe. A file that cannot be
+   * copied is logged and does not stop the setup: the computer's own runtime may be recent enough, and the
+   * launcher says so in plain words if it is not.
+   */
+  private addRuntimeLibraries(): void {
+    const { backend, voice } = generateLaunchConfig(this.ownership.root);
+    ensureRuntimeLibraries(this.runtimeLibraries, [backend.executable, voice.executable], (line) => this.log(line));
   }
   private readImportRequest(root: string, existingConfig: boolean): void {
     const request = legacy.readImportRequest(this.userData);

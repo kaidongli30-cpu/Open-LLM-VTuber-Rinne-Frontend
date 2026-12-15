@@ -35,6 +35,7 @@ const launchPath = win.join(userData, 'rinne-launch.json');
 const secret = 'test-only-flow-credential';
 const GiB = 1024 ** 3;
 const spaceModule = compile('src/main/first-run/space.ts');
+const failureModule = compile('src/main/first-run/failure.ts');
 const { MIN_FREE_BYTES } = compile('src/main/first-run/location.ts', {
   'node:fs/promises': {}, 'node:path': win, 'node:child_process': {}, 'node:crypto': {},
 });
@@ -302,7 +303,7 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
   const handlers = new Map();
   const sender = { send: () => {} };
   const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0, importRestarts: [],
-    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null, longTimers: [] };
+    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null, longTimers: [], runtimeLibs: [] };
   // Timeouts of a minute or more wait until the test fires them.
   const timers = {
     setTimeout: (callback, ms) => {
@@ -355,7 +356,11 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
     yaml: { parse }, './manifest': manifestModule, './test-options': testOptions,
     './downloader': { downloadAny: fakeDownloads ? async ({ targets }) => targets[0] : impossible }, './transport': { createRequestFile: () => impossible },
     './storage': storage, './launch-file': { generateLaunchConfig }, '../launcher/launch-config': launcher,
-    './space': spaceModule,
+    './space': spaceModule, './failure': failureModule,
+    // The Microsoft C++ runtime files are copied beside python.exe; here only the call is recorded.
+    '../launcher/runtime-libs': {
+      ensureRuntimeLibraries: (bundle, executables) => { h.runtimeLibs.push({ bundle, executables: [...executables], started: h.children.length }); return { copied: [], problems: [] }; },
+    },
     './location': {
       LocationSpaceError,
       selectDefaultRoot: () => root, listDrives: async () => [],
@@ -762,17 +767,18 @@ test('accepting the update question hands off to the Settings restart path', asy
   assert.equal(h.wakeCalls.length, 0);
 });
 
-test('only the codes for a held file are reworded', () => {
+test('a held file, a full disk and the network each have a code of their own; the original text only goes to the log', () => {
   const h = controllerFixture();
   const shown = (message, fields, kind) => {
     h.controller.fail(contextError(h, message, fields), kind);
     return h.controller.state.error.reason;
   };
   for (const code of ['EBUSY', 'EPERM', 'EACCES']) assert.equal(shown(`${code}: rename`, { code }), 'file_in_use');
-  assert.equal(shown('ENOSPC: no space left on device, write', { code: 'ENOSPC' }), 'ENOSPC: no space left on device, write');
+  assert.equal(shown('ENOSPC: no space left on device, write', { code: 'ENOSPC' }), 'disk_full');
   assert.equal(shown('size or sha256 mismatch', {}), 'size or sha256 mismatch');
   assert.equal(shown('connect EACCES', { code: 'EACCES', from: 'network' }), 'network');
-  assert.equal(shown('EPERM: operation not permitted, mkdir', { code: 'EPERM' }, 'location'), 'EPERM: operation not permitted, mkdir');
+  assert.equal(shown('EPERM: operation not permitted, mkdir', { code: 'EPERM' }, 'location'), 'not_writable');
+  assert.match(firstRunLog(h), /ENOSPC: no space left on device, write \(ENOSPC\) -> disk_full/);
 });
 
 test('choosing another location asks for a new installation; choosing the current one again does not', async () => {
@@ -1407,4 +1413,192 @@ test('only a QQ setup reported by the importer brings up the QQ line', () => {
   const summary = (notes) => h.legacy.toSummary({ notes });
   assert.equal(summary([]).usedQQ, false);
   assert.equal(summary(['qq_connected']).usedQQ, true);
+});
+
+// ---- MON-293: a key box that is not locked for nothing, runtime files, plain-language failures --------------------
+
+const savedFirstRun = (extra = {}) => ({ root, createdPaths: [], pieces: { python: true, voice: true, asr: true }, startedAt: 100, ...extra });
+const firstRunPage = () => compile('src/renderer/src/components/first-run/first-run-settings.ts', {
+  '../../utils/settings-api-state': compile('src/renderer/src/utils/settings-api-state.ts'),
+});
+
+test('a finished setup whose data folder was deleted asks for the key again, and the key box and the location button work', async () => {
+  const { firstRunLocked, firstRunPickerLocked } = firstRunPage();
+  const h = controllerFixture({ storedKey: false });
+  // The earlier setup got as far as making the settings, which is what this file remembers.
+  h.storage.writeJson(win.join(userData, 'rinne-first-run.json'), savedFirstRun({ initStarted: true }));
+  await h.controller.start();
+  await until(() => h.state().phase === 'awaiting-key');
+  assert.equal(h.state().initStarted, false);
+  assert.equal(h.storage.loadState(userData).initStarted, false, 'forgotten on disk too, so the next start agrees');
+  assert.match(firstRunLog(h), /the settings file is gone and no key is waiting/);
+  // The page and the main process give the same answer: nothing is locked.
+  for (const state of [plain(h.state())]) {
+    assert.equal(firstRunLocked(state), false);
+    assert.equal(firstRunPickerLocked(state), false);
+  }
+  assert.equal((await h.invoke('save-key', secret)).ok, true);
+  await until(() => h.children.length === 1);
+  assert.equal(h.children[0].input, `${secret}\n`, 'the typed key is what the settings are made with');
+  h.children[0].emit('close', 0);
+  await until(() => h.wakeCalls.length === 1);
+  assert.equal(h.state().phase, 'ready');
+  // Making the settings again locks the box for as long as it runs, as for a first setup.
+  assert.equal(h.state().initStarted, true);
+  assert.equal((await h.invoke('save-key', 'replacement')).ok, false);
+});
+
+test('only the settings file deleted, the rest of the data left alone: the key box opens and nothing else is touched', async () => {
+  const h = controllerFixture({ storedKey: false });
+  const keep = ['chat_history\\2026-12-01.json', 'memory\\notes.md', 'characters\\a.yaml'].map((file) => win.join(root, 'data', file));
+  for (const file of keep) h.disk.writeFileSync(file, 'keep');
+  h.storage.writeJson(win.join(userData, 'rinne-first-run.json'), savedFirstRun({ initStarted: true }));
+  await h.controller.start();
+  await until(() => h.state().phase === 'awaiting-key');
+  assert.deepEqual([h.state().initStarted, h.state().existingConfig], [false, false]);
+  assert.equal((await h.invoke('save-key', secret)).ok, true);
+  await until(() => h.children.length === 1);
+  h.children[0].emit('close', 0);
+  await until(() => h.wakeCalls.length === 1);
+  for (const file of keep) assert.equal(h.disk.readFileSync(file, 'utf8'), 'keep', `${file} was left as it was`);
+});
+
+test('a setup cut short while the settings were being made carries on with the stored key and stays locked', async () => {
+  const { firstRunLocked, firstRunPickerLocked } = firstRunPage();
+  const h = controllerFixture();
+  h.storage.writeJson(win.join(userData, 'rinne-first-run.json'), savedFirstRun({ initStarted: true }));
+  await h.controller.start();
+  await until(() => h.children.length === 1);
+  assert.equal(h.state().initStarted, true);
+  assert.equal(h.children[0].input, `${secret}\n`);
+  // Nothing has been logged in this run, so there may not be a log file at all.
+  assert.doesNotMatch(h.disk.existsSync(win.join(userData, 'logs', 'first-run.log')) ? firstRunLog(h) : '', /the settings file is gone/);
+  assert.equal(firstRunLocked(plain(h.state())), true);
+  assert.equal(firstRunPickerLocked(plain(h.state())), true);
+  assert.equal((await h.invoke('save-key', 'replacement')).ok, false);
+  assert.equal((await h.invoke('pick-folder')).ok, false);
+  h.children[0].emit('close', 0);
+  await until(() => h.wakeCalls.length === 1);
+});
+
+test('settings that exist keep the lock whatever the file remembers; a failed settings run keeps it after a restart', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false });
+  h.storage.writeJson(win.join(userData, 'rinne-first-run.json'), savedFirstRun({ initStarted: true }));
+  await h.controller.start();
+  await until(() => h.children.length === 1);
+  assert.equal(h.state().initStarted, true);
+  assert.equal((await h.invoke('save-key', secret)).ok, false);
+  h.children[0].emit('close', 0);
+  await until(() => h.wakeCalls.length === 1);
+  // A run that failed keeps the typed key and the mark; the next start finds both and does not forget them.
+  const failed = controllerFixture();
+  await failed.controller.start();
+  await until(() => failed.children.length === 1);
+  failed.children[0].emit('close', 2);
+  await until(() => failed.state().phase === 'error');
+  failed.controller.stop();
+  failed.controller = failed.makeController();
+  failed.controller.legacySettled = true;
+  await failed.controller.start();
+  await until(() => failed.children.length === 2);
+  assert.equal(failed.state().initStarted, true);
+  assert.equal(failed.keyStore.read(), secret);
+  assert.equal((await failed.invoke('save-key', 'replacement')).ok, false);
+});
+
+test('the Microsoft C++ runtime files are put beside both python.exe after the first pieces and before the settings are made', async () => {
+  const h = controllerFixture();
+  await h.controller.start();
+  await until(() => h.children.length === 1);
+  const { backend, voice } = generateLaunchConfig(root);
+  assert.deepEqual(plain(h.runtimeLibs), [{ bundle: win.join('G:\\FlowResources', 'vc-runtime'), executables: [backend.executable, voice.executable], started: 0 }]);
+  h.children[0].emit('close', 0);
+  await until(() => h.wakeCalls.length === 1);
+});
+
+test('every failure becomes a code with its own sentence, and the original text goes to the log', () => {
+  const h = controllerFixture();
+  const seven = (problem, file, message = '7z 解压失败（退出码 2）：ERROR: x') => contextError(h, message, { name: 'SevenZipError', problem, ...(file ? { file } : {}) });
+  const cases = [
+    [seven('busy', 'python310.dll'), { reason: 'extract_busy', file: 'python310.dll' }],
+    [seven('busy'), { reason: 'extract_busy' }],
+    [seven('full'), { reason: 'disk_full' }],
+    [seven('bad'), { reason: 'extract_bad' }],
+    [seven('memory'), { reason: 'extract_memory' }],
+    [seven('unavailable'), { reason: 'extract_unavailable' }],
+    [seven('other'), { reason: 'extract_failed' }],
+    [contextError(h, 'HTTP 404', { from: 'source' }), { reason: 'not_found' }],
+    [contextError(h, 'HTTP 503', { from: 'network' }), { reason: 'network' }],
+    [contextError(h, '文件大小不符：python.7z'), { reason: 'size or sha256 mismatch' }],
+    [contextError(h, 'SHA256 不符：python.7z'), { reason: 'size or sha256 mismatch' }],
+    [contextError(h, '解压后的文件数或总字节不符'), { reason: 'incomplete' }],
+    [contextError(h, 'init spawn failed'), { reason: 'init_not_started' }],
+    [contextError(h, 'init exited 1'), { reason: 'init_failed' }],
+    [contextError(h, 'no available source'), { reason: 'failed' }],
+    [contextError(h, 'a message that mentions a secret token'), { reason: 'failed' }],
+  ];
+  for (const [error, shown] of cases) {
+    h.controller.fail(error);
+    assert.deepEqual(plain(h.controller.state.error), { kind: 'download', ...shown }, error.message);
+    assert.ok(!JSON.stringify(h.controller.state.error).includes('7z') && !/ERROR|exited|HTTP/.test(JSON.stringify(h.controller.state.error)), 'no original text on screen');
+  }
+  const log = firstRunLog(h);
+  assert.match(log, /setup stopped: 7z 解压失败（退出码 2）：ERROR: x -> extract_busy/);
+  assert.match(log, /setup stopped: init exited 1 -> init_failed/);
+  assert.match(log, /download stopped: HTTP 503 -> network/);
+  assert.doesNotMatch(log, /secret token/, 'a message that may hold a secret is not written down');
+  // Where a location is checked, the sentences of the checks have codes, and anything else is the general one.
+  const location = [['路径太长', 'path_too_long'], ['不能使用整个磁盘作为安装目录', 'drive_root'], ['有中文或空格，或不是本地绝对路径', 'path_characters'],
+    ['路径包含无效目录名', 'path_name'], ['是系统文件夹', 'system_folder'], ['没有可用的本地固定磁盘', 'no_disk'], ['位置包含符号链接或目录联接', 'path_link'],
+    ['不能写入', 'not_writable'], ['something nobody wrote down', 'failed']];
+  for (const [message, reason] of location) {
+    h.controller.fail(contextError(h, message), 'location');
+    assert.deepEqual(plain(h.controller.state.error), { kind: 'location', reason }, message);
+  }
+});
+
+test('every location check message in location.ts has a code', () => {
+  const source = fs.readFileSync('src/main/first-run/location.ts', 'utf8');
+  const spoken = [...source.matchAll(/\bfail\('([^']+)'\)/g)].map((match) => match[1]);
+  const h = controllerFixture();
+  const forLocation = ['路径太长', '不能使用整个磁盘作为安装目录', '有中文或空格，或不是本地绝对路径', '路径包含无效目录名', '是系统文件夹', '没有可用的本地固定磁盘', '位置包含符号链接或目录联接', '不能写入'];
+  // The rest are internal consistency checks that cannot be reached by choosing a folder.
+  for (const message of spoken.filter((text) => forLocation.includes(text) || /路径|文件夹|磁盘|写入|链接/.test(text))) {
+    h.controller.fail(contextError(h, message), 'location');
+    const { reason } = plain(h.controller.state.error);
+    if (forLocation.includes(message)) assert.notEqual(reason, 'failed', message);
+  }
+  for (const message of forLocation) assert.ok(spoken.includes(message), `${message} is still thrown by location.ts`);
+});
+
+test('each code has a sentence in both languages, in plain words: what to do, no raw text, no exit codes, nothing private', () => {
+  const { firstRunReasonKey } = compile('src/renderer/src/components/first-run/first-run-errors.ts');
+  const codes = [...failureModule.INSTALL_REASONS, ...failureModule.LOCATION_REASONS];
+  for (const language of ['zh', 'en']) {
+    const locale = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'));
+    const words = locale.firstRun;
+    const find = (key) => key.split('.').reduce((node, part) => node?.[part], locale);
+    const seen = new Set();
+    for (const code of codes) {
+      for (const file of [undefined, 'x.dll']) {
+        const key = firstRunReasonKey(code, file);
+        const text = find(key);
+        assert.equal(typeof text, 'string', `${language}: ${code} -> ${key}`);
+        seen.add(text);
+        for (const found of text.matchAll(/\{\{(\w+)\}\}/g)) assert.ok(['file', 'path'].includes(found[1]), `${language} ${key}: {{${found[1]}}}`);
+        assert.ok(!/Claude|MON-\d|ticket|exit code|退出码|ERROR|Cannot|HTTP \d/.test(text), `${language} ${key}: ${text}`);
+        // The file name is only in the sentence that is given one.
+        assert.equal(text.includes('{{file}}'), code === 'extract_busy' && Boolean(file), `${language} ${key}`);
+      }
+    }
+    assert.equal(firstRunReasonKey('something raw: ENOENT', undefined), 'firstRun.unknownReason', 'an unknown code never shows its own text');
+    // What the reader is told to press exists on the page, in this language.
+    const button = (text) => ['retry', 'pickFolder'].some((name) => text.includes(words[name]));
+    for (const code of [...failureModule.INSTALL_REASONS.filter((reason) => !['failed', 'source_unavailable'].includes(reason) || reason === 'failed'), ...failureModule.LOCATION_REASONS]) {
+      const key = firstRunReasonKey(code, 'x.dll');
+      if (key !== 'firstRun.unknownReason' || code === 'failed') assert.ok(button(find(key)), `${language} ${code} names a button: ${find(key)}`);
+    }
+    for (const key of ['downloadError', 'operationErrorReason']) assert.equal(words[key], '{{reason}}');
+    assert.ok(words.repairing.length > 20 && !/\{\{/.test(words.repairing));
+  }
 });

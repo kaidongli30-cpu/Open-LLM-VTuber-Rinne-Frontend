@@ -23,6 +23,8 @@ extraResources:
     to: 7zip/7z.dll
   - from: resources/7zip/License.txt
     to: 7zip/License.txt
+  - from: resources/vc-runtime
+    to: vc-runtime
   - from: resources/rinne-runtime-manifest.json
     to: rinne-runtime-manifest.json
 win:

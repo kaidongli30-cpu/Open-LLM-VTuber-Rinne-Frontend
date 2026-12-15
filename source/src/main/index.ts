@@ -37,6 +37,10 @@ let rinneLegacyIpc: ReturnType<typeof registerRinneLegacyIpc> | undefined;
 let unregisterManualAudioShortcut = () => {};
 let stopReleaseChecks = () => {};
 
+/** The Microsoft C++ runtime files that come with the client; see launcher/runtime-libs.ts. */
+const bundledRuntimeLibraries = (): string => (app.isPackaged
+  ? join(process.resourcesPath, "vc-runtime") : join(app.getAppPath(), "resources", "vc-runtime"));
+
 const MANUAL_AUDIO_ACCELERATOR = "F8";
 const MANUAL_AUDIO_RETRY_INTERVAL_MS = 5_000;
 const isolatedUserDataDir = process.env.RINNE_CLIENT_USER_DATA_DIR?.trim();
@@ -392,7 +396,7 @@ async function startPrimaryApplication(): Promise<void> {
   if (entry.mode === 'setup' || (entry.mode === 'launcher' && entry.resumeBackground)) {
     const wake = (path: string, ready: () => void, _missing: (piece: string) => void,
       diary: (waiting: { index: number | null; total: number | null } | null) => void): void => {
-      launcher = new RinneLauncher({ configPath: path, userDataDir,
+      launcher = new RinneLauncher({ configPath: path, userDataDir, runtimeLibraries: bundledRuntimeLibraries(),
         openMainWindow: () => { startMainWindow(); return windowManager?.getWindow() ?? null; },
         existingMainWindow: windowManager?.getWindow() ?? undefined, embeddedStartup: true,
         onState: (state) => {
@@ -440,6 +444,7 @@ async function startPrimaryApplication(): Promise<void> {
   launcher = new RinneLauncher({
     configPath,
     userDataDir,
+    runtimeLibraries: bundledRuntimeLibraries(),
     onMissingPiece: repairOwned,
     onState: repairOwned ? (state) => { if (state.phase === 'ready') firstRun?.backendReady(); } : undefined,
     openMainWindow: () => {

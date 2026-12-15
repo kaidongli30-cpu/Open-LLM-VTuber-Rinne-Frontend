@@ -305,7 +305,10 @@ function renderError(current: RinneLauncherState): void {
   const { error } = current;
   const code = error?.code ?? 'other';
   const key = `errors.${code}`;
-  errorReason.textContent = has(key) ? t(key, error?.params ?? {}) : t('errors.other', { code });
+  const params: Params = { ...(error?.params ?? {}) };
+  // The backend names a part by a short word; the sentence needs it in words.
+  if (typeof params.part === 'string') params.part = t(has(`parts.${params.part}`) ? `parts.${params.part}` : 'parts.unknown');
+  errorReason.textContent = has(key) ? t(key, params) : t('errors.other', { code });
   const lines = error?.logTail ?? [];
   logTail.hidden = lines.length === 0;
   logPre.textContent = lines.join('\n');

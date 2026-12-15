@@ -71,13 +71,13 @@ async function until(h, predicate, label) {
   assert.fail(`timed out waiting for ${label}`);
 }
 
-function harness({ voice = false, busy = [], answering = [], freePort = null, env = {}, backendEnv = {} } = {}) {
+function harness({ voice = false, busy = [], answering = [], freePort = null, env = {}, backendEnv = {}, runtimeLibraries, runtimeProblems = [] } = {}) {
   const timers = fakeTimers();
   const h = {
     timers, busy: new Set(busy), answering: new Set(answering), freePort,
     stuck: false, portLingers: false, exitAfterMs: 0,
     backends: [], voices: [], byPid: new Map(), nextPid: 4100,
-    plans: [], kills: [], treeKills: [], windows: [], logLines: [], mainOpens: 0, main: null,
+    plans: [], kills: [], treeKills: [], windows: [], logLines: [], mainOpens: 0, main: null, runtimeCalls: [],
     app: { quits: 0, quit() { this.quits += 1; } },
     ipc: {
       handlers: new Map(), listeners: new Map(),
@@ -212,6 +212,13 @@ function harness({ voice = false, busy = [], answering = [], freePort = null, en
         && h.voices.some((child) => !child.exited),
       pickFreePort: async () => h.freePort,
     },
+    // The Microsoft C++ runtime files are copied beside python.exe; here only the call is recorded.
+    './runtime-libs': {
+      ensureRuntimeLibraries: (bundle, executables) => {
+        h.runtimeCalls.push({ bundle, executables: [...executables], spawned: h.backends.length + h.voices.length });
+        return { copied: [], problems: runtimeProblems };
+      },
+    },
     './process-tree': {
       snapshotProcesses: () => [],
       planShutdownKills: (snapshot, roots) => { h.plans.push(plain(roots)); return roots.map((root) => root.pid); },
@@ -228,6 +235,7 @@ function harness({ voice = false, busy = [], answering = [], freePort = null, en
   h.launcher = new mod.RinneLauncher({
     configPath: config.path,
     userDataDir: 'C:\\fake\\userData',
+    ...(runtimeLibraries ? { runtimeLibraries } : {}),
     openMainWindow: () => { h.mainOpens += 1; h.main = new FakeWindow({ main: true }); return h.main; },
   });
   mod.registerLauncherIpc(() => h.launcher);
@@ -495,4 +503,100 @@ test('any other reason to give up is reported as the backend having quit', async
   await until(h, () => h.backends.length === 1, 'the backend');
   h.backends[0].say({ event: 'fatal', reason: 'something_else', piece: 'x' });
   assert.equal(h.launcher.getState().error.code, 'backendExited');
+});
+
+// ---- MON-293: a Microsoft C++ runtime that is too old, and a part that could not start --------------------------
+
+const PARTS = [['asr', 'asr'], ['tts', 'tts'], ['vad', 'vad'], ['live2d', 'live2d'], ['something_new', 'unknown'], ['', 'unknown']];
+
+for (const exitFirst of [false, true]) {
+  test(`a runtime too old to load a part is named with the part, whichever of the news and the exit is noticed first (exit first: ${exitFirst})`, async () => {
+    for (const [piece, part] of PARTS) {
+      const h = harness();
+      await until(h, () => h.backends.length === 1, 'the backend');
+      const child = h.backends[0];
+      const say = () => child.say({ event: 'fatal', reason: 'runtime_dll_failed', piece });
+      if (!exitFirst) say();
+      child.exited = true;
+      child.emit('exit', 1, null);
+      if (exitFirst) say();
+      while (h.timers.fireNext()) await tick();
+      const { phase, error } = plain(h.launcher.getState());
+      assert.deepEqual([phase, error.service, error.code, error.params], ['error', 'backend', 'runtimeDllFailed', { part }], piece);
+      assert.ok(h.logLines.some((line) => line.includes('runtime_dll_failed')), 'what the backend said is in the log as it was');
+    }
+  });
+}
+
+test('a part that could not start says which part and where the log is', async () => {
+  for (const [piece, part] of PARTS) {
+    const h = harness();
+    await until(h, () => h.backends.length === 1, 'the backend');
+    const child = h.backends[0];
+    child.say({ event: 'fatal', reason: 'context_init_failed', piece });
+    child.exited = true;
+    child.emit('exit', 1, null);
+    while (h.timers.fireNext()) await tick();
+    const { phase, error } = plain(h.launcher.getState());
+    assert.deepEqual([phase, error.code, error.params], ['error', 'contextInitFailed', { part, logs: 'C:\\fake\\logs' }], piece);
+    assert.ok(h.logLines.some((line) => line.includes('context_init_failed')));
+  }
+});
+
+test('the runtime files are put beside python.exe before the program starts, and a copy that fails does not stop the start', async () => {
+  const none = harness({ voice: true });
+  await until(none, () => none.backends.length === 1, 'the backend without the option');
+  assert.equal(none.runtimeCalls.length, 0, 'nothing is copied when the client has no files to copy');
+
+  const problem = { file: 'msvcp140.dll', folder: 'C:\\fake\\backend', reason: 'denied' };
+  const h = harness({ voice: true, runtimeLibraries: 'C:\\fake\\resources\\vc-runtime', runtimeProblems: [problem] });
+  await until(h, () => h.backends.length === 1, 'the backend despite a file that could not be placed');
+  assert.deepEqual(plain(h.runtimeCalls.map(({ bundle, executables, spawned }) => ({ bundle, executables, spawned }))), [
+    { bundle: 'C:\\fake\\resources\\vc-runtime', executables: ['C:\\fake\\voice\\runtime.exe'], spawned: 0 },
+    { bundle: 'C:\\fake\\resources\\vc-runtime', executables: ['C:\\fake\\backend\\python.exe'], spawned: h.runtimeCalls[1].spawned },
+  ]);
+  assert.ok(h.runtimeCalls[1].spawned <= 1, 'the backend is started after its files were placed, not before');
+  assert.equal(h.launcher.getState().phase, 'starting', 'a failed copy alone is not an error');
+  // Only when the backend then reports the old runtime does the message mention the file.
+  h.backends[0].say({ event: 'fatal', reason: 'runtime_dll_failed', piece: 'asr' });
+  const { code, params } = plain(h.launcher.getState().error);
+  assert.deepEqual([code, params], ['runtimeDllCopyFailed', { part: 'asr', file: 'msvcp140.dll' }]);
+});
+
+test('the sentences for the new failures are in both languages, with the address of the runtime installer', () => {
+  for (const language of ['zh', 'en']) {
+    const words = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')).launcher;
+    for (const code of ['runtimeDllFailed', 'runtimeDllCopyFailed']) {
+      assert.ok(words.errors[code].includes('https://aka.ms/vc14/vc_redist.x64.exe'), `${language} ${code}`);
+      assert.ok(words.errors[code].includes('{{part}}'), `${language} ${code}`);
+    }
+    assert.ok(words.errors.runtimeDllCopyFailed.includes('{{file}}'));
+    assert.ok(words.errors.contextInitFailed.includes('{{part}}') && words.errors.contextInitFailed.includes('{{logs}}'), language);
+    for (const part of ['asr', 'tts', 'vad', 'live2d', 'unknown']) assert.ok(typeof words.parts[part] === 'string' && words.parts[part], `${language} part ${part}`);
+  }
+  const zh = JSON.parse(fs.readFileSync('src/renderer/src/locales/zh/translation.json', 'utf8')).launcher.errors;
+  assert.equal(zh.runtimeDllFailed, '凛祢的{{part}}加载不了：电脑上的微软运行库太旧。装一下 https://aka.ms/vc14/vc_redist.x64.exe 再重新打开凛祢。');
+});
+
+test('no start failure shows an exit code, a raw error text or a name only the makers know', () => {
+  for (const language of ['zh', 'en']) {
+    const words = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')).launcher;
+    for (const [code, text] of Object.entries(words.errors)) {
+      assert.ok(!/\{\{(code|detail)\}\}/.test(text), `${language} ${code}: the exit code and the original text go to the log`);
+      assert.ok(!/退出码|exit code|Claude|MON-\d|ticket/i.test(text), `${language} ${code}: ${text}`);
+    }
+    assert.ok(!/\{\{code\}\}/.test(words.diaryErrors.other), language);
+  }
+});
+
+test('a program that quits on its own says where the log is, and the exit code goes to the log', async () => {
+  const h = harness();
+  await until(h, () => h.backends.length === 1, 'the backend');
+  h.backends[0].exited = true;
+  h.backends[0].emit('exit', 3221225781, null);
+  while (h.timers.fireNext()) await tick();
+  const { code, params } = plain(h.launcher.getState().error);
+  assert.deepEqual([code, params], ['backendExited', { code: 3221225781, logs: 'C:\\fake\\logs' }]);
+  assert.ok(h.logLines.some((line) => /backend exited \(code 3221225781\)/.test(line)), 'the code is in the log');
+  assert.ok(h.logLines.some((line) => /start failed: backendExited/.test(line) && line.includes('3221225781')), 'and in the line that records the failure');
 });

@@ -26,12 +26,47 @@ export type ExtractOptions = {
 };
 export type Extractor = (options: ExtractOptions) => Promise<void>;
 
+/** What went wrong in 7-Zip, as far as it can tell from the lines it printed; the screen words each of them. */
+export type SevenZipProblem = 'busy' | 'full' | 'bad' | 'memory' | 'unavailable' | 'other';
+export interface SevenZipDiagnosis { problem: SevenZipProblem; /** Name of the file the message was about, without its folders. */ file?: string }
+
 export class SevenZipError extends Error {
+  readonly problem: SevenZipProblem;
+  readonly file?: string;
   constructor(public readonly exitCode: number | null, public readonly stderrLastLine: string,
-    public readonly outputTail: readonly string[], fallback = '') {
+    public readonly outputTail: readonly string[], fallback = '', diagnosis: SevenZipDiagnosis = { problem: 'other' }) {
     super(`7z 解压失败（退出码 ${exitCode ?? '未取得'}）：${stderrLastLine || fallback || '没有错误输出'}`);
     this.name = 'SevenZipError';
+    this.problem = diagnosis.problem;
+    if (diagnosis.file) this.file = diagnosis.file;
   }
+}
+
+// 7-Zip's own wording, which stays English whatever the language of Windows is; only the part after the second
+// colon of a line (what Windows says about the file) and the path follow the system language.
+const SEVEN_ZIP_FULL = /not enough space on the disk|disk is full|disk full|磁盘空间不足|磁盘已满|磁盘空间不够/i;
+const SEVEN_ZIP_BUSY = /Cannot (?:open|delete|create) output (?:file|folder|directory)|Cannot rename existing file|Cannot create (?:hard|symbolic) link|Access is denied|being used by another process|拒绝访问|正在使用/i;
+const SEVEN_ZIP_BAD = /CRC Failed|Data Error|Headers Error|Unexpected end of|Is not archive|Cannot open the file as archive|Unsupported Method|data after the end of the payload/i;
+const SEVEN_ZIP_MEMORY = /Can't allocate required memory|Not enough memory|ERROR_NOT_ENOUGH_MEMORY/i;
+
+/** The file a 7-Zip error line is about: `ERROR: Cannot open output file : <what Windows says> : <path>`. */
+function fileOfSevenZipLine(line: string): string | undefined {
+  const parts = line.replace(/^\s*ERROR:\s*/i, '').split(' : ').map((part) => part.trim().replace(/^["']|["']$/g, ''));
+  const where = parts.reverse().find((part) => /[\\/]/.test(part));
+  const name = where?.split(/[\\/]/).filter(Boolean).pop();
+  return name && name.length <= 120 ? name : undefined;
+}
+
+/** Reads what 7-Zip printed (errors first) and its exit code. Pure: the same lines always give the same answer. */
+export function diagnoseSevenZip(exitCode: number | null, errorLines: readonly string[], spawnFailed = false): SevenZipDiagnosis {
+  if (spawnFailed) return { problem: 'unavailable' };
+  const find = (pattern: RegExp): string | undefined => errorLines.find((line) => pattern.test(line));
+  if (find(SEVEN_ZIP_FULL)) return { problem: 'full' };
+  const busy = find(SEVEN_ZIP_BUSY);
+  if (busy) return { problem: 'busy', file: fileOfSevenZipLine(busy) };
+  if (exitCode === 8 || find(SEVEN_ZIP_MEMORY)) return { problem: 'memory' };
+  if (find(SEVEN_ZIP_BAD)) return { problem: 'bad' };
+  return { problem: 'other' };
 }
 
 function aborted(signal?: AbortSignal): void {
@@ -64,20 +99,24 @@ export const extract7z: Extractor = async (options) => {
   aborted(options.signal);
   await assertNoLinks(options.output);
   await new Promise<void>((resolve, reject) => {
-    const args = ['x', '-y', '-bsp1', `-o${options.output}`, options.archive, ...(options.members || [])];
+    // -sccUTF-8: without it 7-Zip prints in the system's code page (GBK on Chinese Windows), which the UTF-8
+    // decoder below turns into garbage in the messages about files.
+    const args = ['x', '-y', '-bsp1', '-sccUTF-8', `-o${options.output}`, options.archive, ...(options.members || [])];
     const child = spawn(options.sevenZipPath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let spawnError: Error | undefined;
     let tail = '';
     const outputTail: string[] = [];
     let stderrLastLine = '';
     let lastOutputLine = '';
+    // Every error line, kept apart from the 50-line tail: the progress lines that follow would push it out.
+    const errorLines: string[] = [];
     const decoders = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') };
     const pending = { stdout: '', stderr: '' };
     const remember = (stream: 'stdout' | 'stderr', raw: string): void => {
       const line = raw.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').trim();
       if (!line) return;
       lastOutputLine = line;
-      if (stream === 'stderr') stderrLastLine = line;
+      if (stream === 'stderr') { stderrLastLine = line; if (errorLines.length < 40) errorLines.push(line); }
       outputTail.push(`[7z ${stream}] ${line}`);
       if (outputTail.length > 50) outputTail.shift();
     };
@@ -103,8 +142,12 @@ export const extract7z: Extractor = async (options) => {
       collect('stderr', decoders.stderr.end(), true);
       try { for (const line of outputTail) options.log?.(line); } catch (error) { reject(error); return; }
       try { aborted(options.signal); } catch (error) { reject(error); return; }
-      if (spawnError || code !== 0) reject(new SevenZipError(code, stderrLastLine, outputTail, spawnError?.message || lastOutputLine));
-      else resolve();
+      if (!spawnError && code === 0) { resolve(); return; }
+      const failure = (diagnosis: SevenZipDiagnosis): void => reject(new SevenZipError(code, stderrLastLine, outputTail, spawnError?.message || lastOutputLine, diagnosis));
+      const diagnosis = diagnoseSevenZip(code, errorLines, Boolean(spawnError));
+      if (diagnosis.problem !== 'other') { failure(diagnosis); return; }
+      // Nothing recognised in what it printed: an almost full drive is the one cause worth naming from here.
+      fs.statfs(options.output).then((stat) => failure(stat.bavail * stat.bsize < 200 * 1024 * 1024 ? { problem: 'full' } : diagnosis), () => failure(diagnosis));
     });
     options.signal?.addEventListener('abort', cancel, { once: true });
     if (options.signal?.aborted) cancel();

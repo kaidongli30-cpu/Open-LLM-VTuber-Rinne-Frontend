@@ -51,8 +51,10 @@ export interface FirstRunProgress {
 }
 export interface FirstRunError {
   kind: 'download' | 'location' | 'space' | 'operation' | 'repairLimit';
-  /** Safe, user-facing reason only; never pass raw errors containing secrets. */
+  /** A code the page words in plain language (see main/first-run/failure.ts); never a raw error text. */
   reason?: string;
+  /** The name of the file the reason is about, without its folders. */
+  file?: string;
   /** Bytes needed / available, for a space error. */
   need?: number;
   free?: number;

@@ -33,6 +33,7 @@ import {
 import {
   killProcessTree, killProcesses, planShutdownKills, snapshotProcesses, type ShutdownRoot,
 } from './process-tree';
+import { ensureRuntimeLibraries, type RuntimeLibraryProblem } from './runtime-libs';
 
 const VOICE_READY_TIMEOUT_MS = 5 * 60_000;
 const BACKEND_HTTP_TIMEOUT_MS = 2 * 60_000;
@@ -125,6 +126,8 @@ export interface RinneLauncherOptions {
   embeddedStartup?: boolean;
   onState?: (state: LauncherState) => void;
   onMissingPiece?: (piece: string) => void;
+  /** Folder with the Microsoft C++ runtime files that come with the client; none is added without it. */
+  runtimeLibraries?: string;
 }
 
 const DEV_CONSOLE_PS1 = [
@@ -163,6 +166,11 @@ const DEV_CONSOLE_PS1 = [
   '}',
   '',
 ].join('\r\n');
+
+/** The part of the backend that a failure names; the window turns it into words. */
+function backendPart(piece: string): string {
+  return ['asr', 'tts', 'vad', 'live2d'].includes(piece) ? piece : 'unknown';
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolvePromise) => { setTimeout(resolvePromise, ms); });
@@ -235,6 +243,9 @@ export class RinneLauncher {
   private deferredFailure: {
     service: ServiceRole; code: string; params: Record<string, string | number>;
   } | null = null;
+
+  /** A runtime file that could not be put beside the backend's python.exe the last time it started. */
+  private backendRuntimeProblem: RuntimeLibraryProblem | null = null;
 
   private state: LauncherState;
 
@@ -533,6 +544,7 @@ export class RinneLauncher {
   private startVoice(): void {
     const spec = this.config!.voice!;
     if (!this.checkExecutable('voice', spec)) return;
+    this.addRuntimeLibraries(spec);
     const args = [...spec.args, '-a', LOCAL_HOST, '-p', String(this.ports.voice)];
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -553,6 +565,7 @@ export class RinneLauncher {
     const config = this.config!;
     const spec = config.backend;
     if (!this.checkExecutable('backend', spec)) return;
+    this.backendRuntimeProblem = this.addRuntimeLibraries(spec)[0] ?? null;
     const env: NodeJS.ProcessEnv = {
       ...inheritedEnvironment(spec.env),
       ...spec.env,
@@ -569,6 +582,21 @@ export class RinneLauncher {
     if (!handle) return;
     this.backend = handle;
     this.update({ backend: 'starting', stage: 'backend', stageDay: null });
+  }
+
+  /**
+   * The Microsoft C++ runtime files a bundled python.exe may be missing go beside it before it starts (MON-293).
+   * A file that cannot be copied is logged and the start goes on: if the computer's own runtime is too old the
+   * backend says so, and the message then mentions the file.
+   */
+  private addRuntimeLibraries(spec: ProcessSpec): RuntimeLibraryProblem[] {
+    if (!this.options.runtimeLibraries) return [];
+    return ensureRuntimeLibraries(this.options.runtimeLibraries, [spec.executable], (line) => this.log('client', line)).problems;
+  }
+
+  /** Where the logs are, for the sentences that send the reader there. */
+  private logsDirText(): string {
+    return this.logs?.dir ?? this.config?.logsDir ?? '';
   }
 
   private spawnService(
@@ -650,7 +678,14 @@ export class RinneLauncher {
           // Some mistakes, such as a pasted control character, have no line to name.
           if (event.piece) this.fail('backend', 'configSyntax', { line: event.piece });
           else this.fail('backend', 'configSyntaxNoLine');
-        } else this.fail('backend', 'backendExited', { code: 3 });
+        } else if (event.reason === 'runtime_dll_failed') {
+          // The program needs a newer Microsoft C++ runtime than the one on the computer (MON-293).
+          const part = backendPart(event.piece);
+          if (this.backendRuntimeProblem) this.fail('backend', 'runtimeDllCopyFailed', { part, file: this.backendRuntimeProblem.file });
+          else this.fail('backend', 'runtimeDllFailed', { part });
+        } else if (event.reason === 'context_init_failed') {
+          this.fail('backend', 'contextInitFailed', { part: backendPart(event.piece), logs: this.logsDirText() });
+        } else this.fail('backend', 'backendExited', { code: 3, logs: this.logsDirText() });
         break;
       case 'hello':
         if ((event.protocol ?? 0) > CLIENT_PROTOCOL_VERSION) {
@@ -773,7 +808,7 @@ export class RinneLauncher {
         if (text.includes('diary_review_aborted_by_user')) errorCode = 'diaryAborted';
         else if (text.includes('diary_review_input_unavailable')) errorCode = 'diaryInputClosed';
       }
-      this.fail(handle.role, errorCode, { code: code ?? signal ?? '-' });
+      this.fail(handle.role, errorCode, { code: code ?? signal ?? '-', logs: this.logsDirText() });
     }, 400);
   }
 

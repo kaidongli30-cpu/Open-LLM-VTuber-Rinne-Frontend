@@ -7,6 +7,7 @@ import { firstRunPickerLocked, firstRunScrollKey } from './first-run-settings';
 import { bytes, remainingMinutes, showDownloadRate } from './first-run-progress';
 import { actionStyle } from './first-run-styles';
 import { FirstRunLegacyStep } from './first-run-legacy';
+import { firstRunReasonKey } from './first-run-errors';
 
 export function firstRunPercent(done: number, total: number) {
   return total > 0 ? Math.min(100, Math.max(0, Math.floor((done / total) * 100))) : 0;
@@ -28,15 +29,17 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
   useEffect(() => { if (follow) card.current?.scrollIntoView({ block: 'end' }); }, [follow]);
   let errorText = '';
   const repairLimit = error?.kind === 'repairLimit';
+  // The reason is a code from the main process; the sentence says what happened and what to do.
+  const why = () => t(firstRunReasonKey(error?.reason, error?.file), { file: error?.file ?? '', path: state?.root ?? '' });
   if (error?.reason === 'file_in_use') errorText = t('firstRun.fileInUse');
   else if (error?.kind === 'space') errorText = t('firstRun.spaceError', { need: bytes(error.need ?? 0), free: bytes(error.free ?? 0) });
   else if (repairLimit && state?.item) {
     errorText = t('firstRun.repairLimit', { item: t('firstRun.items.' + state.item, { defaultValue: state.item }) });
   }
-  else if (error?.kind === 'location') errorText = t('firstRun.locationError', { reason: error.reason || t('firstRun.unknownReason') });
+  else if (error?.kind === 'location') errorText = t('firstRun.locationError', { reason: why() });
   else if (error?.kind === 'download' && error.reason === 'network') errorText = t('firstRun.downloadNetworkError');
-  else if (error?.kind === 'download') errorText = t('firstRun.downloadError', { reason: error.reason === 'source_unavailable' ? t('firstRun.sourceUnavailable') : error.reason || t('firstRun.unknownReason') });
-  else if (error?.kind === 'operation' && error.reason) errorText = t('firstRun.operationErrorReason', { reason: error.reason });
+  else if (error?.kind === 'download') errorText = t('firstRun.downloadError', { reason: why() });
+  else if (error?.kind === 'operation' && error.reason) errorText = t('firstRun.operationErrorReason', { reason: why() });
   else if (error || state?.phase === 'error' || failed) errorText = t('firstRun.operationError');
   return (
     <SettingsCard>
