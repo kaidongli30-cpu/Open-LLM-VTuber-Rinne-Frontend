@@ -18,7 +18,7 @@ import { describeFailure } from './failure';
 import { selectDefaultRoot, listDrives, inspectLocation, ensureOwnedDirectory, cleanupOwnedPaths, removeOwnedPath, LocationSpaceError, type Ownership } from './location';
 import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
-import { initialReplyLanguage } from '../ui-language';
+import { currentUiLanguage } from '../ui-language';
 import { withReplyLanguageTemplate } from './reply-language';
 
 const gib = (value: number): string => `${(value / 1024 ** 3).toFixed(2)} GiB`;
@@ -536,7 +536,7 @@ export class FirstRunController {
       join(cwd, 'conf.yaml'),
       join(data, 'conf.yaml'),
       this.userData,
-      initialReplyLanguage(),
+      currentUiLanguage(),
       (template, existing) => new Promise<void>((resolve, reject) => {
         const secret = existing ? '' : this.keys.read();
         const child = spawn(join(root, 'runtime', 'python', 'python.exe'), ['-X', 'utf8', '-m', 'open_llm_vtuber.data_root', 'init', '--data-root', data, '--template', template, '--program-root', cwd], { cwd, env: { ...process.env, PYTHONPATH: join(cwd, 'src'), PYTHONNOUSERSITE: '1' }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -552,6 +552,7 @@ export class FirstRunController {
         });
         child.stdin.on('error', () => {}); child.stdin.end(existing ? '' : `${secret}\n`);
       }),
+      (line) => this.log(line),
     );
     if (!this.keepStoredKey) this.keys.clear();
   }

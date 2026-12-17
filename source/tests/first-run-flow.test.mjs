@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
+import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
 import yaml from 'yaml';
 
@@ -273,7 +274,7 @@ const folderPromises = (disk) => ({
   rmdir: async (folder) => { if (under(disk, folder).length) throw Object.assign(new Error('not empty'), { code: 'ENOTEMPTY' }); },
 });
 
-function controllerFixture({ replyLanguage = 'zh', existingConfig = false, configKey, storedKey = true, fakeDownloads = false, autoReady = true, askOldVersion = false } = {}) {
+function controllerFixture({ replyLanguage = 'zh', existingConfig = false, configKey, storedKey = true, fakeDownloads = false, autoReady = true, askOldVersion = false, templateFailure } = {}) {
   const fixture = storageFixture();
   const { disk, storage, launcher } = fixture;
   const manifestText = fs.readFileSync('resources/rinne-runtime-manifest.json', 'utf8');
@@ -354,14 +355,21 @@ function controllerFixture({ replyLanguage = 'zh', existingConfig = false, confi
     'node:fs/promises': { rm: async (file) => disk.rmSync(file) },
     'node:child_process': { spawn },
     './legacy': legacy,
-    '../ui-language': { initialReplyLanguage: () => replyLanguage },
+    '../ui-language': { currentUiLanguage: () => replyLanguage },
     './reply-language': compile('src/main/first-run/reply-language.ts', {
       yaml,
       'node:path': win,
+      'node:util': { isDeepStrictEqual },
       'node:fs': {
         ...disk,
-        mkdtempSync: (prefix) => prefix.concat('fixture'),
-        rmSync: (folder) => under(disk, folder).forEach((file) => disk.rmSync(file)),
+        mkdtempSync: (prefix) => {
+          if (templateFailure === 'prepare') throw new Error('fixture temporary directory unavailable');
+          return prefix.concat('fixture');
+        },
+        rmSync: (folder) => {
+          if (templateFailure === 'cleanup') throw new Error('fixture temporary directory locked');
+          under(disk, folder).forEach((file) => disk.rmSync(file));
+        },
       },
     }),
     yaml: { parse }, './manifest': manifestModule, './test-options': testOptions,
@@ -963,19 +971,54 @@ test('a new installation asks about an older version before anything is initiali
   assert.equal(h.state().legacy, null);
 });
 
-['en', 'ja', 'zh'].forEach((replyLanguage) => {
-  test(`fresh initialization includes ${replyLanguage} before the first config is committed`, async () => {
-    const h = controllerFixture({ replyLanguage });
+const initTemplate = win.join(root, 'runtime', 'app', 'conf.yaml');
+const languageHeader = 'character_config: # 角色配置\r\n';
+const baseTemplate = `# 模板\r\n${languageHeader}    character_name: Rinne\r\n    enabled: True\r\n\r\nother:\r\n  reply_language: 'ja' # unrelated\r\n`;
+const languageLine = "    reply_language: 'zh' # 回复语言\r\n";
+
+[false, true].forEach((withLanguage) => {
+  ['en', 'ja', 'zh'].forEach((replyLanguage) => {
+    test(`fresh ${replyLanguage} initialization preserves template bytes (field present: ${withLanguage})`, async () => {
+      const h = controllerFixture({ replyLanguage });
+      const original = withLanguage
+        ? baseTemplate.replace('    enabled:', `${languageLine}    enabled:`) : baseTemplate;
+      h.disk.writeFileSync(initTemplate, original);
+      await h.controller.start();
+      await until(() => h.children.length === 1);
+      const template = flag(h.children[0], '--template');
+      let expected = original;
+      if (replyLanguage !== 'zh') {
+        expected = withLanguage
+          ? original.replace(languageLine, languageLine.replace("'zh'", `'${replyLanguage}'`))
+          : original.replace(languageHeader, `${languageHeader}    reply_language: '${replyLanguage}'\r\n`);
+      }
+      assert.deepEqual(h.disk.readFileSync(template), Buffer.from(expected));
+      assert.deepEqual(h.disk.readFileSync(initTemplate), Buffer.from(original));
+      assert.equal(template === initTemplate, replyLanguage === 'zh');
+      h.children[0].emit('close', 0);
+      await until(() => h.controller.job === null);
+      assert.equal(h.disk.existsSync(template), replyLanguage === 'zh');
+    });
+  });
+});
+
+['validation', 'prepare', 'cleanup'].forEach((templateFailure) => {
+  test(`reply language template ${templateFailure} failure does not stop initialization`, async () => {
+    const h = controllerFixture({ replyLanguage: 'ja', templateFailure });
+    // Updating an anchored character block would change both copies of the language.
+    if (templateFailure === 'validation') {
+      h.disk.writeFileSync(initTemplate, "character_config:\n  &character\n  reply_language: 'zh'\nother: *character\n");
+    }
     await h.controller.start();
     await until(() => h.children.length === 1);
     const template = flag(h.children[0], '--template');
-    const text = h.disk.readFileSync(template, 'utf8');
-    assert.equal(parse(text).character_config.reply_language, replyLanguage);
-    assert.ok(text.includes('# template'));
-    assert.ok(!h.disk.readFileSync(win.join(root, 'runtime', 'app', 'conf.yaml'), 'utf8').includes('reply_language'));
+    assert.equal(template === initTemplate, templateFailure !== 'cleanup');
     h.children[0].emit('close', 0);
     await until(() => h.controller.job === null);
-    assert.equal(h.disk.existsSync(template), false);
+    assert.notEqual(h.state().phase, 'error');
+    assert.match(firstRunLog(h), templateFailure === 'cleanup'
+      ? /Unable to remove the temporary/u : /initializing with the original template/u);
+    assert.equal(h.children.length, 1);
   });
 });
 

@@ -11,7 +11,7 @@ import { normalizeUiLanguage, UI_LANGUAGES } from "../../shared/ui-language";
 
 /**
  * The desktop client's own first default when this window has no language saved yet: the language picked before
- * (kept by the main process) or on the installer's first page. In a browser there is none.
+ * (kept by the main process), on the installer's first page, or the system default. In a browser there is none.
  */
 const desktopLanguageDetector = {
   name: "rinneDesktop",

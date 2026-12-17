@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-function compile(file) {
+function compile(file, globals = {}) {
   const module = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(code, { module, exports: module.exports }, { filename: file });
+  vm.runInNewContext(code, { module, exports: module.exports, ...globals }, { filename: file });
   return module.exports;
 }
 
@@ -37,6 +37,47 @@ test('the installer pick (an LCID) gives the first window language', () => {
   assert.equal(ui.uiLanguageFromLcid(1033), 'en');
   assert.equal(ui.uiLanguageFromLcid(1041), 'ja');
   ['1036', '', 'abc', -1, null].forEach((other) => assert.equal(ui.uiLanguageFromLcid(other), null));
+});
+
+test('with no saved or installer language, the first-run window and reply default use the same system language', () => {
+  [
+    ['en-US', ['en-US'], 'en'],
+    ['fr-FR', ['fr-FR', 'ja-JP'], 'ja'],
+    ['fr-FR', ['fr-FR'], 'en'],
+  ].forEach(([system, preferred, expected]) => {
+    const handlers = new Map();
+    const reads = new Set();
+    const main = compile('src/main/ui-language.ts', {
+      process: { execPath: 'test-install/Rinne.exe' },
+      require: (name) => ({
+        electron: {
+          app: {
+            isPackaged: true,
+            getPath: () => 'test-user-data',
+            getLocale: () => system,
+            getPreferredSystemLanguages: () => preferred,
+          },
+          ipcMain: { on: (channel, handler) => handlers.set(channel, handler) },
+        },
+        'node:fs': { readFileSync: (file) => {
+          reads.add(file);
+          throw Object.assign(new Error('fixture file missing'), { code: 'ENOENT' });
+        } },
+        'node:path': {
+          dirname: (file) => file.slice(0, file.lastIndexOf('/')),
+          join: (...parts) => parts.join('/'),
+        },
+        './first-run/storage': {},
+        '../shared/ui-language': ui,
+      })[name],
+    });
+    main.registerUiLanguageIpc();
+    const event = {};
+    handlers.get('ui-language:initial-sync')(event);
+    assert.equal(event.returnValue, expected);
+    assert.equal(main.currentUiLanguage(), event.returnValue);
+    assert.deepEqual([...reads], ['test-user-data/rinne-ui-language.json', 'test-install/installer-language.txt']);
+  });
 });
 
 test('the Japanese text has every Chinese key, with the same placeholders and nothing empty', () => {
