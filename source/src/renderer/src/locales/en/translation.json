@@ -371,7 +371,7 @@
       "languageDescription": "Choose the interface language",
       "languageEnglish": "English",
       "languageChinese": "中文",
-      "languageJapanese": "Japanese",
+      "languageJapanese": "日本語",
       "replyLanguage": "Rinne’s reply language",
       "replyLanguageSaved": "Saved. Restart Rinne to apply.",
       "replyLanguageDescription": "Choose the language of her written replies. Her voice is always Japanese. Save and restart Rinne to apply.",
@@ -717,14 +717,14 @@
     "vadMisfire": "Voice detected but too brief. Try speaking louder/longer, or adjust settings (lower speech threshold, lower negative threshold, reduce redemption frames)."
   },
   "aiState": {
-    "recognizing": "recognizing",
-    "recognizingQueued": "recognizing; will continue listening",
-    "idle": "idle",
-    "thinking-speaking": "thinking/speaking",
-    "interrupted": "interrupted",
-    "loading": "loading",
-    "listening": "listening",
-    "waiting": "waiting"
+    "recognizing": "Recognizing",
+    "recognizingQueued": "Recognizing; will continue listening",
+    "idle": "Idle",
+    "thinking-speaking": "Thinking/speaking",
+    "interrupted": "Interrupted",
+    "loading": "Loading",
+    "listening": "Listening",
+    "waiting": "Waiting"
   },
   "usage": {
     "pill": "Today {{amounts}}",
@@ -902,8 +902,7 @@
     "custom_pink_long_sleeve_pajamas": "Pajamas",
     "custom_navy_sailor_jk_skirt": "Sailor uniform",
     "custom_ivory_duffle_winter_coat": "Coat",
-    "custom_pink_ruffle_swimdress": "Swimsuit",
-    "unknown": "Outfit"
+    "custom_pink_ruffle_swimdress": "Swimsuit"
   },
   "desktopMenu": {
     "window": "Window Mode",
@@ -927,7 +926,7 @@
     "intro": "Live output of the backend. Closing this window does not affect Rinne."
   },
   "interfaceControls": {
-    "supportSignature": "— MoneShizuka",
+    "supportSignature": "—— いざよいみく（MoneShizuka）",
     "startupError": "Error loading required components. Please check the console for details.",
     "fullScreenExit": "Exit Full Screen",
     "restore": "Restore",
