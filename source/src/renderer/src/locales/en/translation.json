@@ -495,6 +495,14 @@
         "changedOnDisk": "The custom instructions changed after you opened the settings. Click “Undo changes here” to see the latest version, then edit again."
       },
       "layer2": {
+        "headings": {
+          "aboutUser": "About the user",
+          "recentLife": "The user's recent life",
+          "relationship": "The user and Rinne now",
+          "memories": "Important memories",
+          "plans": "Plans and promises",
+          "assumptions": "Things not to assume"
+        },
         "title": "Personal background",
         "compareWith": "Compared with the one from {{date}}: green is new, red struck-through was removed this time.",
         "firstOne": "This is the first personal background, so there is nothing earlier to compare with.",

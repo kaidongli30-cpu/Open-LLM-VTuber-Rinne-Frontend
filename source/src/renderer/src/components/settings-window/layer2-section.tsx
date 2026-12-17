@@ -6,6 +6,7 @@ import {
   cleanLayer2Line, layer2BlockEndKey, layer2BlockMarks, layer2LinesMatch, layer2NewRowsByAnchor, layer2RowChanged, layer2RowKey,
   type Layer2Line, type Layer2NewRow, type Layer2RowEdit,
 } from '@/utils/client-files-state';
+import { normalizeUiLanguage } from '../../../../shared/ui-language';
 import { FilesCard, Notice, dayLabel, filesErrorText, quietButton, smallButton } from './files-settings-shared';
 
 /** Where the cursor goes once a row is on screen; `end` puts it after the text. */
@@ -15,6 +16,17 @@ const growing = { fieldSizing: 'content' } as any;
 const ADDED_BG = 'rgba(47, 122, 88, 0.10)';
 const REMOVED_BG = 'rgba(178, 58, 78, 0.06)';
 const LIST_MARK = /^\s*(?:[-*•·]|\d+[.)、])\s+/;
+const headingKeys = new Map([
+  ['用户是什么样的人', 'aboutUser'],
+  ['Darling是什么样的人', 'aboutUser'],
+  ['用户最近的生活', 'recentLife'],
+  ['Darling最近的生活', 'recentLife'],
+  ['用户和凛祢现在的关系', 'relationship'],
+  ['Darling和凛祢现在的关系', 'relationship'],
+  ['两人重要的回忆', 'memories'],
+  ['以后的计划和约定', 'plans'],
+  ['不要假设的事', 'assumptions'],
+]);
 /** A heading in the full view: the whole line opens or folds the part under it. */
 const headingButton = {
   w: '100%', h: 'auto', minH: '32px', justifyContent: 'flex-start', gap: '8px', pl: '13px', pr: '10px', py: '4px',
@@ -84,7 +96,8 @@ function Tag({ tone, children }: { tone: 'ok' | 'accent' | 'muted'; children: st
 
 export function Layer2Section({ day }: { day: string }) {
   const store = useClientFiles();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = normalizeUiLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [showAllCompared, setShowAll] = useState(false);
   // The full view starts with every part folded to its heading; these are the
   // parts opened by clicking their heading.
@@ -274,6 +287,9 @@ export function Layer2Section({ day }: { day: string }) {
           {hasPrevious && blocks.length === 0 && <Notice>{t('settings.memory.layer2.noChanges')}</Notice>}
           {blocks.map((block) => {
             const id = `${block.blockIndex}-${block.title}`;
+            const headingKey = language === 'en' || language === 'ja'
+              ? headingKeys.get(view.titleAliases[block.title] ?? block.title) : undefined;
+            const heading = headingKey ? t(`settings.memory.layer2.headings.${headingKey}`) : block.title;
             // The full view lists the parts by heading, and a click on a heading
             // shows or hides everything under it. Text before the first heading
             // has no heading to click, so it is always shown.
@@ -286,12 +302,12 @@ export function Layer2Section({ day }: { day: string }) {
                   <Button type="button" {...headingButton} aria-expanded={open} aria-controls={`layer2-part-${block.blockIndex}`}
                     data-layer2-heading={block.blockIndex} onClick={() => flip(id)}>
                     <Text as="span" w="12px" flexShrink={0} textAlign="center" color="rinne.muted" aria-hidden="true">{open ? '▾' : '▸'}</Text>
-                    <Text as="span" flex="1" minW="0" textAlign="left" whiteSpace="normal" wordBreak="break-word">{block.title}</Text>
+                    <Text as="span" flex="1" minW="0" textAlign="left" whiteSpace="normal" wordBreak="break-word">{heading}</Text>
                     {marks.added > 0 && <Tag tone="ok">{`+${marks.added}`}</Tag>}
                     {marks.removed > 0 && <Tag tone="accent">{`−${marks.removed}`}</Tag>}
                     {marks.pending && <Tag tone="ok">{t('settings.memory.edited')}</Tag>}
                   </Button>
-                ) : block.title && <Text fontSize="14px" fontWeight="600" color="rinne.ink" mb="4px">{block.title}</Text>}
+                ) : block.title && <Text fontSize="14px" fontWeight="600" color="rinne.ink" mb="4px">{heading}</Text>}
                 {open && (
                   <Box id={folding ? `layer2-part-${block.blockIndex}` : undefined} mt={folding ? '2px' : undefined}>
                     <Stack gap="3px">

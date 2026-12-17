@@ -491,6 +491,14 @@
         "changedOnDisk": "自定义指令在你打开设置之后被改过了。点“撤销这部分的改动”看最新的样子，再改一次。"
       },
       "layer2": {
+        "headings": {
+          "aboutUser": "用户是什么样的人",
+          "recentLife": "用户最近的生活",
+          "relationship": "用户和凛祢现在的关系",
+          "memories": "两人重要的回忆",
+          "plans": "以后的计划和约定",
+          "assumptions": "不要假设的事"
+        },
         "title": "个人背景",
         "compareWith": "和 {{date}} 那一份比：绿色是新加的，红色划掉的是这次去掉的。",
         "firstOne": "这是第一份个人背景，没有上一份可以比。",

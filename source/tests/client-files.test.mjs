@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createInstance } from 'i18next';
 
 // Everything here uses invented data and test doubles; no real files or backend.
 function compile(file, modules = {}, globals = {}) {
@@ -643,11 +644,7 @@ test('diary link: the day\'s diary under the memory folder, which the main proce
   assert.deepEqual(plain(f.calls), [['openPath', diary]]);
 });
 
-test('memory page: a backend snapshot with a summary still shows only the diary, background and events for that day', async () => {
-  const f = stateFixture();
-  f.store.ensureMemory();
-  await f.answer(memorySnapshot());
-  assert.equal('compaction' in f.store.memory, false);
+function memoryRenderer(f, { i18n = { language: 'zh', t: (key) => key }, showFull = false } = {}) {
   const jsx = (type, props) => ({ type, props });
   const fragment = Symbol('fragment');
   const widgets = Object.fromEntries(['Box', 'Button', 'Flex', 'Input', 'Stack', 'Text', 'Textarea'].map((name) => [name, name]));
@@ -655,19 +652,23 @@ test('memory page: a backend snapshot with a summary still shows only the diary,
   const modules = {
     'react': {
       useEffect: () => {}, useLayoutEffect: () => {}, useMemo: (fn) => fn(), useRef: (value) => ({ current: value }),
-      useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
+      useState: (value) => {
+        const initial = typeof value === 'function' ? value() : value;
+        return [initial === false && showFull ? true : initial, () => {}];
+      },
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: fragment },
     '@chakra-ui/react': widgets,
-    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    'react-i18next': { useTranslation: () => ({ i18n, t: i18n.t }) },
     '@/context/client-files-context': { useClientFiles: () => f.store },
     '@/utils/client-files-state': f.files,
+    '../../../../shared/ui-language': compile('src/shared/ui-language.ts'),
     './settings-window-state': { scrollSettingsToTop: () => {} },
   };
   modules['./files-settings-shared'] = compile(components + 'files-settings-shared.tsx', modules);
   modules['./legacy-import-card'] = { LegacyImportCard: 'legacy-import' };
   modules['./layer2-section'] = compile(components + 'layer2-section.tsx', modules);
-  const { MemorySettingsPage } = compile(components + 'memory-settings-page.tsx', modules);
+  const memoryPage = () => compile(components + 'memory-settings-page.tsx', modules).MemorySettingsPage;
   function* walk(node) {
     if (Array.isArray(node)) {
       for (const item of node) yield* walk(item);
@@ -679,6 +680,16 @@ test('memory page: a backend snapshot with a summary still shows only the diary,
       }
     }
   }
+  return { memoryPage, Layer2Section: modules['./layer2-section'].Layer2Section, walk };
+}
+
+test('memory page: a backend snapshot with a summary still shows only the diary, background and events for that day', async () => {
+  const f = stateFixture();
+  f.store.ensureMemory();
+  await f.answer(memorySnapshot());
+  assert.equal('compaction' in f.store.memory, false);
+  const { memoryPage, walk } = memoryRenderer(f);
+  const MemorySettingsPage = memoryPage();
   const rendered = [...walk(MemorySettingsPage({ active: true }))];
   assert.deepEqual(rendered.map((p) => p['data-files-card']).filter(Boolean), ['layer2', 'events']);
   assert.ok(rendered.some((p) => p['data-memory-diary'] === '2026-11-09'));
@@ -695,4 +706,78 @@ test('memory page: a backend snapshot with a summary still shows only the diary,
   assert.ok(first.some((p) => p.children === 'settings.memory.layer2.firstOne'));
   assert.equal(first.some((p) => p.children === 'settings.memory.layer2.noChanges'), false);
   assert.equal(first.some((p) => p['data-layer2-toggle']), false);
+});
+
+const headingSamples = [
+  ['用户是什么样的人', 'About the user', 'ユーザーについて'],
+  ['用户最近的生活', "The user's recent life", 'ユーザーの最近の暮らし'],
+  ['用户和凛祢现在的关系', 'The user and Rinne now', 'ユーザーと凜祢の今の関係'],
+  ['两人重要的回忆', 'Important memories', '二人の大切な思い出'],
+  ['以后的计划和约定', 'Plans and promises', 'これからの予定と約束'],
+  ['不要假设的事', 'Things not to assume', '思い込まないこと'],
+];
+
+async function memoryI18n(language) {
+  const i18n = createInstance();
+  const resources = Object.fromEntries(['zh', 'en', 'ja'].map((locale) => [
+    locale, { translation: JSON.parse(fs.readFileSync(`src/renderer/src/locales/${locale}/translation.json`, 'utf8')) },
+  ]));
+  await i18n.init({ resources, lng: language, fallbackLng: 'en', supportedLngs: ['zh', 'en', 'ja'] });
+  return i18n;
+}
+
+['zh-TW', 'en-US', 'ja-JP'].forEach((language, column) => {
+  test(`memory headings: ${language} renders standard headings and aliases with the original block identity`, async () => {
+    const f = stateFixture();
+    const i18n = await memoryI18n(language);
+    const day = '2026-11-09';
+    const snapshot = memorySnapshot(day);
+    const publicTitles = headingSamples.map(([title]) => title);
+    const privateTitles = publicTitles.slice(0, 3).map((title) => title.replace('用户', 'Darling'));
+    const titles = [...publicTitles, ...privateTitles, '他最近的生活', '旧的相处方式', '自定栏目'];
+    const translated = headingSamples.map((row) => row[column]);
+    const expected = column === 0 ? titles : [
+      ...translated, ...translated.slice(0, 3), translated[1], translated[2], '自定栏目',
+    ];
+    snapshot.layer2.blocks = titles.map((title) => ({ title, lines: [{ text: '示例', change: 'added' }] }));
+    snapshot.layer2.title_aliases = { ...aliases, 旧的相处方式: privateTitles[2] };
+    f.store.ensureMemory();
+    await f.answer(snapshot);
+    const { Layer2Section, walk } = memoryRenderer(f, { i18n, showFull: true });
+    [snapshot.layer2.before_date, null].forEach((beforeDate) => {
+      f.store.memory.layer2.beforeDate = beforeDate;
+      const rendered = [...walk(Layer2Section({ day }))];
+      const renderedBlocks = rendered.filter((props) => props['data-layer2-block']);
+      assert.deepEqual(renderedBlocks.map((props) => props['data-layer2-block']), titles);
+      assert.deepEqual(renderedBlocks.map((props) => [...walk(props.children)]
+        .find((child) => child.mb === '4px' || (child.as === 'span' && child.flex === '1')).children), expected);
+      assert.equal(rendered.filter((props) => props['data-layer2-heading'] !== undefined).length, beforeDate ? titles.length : 0);
+    });
+  });
+
+  test(`memory save: ${language} sends the original heading bytes and only the intended edit`, async () => {
+    const f = stateFixture();
+    const day = '2026-11-09';
+    const snapshot = memorySnapshot(day);
+    snapshot.layer2.before_date = null;
+    snapshot.layer2.overview = overview.replace('用户是什么样的人', 'Darling是什么样的人');
+    snapshot.layer2.blocks = [{ ...blocks[0], title: 'Darling是什么样的人' }, ...blocks.slice(1)];
+    f.store.ensureMemory();
+    await f.answer(snapshot);
+    const { Layer2Section, walk } = memoryRenderer(f, { i18n: await memoryI18n(language) });
+    const rendered = [...walk(Layer2Section({ day }))];
+    assert.equal(f.store.hasChanges(), false);
+    const field = rendered.find((props) => props['data-layer2-field'] === '0:0');
+    assert.equal(field.value, '喜欢安静的早晨');
+    field.onChange({ target: { value: '喜欢晴朗的早晨' } });
+    const check = f.store.verify();
+    const checked = await f.answer({ type: 'settings-memory-applied', ok: true, dry_run: true });
+    assert.equal(await check, true);
+    const save = f.store.apply();
+    const saved = await f.answer({ type: 'settings-memory-applied', ok: true, written: ['layer2'] });
+    assert.equal(await save, true);
+    const originalFormat = Buffer.from(snapshot.layer2.overview.replace('喜欢安静的早晨', '喜欢晴朗的早晨').trimEnd());
+    assert.deepEqual(Buffer.from(checked.message.layer2.overview), originalFormat);
+    assert.deepEqual(Buffer.from(saved.message.layer2.overview), originalFormat);
+  });
 });
