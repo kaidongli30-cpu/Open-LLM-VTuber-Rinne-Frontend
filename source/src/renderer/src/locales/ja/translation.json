@@ -7,7 +7,7 @@
   "outfit": {
     "toastQueued": "この衣装への着替えを予約しました。凜祢が話し終えたら自動で着替えます",
     "toastFailed": "着替えに失敗しました。元の衣装のままです",
-    "toastAssetCheckFailed": "新しい衣装のファイルを確認できなかったため、着替えられませんでした",
+    "toastAssetCheckFailed": "新しい衣装のファイルが読み込みチェックに通らなかったため、着替えられませんでした",
     "toastChanged": "凜祢の着替えが終わりました",
     "toastLoadFailedRestoring": "新しい衣装を読み込めませんでした。元の衣装に戻しています：{{error}}",
     "toastRestoreFailed": "元の衣装に戻せませんでした：{{error}}",
@@ -41,10 +41,10 @@
       "app": "バックエンドプログラム",
       "bge": "記憶検索モデル",
       "deepseek-search": "検索ツール",
-      "outfit-mp-summer-uniform": "夏の制服の立ち絵",
+      "outfit-mp-summer-uniform": "夏制服の立ち絵",
       "outfit-mp-red-white-ruffled-casual": "赤と白のフリルの私服の立ち絵",
       "outfit-mp-red-cardigan-brown-skirt": "赤いカーディガンと茶色のスカートの立ち絵",
-      "outfit-mp-dark-navy-winter-uniform": "濃紺の冬の制服の立ち絵",
+      "outfit-mp-dark-navy-winter-uniform": "濃紺の冬制服の立ち絵",
       "outfit-mp-spirit-dress": "霊装の立ち絵"
     },
     "sourceUnavailable": "ダウンロード先がまだ公開されていません。しばらくしてからもう一度お試しください。",
@@ -840,7 +840,7 @@
       "memory_day_mismatch": "日付が一致しません。クライアントを開き直してください",
       "other": "予期しない問題が起きました。もう一度お試しください"
     },
-    "closeDiaryTitle": "日記を閉じますか？",
+    "closeDiaryTitle": "今すぐ閉じますか？",
     "closeDiaryText": "日記に保存していない変更があります。今閉じると変更は失われ、凜祢も今回はオンラインになりません。",
     "closeAnyway": "閉じる",
     "keepEditing": "編集に戻る",
