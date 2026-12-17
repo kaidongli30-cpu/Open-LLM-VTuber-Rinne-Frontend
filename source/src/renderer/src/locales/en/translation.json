@@ -1,6 +1,26 @@
 {
-  "outfit": { "notReady": " (not downloaded yet)" },
+  "subtitle": {
+    "characterName": "Rinne",
+    "characterRegion": "Rinne's lines",
+    "systemRegion": "System message"
+  },
+  "outfit": {
+    "toastQueued": "Got it. Rinne will change into this outfit after she finishes speaking",
+    "toastFailed": "The outfit could not be changed, so the current one stays",
+    "toastAssetCheckFailed": "The new outfit files did not pass the loading check",
+    "toastChanged": "Rinne has changed her outfit",
+    "toastLoadFailedRestoring": "The new outfit could not be loaded; restoring the previous one: {{error}}",
+    "toastRestoreFailed": "The previous outfit could not be restored: {{error}}",
+    "pickerTitle": "Change Rinne's outfit",
+    "needsBackend": "Outfits can be changed once the backend is connected",
+    "groupGame": "Game art",
+    "groupCustom": "Made by the author",
+    "current": " (current)",
+    "queued": " (queued)",
+    "notReady": " (not downloaded yet)"
+  },
   "firstRun": {
+    "languageLabel": "Display language (Rinne always speaks Japanese)",
     "diaryWaiting": "A diary is waiting for you",
     "diaryWaitingOf": "A diary is waiting for you ({{index}} of {{total}})",
     "diaryOpen": "Open",
@@ -349,6 +369,7 @@
       "languageDescription": "Choose the interface language",
       "languageEnglish": "English",
       "languageChinese": "中文",
+      "languageJapanese": "日本語",
       "subtitleDescription": "Display her words on screen",
       "backgroundDescription": "Choose a background from the available images; takes effect once connected to the backend",
       "customBackgroundDescription": "An image address takes priority over the selected background",
@@ -603,6 +624,15 @@
     }
   },
   "footer": {
+    "videoCompressedLabel": "Save videos compressed",
+    "videoOriginalLabel": "Save videos in original quality",
+    "videoCompressedHint": "Videos are compressed before they are saved and watched",
+    "videoOriginalHint": "Keeps the original video; over 70 MiB it is watched in lossless parts",
+    "videoMode": "Video: {{mode}}",
+    "videoCompressed": "compressed",
+    "videoOriginal": "original quality",
+    "saveTo": "Save to",
+    "voiceNotDelivered": "The voice message has not been confirmed as delivered yet.",
     "typeYourMessage": "Type your message...",
     "cameraControl": "Click to start camera",
     "cameraStopping": "Click to stop camera",

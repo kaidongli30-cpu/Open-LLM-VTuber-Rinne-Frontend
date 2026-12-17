@@ -7,6 +7,8 @@ import 'lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css';
 import './launcher.css';
 import enTranslation from '../locales/en/translation.json';
 import zhTranslation from '../locales/zh/translation.json';
+import jaTranslation from '../locales/ja/translation.json';
+import { pickUiLanguage, UI_LANGUAGE_LOCALES, type UiLanguage } from '../../../shared/ui-language';
 
 type Params = Record<string, string | number>;
 type Dict = { [key: string]: unknown };
@@ -22,10 +24,18 @@ function readStoredLanguage(): string {
   }
 }
 
-// Same choice as the main window: the saved language first, then the system's.
-const language: 'zh' | 'en' = (readStoredLanguage() || navigator.language || 'en')
-  .toLowerCase().startsWith('zh') ? 'zh' : 'en';
-const strings: Dict = language === 'zh' ? zhTranslation : enTranslation;
+function desktopInitialLanguage(): string {
+  try {
+    return window.api?.uiLanguage?.initial ?? '';
+  } catch {
+    return '';
+  }
+}
+
+// Same choice as the main window: the saved language first, then the one picked before or in the installer,
+// then the system's.
+const language: UiLanguage = pickUiLanguage([readStoredLanguage(), desktopInitialLanguage(), navigator.language]);
+const strings: Dict = { zh: zhTranslation, en: enTranslation, ja: jaTranslation }[language];
 const fallbackStrings: Dict = enTranslation;
 
 function lookup(dict: Dict, key: string): string | undefined {
@@ -53,7 +63,7 @@ function formatDay(day: string | null | undefined): string {
   const match = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null;
   if (!match) return day ?? '';
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat(language === 'zh' ? 'zh-CN' : 'en-US', {
+  return new Intl.DateTimeFormat(UI_LANGUAGE_LOCALES[language], {
     month: 'long', day: 'numeric', timeZone: 'UTC',
   }).format(date);
 }

@@ -53,6 +53,7 @@ test('outfit availability supports older backends and blocks both immediate and 
       audioTaskQueue: { hasTask: () => false },
       setPendingProfileId: (id) => calls.push(['queue', id]),
       beginSwitch: (id) => calls.push(['send', id]), toaster: { create() {} },
+      i18next: { t: (key) => key },
     });
     fn('target');
     assert.deepEqual(calls, ready === false ? [] : [[busy ? 'queue' : 'send', 'target']]);

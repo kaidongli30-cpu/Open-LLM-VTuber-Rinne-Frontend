@@ -1,6 +1,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
+import i18next from 'i18next';
 import { toaster } from '@/components/ui/toaster';
 import { wsService, type MessageEvent } from '@/services/websocket-service';
 import { useAiState } from '@/context/ai-state-context';
@@ -76,7 +77,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
     if (busy) {
       setPendingProfileId(profileId);
       toaster.create({
-        title: '已记下这套衣服，凛祢说完后自动更换',
+        title: i18next.t('outfit.toastQueued'),
         type: 'info',
         duration: 2200,
       });
@@ -114,7 +115,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
         activeRequestRef.current = null;
         setIsSwitching(false);
         toaster.create({
-          title: message.error || '换装失败，仍保留原来的衣服',
+          title: message.error || i18next.t('outfit.toastFailed'),
           type: 'error',
           duration: 3500,
         });
@@ -126,7 +127,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
           getLastSelectedRinneEmotion() ?? undefined,
         );
         if (!status?.available) {
-          throw new Error(status?.error || '新服装资源未通过加载检查');
+          throw new Error(status?.error || i18next.t('outfit.toastAssetCheckFailed'));
         }
         setCurrentProfileId(request.targetProfileId);
         setRendererRevision((revision) => revision + 1);
@@ -134,7 +135,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
         setIsSwitching(false);
         if (!request.rollback) {
           toaster.create({
-            title: '凛祢已经换好衣服了',
+            title: i18next.t('outfit.toastChanged'),
             type: 'success',
             duration: 2000,
           });
@@ -142,7 +143,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
       } catch (error) {
         if (!request.rollback && request.previousProfileId) {
           toaster.create({
-            title: `新服装加载失败，正在恢复原服装：${String(error)}`,
+            title: i18next.t('outfit.toastLoadFailedRestoring', { error: String(error) }),
             type: 'error',
             duration: 4000,
           });
@@ -159,7 +160,7 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
           activeRequestRef.current = null;
           setIsSwitching(false);
           toaster.create({
-            title: `恢复原服装失败：${String(error)}`,
+            title: i18next.t('outfit.toastRestoreFailed', { error: String(error) }),
             type: 'error',
             duration: 4000,
           });

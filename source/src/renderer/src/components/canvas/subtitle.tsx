@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSubtitle } from '@/context/subtitle-context';
 import { useLive2DConfig } from '@/context/live2d-config-context';
 import { splitDialogueByEmotion } from './subtitle-text';
@@ -8,6 +9,7 @@ import './subtitle.css';
 const Subtitle = memo((): JSX.Element | null => {
   const { dialogueText, showSubtitle, subtitleKind } = useSubtitle();
   const { modelInfo } = useLive2DConfig();
+  const { t } = useTranslation();
 
   if (!showSubtitle) return null;
   const paragraphs = subtitleKind === 'character'
@@ -17,10 +19,10 @@ const Subtitle = memo((): JSX.Element | null => {
   return (
     <section
       className={`live-dialogue live-dialogue--${subtitleKind}`}
-      aria-label={subtitleKind === 'character' ? '凛祢的对话' : '系统提示'}
+      aria-label={t(subtitleKind === 'character' ? 'subtitle.characterRegion' : 'subtitle.systemRegion')}
     >
       <div className="live-dialogue__nameplate">
-        <span className="live-dialogue__name">凛祢</span>
+        <span className="live-dialogue__name">{t('subtitle.characterName')}</span>
       </div>
       <div className="live-dialogue__body">
         <div className="live-dialogue__text">

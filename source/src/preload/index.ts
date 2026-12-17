@@ -35,6 +35,19 @@ declare global {
 
 let contextMenuRequested: (() => void) | undefined;
 
+/**
+ * The first window language when the window has none saved yet: the one picked in the app before (kept by the
+ * main process) or on the installer's first page. Null leaves it to the system language.
+ */
+const uiLanguageInitial: string | null = (() => {
+  try {
+    const value = ipcRenderer.sendSync("ui-language:initial-sync");
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
+})();
+
 function settingsLanguage(): string | undefined {
   try { return localStorage.getItem('i18nextLng') ?? undefined; }
   catch { return undefined; }
@@ -49,6 +62,11 @@ const api = {
   getSmartAppControlNotice: (): Promise<SmartAppControlState> => ipcRenderer.invoke('smart-app-control:startup-notice'),
   dismissSmartAppControlNotice: () => ipcRenderer.send('smart-app-control:dismiss'),
   rinneFirstRun,
+  uiLanguage: {
+    initial: uiLanguageInitial,
+    /** Tells the main process the language picked, for the dialogs and menus it shows itself. */
+    set: (language: string) => ipcRenderer.send("ui-language:set", language),
+  },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke("get-app-version"),
   setIgnoreMouseEvents: (ignore: boolean) => {
     ipcRenderer.send("set-ignore-mouse-events", ignore);

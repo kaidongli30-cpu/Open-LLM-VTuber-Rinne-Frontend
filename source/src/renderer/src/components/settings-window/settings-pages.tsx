@@ -140,7 +140,7 @@ export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licens
             <SettingsSelect
               labelKey="settings.general.language" descriptionKey="settings.general.languageDescription"
               value={general.settings.language} onChange={(value) => general.handleSettingChange('language', value)}
-              options={[{ label: t('settings.general.languageEnglish'), value: 'en' }, { label: t('settings.general.languageChinese'), value: 'zh' }]}
+              options={[{ label: t('settings.general.languageEnglish'), value: 'en' }, { label: t('settings.general.languageChinese'), value: 'zh' }, { label: t('settings.general.languageJapanese'), value: 'ja' }]}
             />
             <SettingsSwitch labelKey="settings.general.showSubtitle" descriptionKey="settings.general.subtitleDescription" checked={general.showSubtitle} onChange={general.setShowSubtitle} />
             {!general.settings.useCameraBackground && (

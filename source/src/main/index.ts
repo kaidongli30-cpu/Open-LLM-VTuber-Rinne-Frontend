@@ -24,6 +24,7 @@ import { installQuietWindows } from './test-quiet-windows';
 import { readSmartAppControlState } from './smart-app-control';
 import { createSmartAppControlStartupNotice } from './smart-app-control-startup';
 import { startReleaseChecks } from "./release-update";
+import { currentUiLanguage, registerUiLanguageIpc } from "./ui-language";
 
 installQuietWindows();
 
@@ -310,7 +311,7 @@ function startMainWindow(): void {
       if (text === null) menuManager["updateTrayMenu"]();
       else tray.setToolTip(text);
     },
-  });
+  }, { uiLanguage: currentUiLanguage });
 
   app.on("activate", showExistingWindow);
 
@@ -373,6 +374,7 @@ function registerOldVersionImportIpc(): void {
 async function startPrimaryApplication(): Promise<void> {
   registerLauncherIpc(() => launcher);
   registerOldVersionImportIpc();
+  registerUiLanguageIpc();
   const userDataDir = app.getPath("userData");
   const notice = createSmartAppControlStartupNotice(readSmartAppControlState(), userDataDir);
   ipcMain.handle('smart-app-control:startup-notice', (event) => {

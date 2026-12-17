@@ -150,12 +150,12 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
             <Button
               type="button"
               aria-label={
-                videoUploadMode === "normal" ? "压缩保存视频" : "原画保存视频"
+                videoUploadMode === "normal" ? t("footer.videoCompressedLabel") : t("footer.videoOriginalLabel")
               }
               title={
                 videoUploadMode === "normal"
-                  ? "视频将压缩后保存和观看"
-                  : "保留原视频；超过70 MiB时无损分段观看"
+                  ? t("footer.videoCompressedHint")
+                  : t("footer.videoOriginalHint")
               }
               variant="ghost"
               justifyContent="flex-start"
@@ -169,8 +169,9 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
               }
             >
               <LuVideo size={18} />
-              视频：
-              {videoUploadMode === "normal" ? "压缩保存" : "原画保存"}
+              {t("footer.videoMode", {
+                mode: videoUploadMode === "normal" ? t("footer.videoCompressed") : t("footer.videoOriginal"),
+              })}
             </Button>
             {mode === "window" && (
               <Box borderTop="1px solid" borderColor="rinne.line" mt="1" p="2">
@@ -182,7 +183,7 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
                     color="rinne.muted"
                     mb="1"
                   >
-                    保存到
+                    {t("footer.saveTo")}
                   </Text>
                 </label>
                 <Input

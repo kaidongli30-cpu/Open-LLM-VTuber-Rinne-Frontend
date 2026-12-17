@@ -8,6 +8,7 @@ import { bytes, remainingMinutes, showDownloadRate } from './first-run-progress'
 import { actionStyle } from './first-run-styles';
 import { FirstRunLegacyStep } from './first-run-legacy';
 import { firstRunReasonKey } from './first-run-errors';
+import { FirstRunLanguagePicker } from './first-run-language';
 
 export function firstRunPercent(done: number, total: number) {
   return total > 0 ? Math.min(100, Math.max(0, Math.floor((done / total) * 100))) : 0;
@@ -45,6 +46,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
     <SettingsCard>
       <Stack ref={card} scrollMarginBottom="24px" gap="12px" py="16px" data-first-run-card="true" data-first-run-phase={state?.phase ?? 'loading'}>
         <Text as="h3" fontSize="18px" color="rinne.ink">{t(ready ? 'firstRun.ready' : 'firstRun.title')}</Text>
+        <FirstRunLanguagePicker />
         <Flex align="center" gap="12px" wrap="wrap">
           <Text flex="1" minW="0" overflowWrap="anywhere" fontSize="13px" color="rinne.muted" data-first-run-root="true">
             {state?.root ? t('firstRun.location', { path: state.root }) : t('firstRun.loading')}

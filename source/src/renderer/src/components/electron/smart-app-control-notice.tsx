@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   smartAppControlEvaluationNotice, smartAppControlNotice, type SmartAppControlState,
 } from '../../../../shared/smart-app-control';
+import { pickUiLanguage } from '../../../../shared/ui-language';
 
 export function SmartAppControlNotice() {
   const { t, i18n } = useTranslation();
@@ -18,7 +19,7 @@ export function SmartAppControlNotice() {
   }, []);
 
   if (state === 0) return null;
-  const language = i18n.language.startsWith('zh') ? 'zh' : 'en';
+  const language = pickUiLanguage([i18n.language]);
   const message = state === 2 ? smartAppControlEvaluationNotice[language] : smartAppControlNotice[language];
   const close = () => {
     setState(0);

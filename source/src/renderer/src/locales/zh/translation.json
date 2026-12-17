@@ -1,6 +1,26 @@
 {
-  "outfit": { "notReady": "（还没下好）" },
+  "subtitle": {
+    "characterName": "凛祢",
+    "characterRegion": "凛祢的对话",
+    "systemRegion": "系统提示"
+  },
+  "outfit": {
+    "toastQueued": "已记下这套衣服，凛祢说完后自动更换",
+    "toastFailed": "换装失败，仍保留原来的衣服",
+    "toastAssetCheckFailed": "新服装资源未通过加载检查",
+    "toastChanged": "凛祢已经换好衣服了",
+    "toastLoadFailedRestoring": "新服装加载失败，正在恢复原服装：{{error}}",
+    "toastRestoreFailed": "恢复原服装失败：{{error}}",
+    "pickerTitle": "给凛祢换衣服",
+    "needsBackend": "后端连接后才能换装",
+    "groupGame": "游戏原画",
+    "groupCustom": "作者自制",
+    "current": "（当前）",
+    "queued": "（已排队）",
+    "notReady": "（还没下好）"
+  },
   "firstRun": {
+    "languageLabel": "界面语言（凛祢说话始终是日语）",
     "diaryWaiting": "有日记等你确认",
     "diaryWaitingOf": "有日记等你确认（第 {{index}} 篇，共 {{total}} 篇）",
     "diaryOpen": "打开",
@@ -348,6 +368,7 @@
       "languageDescription": "选择设置界面的语言",
       "languageEnglish": "English",
       "languageChinese": "中文",
+      "languageJapanese": "日本語",
       "subtitleDescription": "在画面上显示她说的话",
       "backgroundDescription": "从已有图片中选择背景，连接后端后生效",
       "customBackgroundDescription": "填入图片地址后优先使用这张背景",
@@ -599,6 +620,15 @@
     }
   },
   "footer": {
+    "videoCompressedLabel": "压缩保存视频",
+    "videoOriginalLabel": "原画保存视频",
+    "videoCompressedHint": "视频将压缩后保存和观看",
+    "videoOriginalHint": "保留原视频；超过70 MiB时无损分段观看",
+    "videoMode": "视频：{{mode}}",
+    "videoCompressed": "压缩保存",
+    "videoOriginal": "原画保存",
+    "saveTo": "保存到",
+    "voiceNotDelivered": "语音消息尚未确认送达。",
     "typeYourMessage": "想和凛祢说点什么……",
     "cameraControl": "点击启动摄像头",
     "cameraStopping": "点击停止摄像头",

@@ -64,6 +64,7 @@ function loadUpdate(transport = { createRequestFile() { throw new Error('unexpec
     './release-update-helper': helperModule,
     './smart-app-control': { readSmartAppControlState: async () => 0 },
     '../shared/smart-app-control': compile('src/shared/smart-app-control.ts'),
+    '../shared/ui-language': compile('src/shared/ui-language.ts'),
   }, { process: { env: {}, platform: 'win32', resourcesPath: 'C:\\Rinne\\resources', execPath: 'C:\\Rinne\\app.exe', pid: 1, argv: [] } });
 }
 

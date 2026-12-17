@@ -6,17 +6,39 @@ import LanguageDetector from "i18next-browser-languagedetector";
 // Import translation resources
 import enTranslation from "./locales/en/translation.json";
 import zhTranslation from "./locales/zh/translation.json";
+import jaTranslation from "./locales/ja/translation.json";
+import { normalizeUiLanguage, UI_LANGUAGES } from "../../shared/ui-language";
+
+/**
+ * The desktop client's own first default when this window has no language saved yet: the language picked before
+ * (kept by the main process) or on the installer's first page. In a browser there is none.
+ */
+const desktopLanguageDetector = {
+  name: "rinneDesktop",
+  lookup(): string | undefined {
+    try {
+      return window.api?.uiLanguage?.initial ?? undefined;
+    } catch {
+      return undefined;
+    }
+  },
+};
+
+const languageDetector = new LanguageDetector();
+languageDetector.addDetector(desktopLanguageDetector);
 
 // Configure i18next instance
 i18n
   // Detect user language
-  .use(LanguageDetector)
+  .use(languageDetector)
   // Pass the i18n instance to react-i18next
   .use(initReactI18next)
   // Initialize i18next
   .init({
     // Default language when detection fails
     fallbackLng: "en",
+    // zh, en and ja; 'zh-CN' or 'ja-JP' from the system is read as 'zh' or 'ja'.
+    supportedLngs: [...UI_LANGUAGES],
     // Debug mode for development
     debug: process.env.NODE_ENV === "development",
     // Namespaces configuration
@@ -30,11 +52,16 @@ i18n
       zh: {
         translation: zhTranslation,
       },
+      ja: {
+        translation: jaTranslation,
+      },
     },
     // Language detection options
     detection: {
       // Order and from where user language should be detected
-      order: ["localStorage", "navigator"],
+      // The language saved in this window stays first, so a language picked before keeps its place.
+      order: ["localStorage", "rinneDesktop", "navigator"],
+      convertDetectedLanguage: (lng: string) => normalizeUiLanguage(lng) ?? lng,
       // Cache user language detection
       caches: ["localStorage"],
       // HTML attribute with which to set language
@@ -55,6 +82,8 @@ i18n.on("languageChanged", (lng) => {
   localStorage.setItem("i18nextLng", lng);
   // Update HTML document lang attribute
   document.documentElement.lang = lng;
+  // The main process shows some dialogs and menus itself; they follow the language picked here.
+  window.api?.uiLanguage?.set(lng);
 });
 
 export default i18n;

@@ -14,8 +14,36 @@ export interface ConfigFile {
   name: string;
 }
 
+/** Text the main process shows itself after a menu action; Chinese when the window has not said its language. */
+const MENU_TEXT = {
+  zh: {
+    support: '支持开发者',
+    routeError: '通道没有切换成功，请重新打开右键菜单确认后再试。',
+    watchError: '陪看没有切换成功，请重新打开右键菜单确认后再试。',
+  },
+  en: {
+    support: 'Support the developer',
+    routeError: 'The route was not switched. Open the right-click menu again to check, then try again.',
+    watchError: 'Watch-together was not switched. Open the right-click menu again to check, then try again.',
+  },
+  ja: {
+    support: '開発者を応援する',
+    routeError: 'ルートを切り替えられませんでした。右クリックメニューをもう一度開いて確認してから、やり直してください。',
+    watchError: '「一緒に見る」を切り替えられませんでした。右クリックメニューをもう一度開いて確認してから、やり直してください。',
+  },
+} as const;
+
+/** The window's language as the preload reports it ('zh', 'zh-CN', 'ja' …). */
+function menuLanguage(language: unknown, fallback: keyof typeof MENU_TEXT): keyof typeof MENU_TEXT {
+  if (typeof language !== 'string') return fallback;
+  const primary = language.toLowerCase().split(/[-_]/u)[0];
+  return primary === 'zh' || primary === 'en' || primary === 'ja' ? primary : fallback;
+}
+
 export class MenuManager {
   private firstRun = false;
+  /** The language the window gave with its last menu; the error boxes that follow a menu action use it. */
+  private lastMenuLanguage: unknown = undefined;
   setFirstRun(value: boolean): void { this.firstRun = value; this.updateTrayMenu(); }
   private tray: Tray | null = null;
 
@@ -191,7 +219,7 @@ export class MenuManager {
         },
       },
       ...(!this.firstRun ? [{
-        label: typeof language === 'string' && language.startsWith('zh') ? '支持开发者' : 'Support the developer',
+        label: MENU_TEXT[menuLanguage(language, 'en')].support,
         click: () => event.sender.send('support-developer'),
       }] : []),
     ];
@@ -201,15 +229,16 @@ export class MenuManager {
   private setupContextMenu(): void {
     ipcMain.on('route-switch-error', (event) => {
       if (!BrowserWindow.fromWebContents(event.sender)) return;
-      void dialog.showMessageBox({ type: 'error', title: '凛祢',
-        message: '通道没有切换成功，请重新打开右键菜单确认后再试。' });
+      const text = MENU_TEXT[menuLanguage(this.lastMenuLanguage, 'zh')];
+      void dialog.showMessageBox({ type: 'error', title: '凛祢', message: text.routeError });
     });
     ipcMain.on('watch-switch-error', (event) => {
       if (!BrowserWindow.fromWebContents(event.sender)) return;
-      void dialog.showMessageBox({ type: 'error', title: '凛祢',
-        message: '陪看没有切换成功，请重新打开右键菜单确认后再试。' });
+      const text = MENU_TEXT[menuLanguage(this.lastMenuLanguage, 'zh')];
+      void dialog.showMessageBox({ type: 'error', title: '凛祢', message: text.watchError });
     });
     ipcMain.on('show-context-menu', (event, routes: unknown = [], watch: unknown = null, language?: unknown) => {
+      this.lastMenuLanguage = language;
       const win = BrowserWindow.fromWebContents(event.sender);
       if (win) {
         const screenPoint = screen.getCursorScreenPoint();

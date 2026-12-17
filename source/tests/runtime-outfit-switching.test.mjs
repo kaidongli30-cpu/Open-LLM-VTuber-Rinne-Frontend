@@ -203,8 +203,12 @@ test('both video controls use the shared plus menu with the same save modes', as
   const menu = await source('src/renderer/src/components/footer/input-plus-menu.tsx');
   assert.match(pet, /<InputPlusMenu mode="pet" \/>/);
   assert.match(live, /<InputPlusMenu mode="window" \/>/);
-  assert.match(menu, /videoUploadMode === "normal" \? "压缩保存" : "原画保存"/);
-  assert.match(menu, /压缩保存视频/);
-  assert.match(menu, /原画保存视频/);
+  // The words are in the locales (zh, en, ja); the Chinese ones stay as they were.
+  const zh = JSON.parse(await source('src/renderer/src/locales/zh/translation.json'));
+  assert.match(menu, /videoUploadMode === "normal" \? t\("footer\.videoCompressed"\) : t\("footer\.videoOriginal"\)/);
+  assert.equal(zh.footer.videoCompressed, '压缩保存');
+  assert.equal(zh.footer.videoOriginal, '原画保存');
+  assert.equal(zh.footer.videoCompressedLabel, '压缩保存视频');
+  assert.equal(zh.footer.videoOriginalLabel, '原画保存视频');
   assert.doesNotMatch(menu, /普通视频|原画质保存/);
 });

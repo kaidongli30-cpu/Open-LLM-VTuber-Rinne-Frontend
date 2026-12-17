@@ -35,7 +35,11 @@ nsis:
   allowToChangeInstallationDirectory: true
   perMachine: false
   allowElevation: false
-  installerLanguages: [zh_CN]
+  # The installer asks for its language first (Chinese, English or Japanese; the system's is preselected) and
+  # writes the pick next to the program, where the client takes it as the first window language.
+  installerLanguages: [zh_CN, en_US, ja_JP]
+  multiLanguageInstaller: true
+  displayLanguageSelector: true
   language: '2052'
   artifactName: ${name}-${version}-setup.${ext}
   # The name people see (desktop, start menu, installed apps). productName and the exe name stay: the install

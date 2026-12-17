@@ -1,6 +1,7 @@
 import { app, dialog, shell } from 'electron';
 import { readSmartAppControlState } from './smart-app-control';
 import { smartAppControlNotice, type SmartAppControlState } from '../shared/smart-app-control';
+import { pickUiLanguage, type UiLanguage } from '../shared/ui-language';
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -49,7 +50,7 @@ export interface UpdateFeed {
   version: string;
   releasePage: string;
   installer: { name: string; size: number; sha256: string; sources: UpdateSource[] };
-  notes: { zh?: string; en?: string };
+  notes: { zh?: string; en?: string; ja?: string };
 }
 
 type JsonObject = Record<string, unknown>;
@@ -126,8 +127,10 @@ export function parseUpdateFeed(value: unknown, testMode = false): UpdateFeed {
   const notes: UpdateFeed['notes'] = {};
   const zh = note(rawNotes.zh, 'zh');
   const en = note(rawNotes.en, 'en');
+  const ja = note(rawNotes.ja, 'ja');
   if (zh !== undefined) notes.zh = zh;
   if (en !== undefined) notes.en = en;
+  if (ja !== undefined) notes.ja = ja;
   return {
     version,
     releasePage: releasePage(input.release_page),
@@ -159,19 +162,48 @@ export interface DialogText { title: string; message: string; buttons: [string] 
 
 /**
  * `language` is the dialog language; notes are used only in their own language. English notes are followed by a
- * space; Chinese notes are not (they end with their own full stop).
+ * space; Chinese and Japanese notes are not (they end with their own full stop).
  */
 export function dialogText(
   kind: DialogKind,
-  language: 'zh' | 'en',
+  language: UiLanguage,
   values: { version: string; sizeMb: number; notes?: string },
 ): DialogText {
   if (kind === 'smart-app-control') return {
-    title: language === 'zh' ? '智能应用控制' : 'Smart App Control',
+    title: { zh: '智能应用控制', en: 'Smart App Control', ja: 'スマート アプリ コントロール' }[language],
     message: smartAppControlNotice[language],
     buttons: [language === 'zh' ? '确定' : 'OK'],
   };
-  const notes = values.notes ? (language === 'zh' ? values.notes : `${values.notes} `) : '';
+  const notes = values.notes ? (language === 'en' ? `${values.notes} ` : values.notes) : '';
+  if (language === 'ja') {
+    switch (kind) {
+      case 'found': return {
+        title: '凜祢の新しいバージョンがあります',
+        message: `バージョン ${values.version} が公開されました。${notes}更新するには、まずインストーラー（約 ${values.sizeMb} MB）をダウンロードします。インストール後は凜祢が自動でもう一度開きます。会話、日記、記憶はそのまま残ります。`,
+        buttons: ['あとで', '更新する'],
+      };
+      case 'ready': return {
+        title: '新しいバージョンのダウンロードが終わりました',
+        message: '今すぐ更新しますか？凜祢はいったん終了し、インストール後に自動でもう一度開きます。通常は1〜2分です。',
+        buttons: ['あとで', '今すぐ更新'],
+      };
+      case 'failed': return {
+        title: '更新をダウンロードできませんでした',
+        message: 'ネットワークがつながっていないか、プロキシがオフになっているため、ダウンロードが終わりませんでした。ダウンロード済みの部分は残り、次回は続きからダウンロードします。ダウンロードページを開いて、自分でダウンロードすることもできます。',
+        buttons: ['OK', 'ダウンロードページを開く'],
+      };
+      case 'mismatch': return {
+        title: '今回の更新はインストールしませんでした',
+        message: 'ダウンロードしたインストーラーが公開されたものと一致しなかったため、破棄しました。インストールはしていません。あとでもう一度試すか、ダウンロードページを開いて自分でダウンロードしてください。',
+        buttons: ['OK', 'ダウンロードページを開く'],
+      };
+      case 'notstarted': return {
+        title: '今回は更新できませんでした',
+        message: 'インストーラーを起動できなかったため、今回は更新していません。凜祢はこのまま動きます。次回またお知らせします。ダウンロードページを開いて、自分でインストールすることもできます。',
+        buttons: ['OK', 'ダウンロードページを開く'],
+      };
+    }
+  }
   if (language === 'zh') {
     switch (kind) {
       case 'found': return {
@@ -233,6 +265,7 @@ export function dialogText(
 const TRAY_TEXT = {
   zh: (percent: number) => `凛祢 - 更新下载中 ${percent}%`,
   en: (percent: number) => `Rinne - downloading update ${percent}%`,
+  ja: (percent: number) => `凜祢 - 更新をダウンロード中 ${percent}%`,
 };
 
 type SpawnFunction = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
@@ -251,6 +284,8 @@ export interface ReleaseCheckDeps {
   isPackaged: boolean;
   version: string;
   languages: string[];
+  /** The window language for dialogs; without it, the first system language decides. Downloads still go by `languages`. */
+  uiLanguage?: () => UiLanguage;
   userDataDir: string;
   manifestPath: string;
   execPath: string;
@@ -397,8 +432,8 @@ export class ReleaseUpdater {
 
   constructor(private readonly options: ReleaseCheckOptions, deps: ReleaseCheckDeps) { this.deps = deps; }
 
-  private get language(): 'zh' | 'en' {
-    return /^zh/iu.test(this.deps.languages[0] ?? '') ? 'zh' : 'en';
+  private get language(): UiLanguage {
+    return this.deps.uiLanguage?.() ?? pickUiLanguage(this.deps.languages.slice(0, 1));
   }
 
   private get updatesDir(): string | null { return this.root === null ? null : join(this.root, 'updates'); }

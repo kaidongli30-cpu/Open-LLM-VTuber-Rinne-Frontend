@@ -2,6 +2,8 @@ interface Window {
   api?: {
     rinneFirstRun: import('../../shared/first-run').RinneFirstRunApi;
     getAppVersion: () => Promise<string>;
+    /** Desktop only: the first window language (picked before or in the installer) and a way to report a new one. */
+    uiLanguage?: { initial: string | null; set: (language: string) => void };
     onSupportDeveloper?: (callback: () => void) => () => void;
     getSmartAppControlNotice?: () => Promise<import('../../shared/smart-app-control').SmartAppControlState>;
     dismissSmartAppControlNotice?: () => void;

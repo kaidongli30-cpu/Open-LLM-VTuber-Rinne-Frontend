@@ -32,8 +32,8 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
   } = useRinneOutfits();
   const [open, setOpen] = useState(false);
   const groups = [
-    { id: 'game', label: '游戏原画' },
-    { id: 'custom', label: '作者自制' },
+    { id: 'game', label: t('outfit.groupGame') },
+    { id: 'custom', label: t('outfit.groupCustom') },
   ] as const;
 
   const updatePetPopoverInteraction = useCallback((isHovering: boolean) => {
@@ -70,8 +70,8 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
     >
       <PopoverTrigger asChild>
         <IconButton
-          aria-label="给凛祢换衣服"
-          title="给凛祢换衣服"
+          aria-label={t('outfit.pickerTitle')}
+          title={t('outfit.pickerTitle')}
           disabled={!available || isSwitching}
           {...(mode === 'pet'
             ? inputSubtitleStyles.iconButton
@@ -104,9 +104,9 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
         zIndex={1500}
       >
         <PopoverBody p="3" display="flex" flexDirection="column" maxH="360px">
-          <Text fontFamily="heading" fontWeight="600" mb="2">给凛祢换衣服</Text>
+          <Text fontFamily="heading" fontWeight="600" mb="2">{t('outfit.pickerTitle')}</Text>
           {!available && (
-            <Text fontSize="sm" color="rinne.muted">后端连接后才能换装</Text>
+            <Text fontSize="sm" color="rinne.muted">{t('outfit.needsBackend')}</Text>
           )}
           <Box minH="0" overflowY="auto" pr="1">
             {groups.map((group) => {
@@ -145,7 +145,7 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
                             requestSwitch(profile.profile_id);
                           }}
                         >
-                          {profile.menu_label}{!ready ? t('outfit.notReady') : ''}{current ? '（当前）' : pending ? '（已排队）' : ''}
+                          {profile.menu_label}{!ready ? t('outfit.notReady') : ''}{current ? t('outfit.current') : pending ? t('outfit.queued') : ''}
                         </Button>
                       );
                     })}
