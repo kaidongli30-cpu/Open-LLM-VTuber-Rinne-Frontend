@@ -2,6 +2,7 @@ import { Box } from '@chakra-ui/react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import licenseText from 'lxgw-wenkai-screen-webfont/OFL.txt?raw';
+import { UI_LANGUAGE_LABEL_KEYS, UI_LANGUAGES } from '../../../../shared/ui-language';
 import { SettingsApiProvider, useSettingsApi } from '@/context/settings-api-context';
 import { ClientFilesScope, useSettingsFiles } from '@/context/client-files-context';
 import { toaster } from '@/components/ui/toaster';
@@ -72,7 +73,7 @@ function ConnectedBody({ onClose, request }: { onClose: () => void; request?: Se
       value={[String(api.value('reply_language') ?? replyLanguage)]}
       onChange={([language]) => api.setField('reply_language', language)}
       disabled={api.phase !== 'ready' || busy}
-      options={[{ label: '中文', value: 'zh' }, { label: 'English', value: 'en' }, { label: '日本語', value: 'ja' }]}
+      options={UI_LANGUAGES.map((value) => ({ label: t(UI_LANGUAGE_LABEL_KEYS[value]), value }))}
     />
   );
   return <SettingsWindow
@@ -82,13 +83,14 @@ function ConnectedBody({ onClose, request }: { onClose: () => void; request?: Se
     beforeSave={async (options) => {
       // Memory and library changes are checked first, so a refusal writes nothing.
       if (!(await files.store.verify())) { if (files.store.saveProblem) files.showProblem(files.store.saveProblem.section); return false; }
+      const replyLanguageChanged = typeof replyLanguage === 'string' && api.value('reply_language') !== replyLanguage;
       const result = await api.save();
       if (!result.ok) return false;
       await noteRestartNeeded(result.restart_needed);
       // From 「重启凛祢」 the restart follows at once, so no reminder (MON-135).
       if (result.restart_needed && !options?.restart) {
         toaster.create({
-          title: t('settings.models.savedRestart'), type: 'info', duration: 8000,
+          title: t(replyLanguageChanged ? 'settings.general.replyLanguageSaved' : 'settings.models.savedRestart'), type: 'info', duration: 8000,
           ...(getRestartState().available
             ? { action: { label: t('restart.button'), onClick: startRestart }, meta: { petClickable: true } } : {}),
         });

@@ -35,7 +35,9 @@ function fixture() {
     close() { this.readyState = 3; }
   }
   const { wsService: service } = compile('src/renderer/src/services/websocket-service.tsx', {
-    rxjs: { BehaviorSubject, Subject }, '@/components/ui/toaster': { toaster: { create() {} } },
+    i18next: { default: { t: (key) => key } },
+    rxjs: { BehaviorSubject, Subject },
+    '@/components/ui/toaster': { toaster: { create() {} } },
   }, { WebSocket: Socket, console: { error() {}, warn() {} } });
   service.onStateChange((state) => states.push(state));
   service.onMessage((message) => messages.push(message));

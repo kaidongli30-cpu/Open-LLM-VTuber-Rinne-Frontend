@@ -99,7 +99,8 @@ function EventRow({ day, item, editable }: { day: string; item: EventItem; edita
   const error = store.memoryErrors[day]?.events;
   const mine = error && error.file === item.file;
   const update = (patch: Partial<EventDraft>) => store.setEvent(item.file, { ...value, ...patch, deleted: false });
-  const typeLabel = (type: string) => (type === '瞬间' ? t('settings.memory.events.typeMoment') : type === '事件' ? t('settings.memory.events.typeEvent') : type);
+  const typeLabel = (type: string) => (['瞬间', '瞬間', 'Moment', 'moment'].includes(type) ? t('settings.memory.events.typeMoment')
+    : ['事件', '出来事', 'Event', 'event'].includes(type) ? t('settings.memory.events.typeEvent') : type);
   return (
     <Box borderRadius="rinne.control" bg={value.deleted ? 'rgba(178, 58, 78, 0.06)' : open ? 'rinne.panel' : 'transparent'} px="10px" py="8px"
       data-event-file={item.file}>

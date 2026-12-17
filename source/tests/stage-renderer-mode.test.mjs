@@ -50,6 +50,7 @@ function pagesFixture() {
     '@/context/bgurl-context': { useBgUrl: () => ({ backgroundFiles: [] }) },
     '@/context/character-config-context': { useConfig: () => ({ configFiles: [], confName: '' }) },
     '@/context/websocket-context': { useWebSocket: () => ({}) },
+    '@/utils/outfit-label': compile('utils/outfit-label.ts'),
     '@/utils/outfit-ready': compile('utils/outfit-ready.ts'), '@/context/rinne-outfit-context': { useRinneOutfits: () => ({ profiles: [] }) },
     '@/hooks/sidebar/setting/use-general-settings': { useGeneralSettings: () => general },
     '@/hooks/sidebar/setting/use-agent-settings': { useAgentSettings: () => ({ settings: {} }) },
@@ -108,6 +109,7 @@ function bridgeFixture(store) {
     '@/utils/settings-api-state': { SettingsClient: Client }, '@/utils/stage-renderer-mode': store,
   });
   const { ConnectedSettingsWindow } = compile('components/settings-window/connected-settings-window.tsx', {
+    '../../../../shared/ui-language': {},
     '@chakra-ui/react': { Box: 'Box' }, 'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
     'lxgw-wenkai-screen-webfont/OFL.txt?raw': {}, '@/context/settings-api-context': api,
@@ -130,7 +132,8 @@ function bridgeFixture(store) {
   }, { window: {} });
   const { SettingsPages } = pagesFixture();
   return () => {
-    context.current = api.SettingsApiProvider({ children: null }).props.value;
+    const provider = api.SettingsApiProvider({ children: null });
+    context.current = provider.type(provider.props).props.value;
     const connected = ConnectedSettingsWindow({ onClose: noop }).props.children;
     const windowProps = connected.type(connected.props).props;
     assert.equal(windowProps.rendererMode, store.getStageRendererMode());
@@ -161,18 +164,31 @@ function rendererFixture(store, statuses, browser = false) {
     }
   };
   let committedRevision;
+  let hitHandoff;
+  const t = (key) => key;
   const { CharacterRenderer } = compile('components/canvas/character-renderer.tsx', {
+    'react-i18next': { useTranslation: () => ({ t, i18n: { language: 'zh' } }) },
+    '@/context/mode-context': { useMode: () => ({ mode: 'window' }) },
+    './portrait-hit-handoff': { PortraitHitHandoff: function mockHitHandoff() { this.reset = noop; } },
     react: {
       useState: (initial) => { renderer ??= initial; return [renderer, (next) => { renderer = next; dirty = true; }]; },
       useCallback: (fn) => fn,
       useEffect: queueEffect,
       useLayoutEffect: queueEffect,
-      useRef: (initial) => (committedRevision ??= { current: initial }),
+      useRef: (initial) => {
+        if (typeof initial === 'number') {
+          committedRevision ??= { current: initial };
+          return committedRevision;
+        }
+        hitHandoff ??= { current: initial };
+        return hitHandoff;
+      },
     }, 'react/jsx-runtime': { jsx, jsxs: jsx },
     '@/components/canvas/live2d': { Live2D: 'Live2D' }, '@/components/canvas/rinne-legacy': { RinneLegacy: 'RinneLegacy' },
     '@/components/canvas/rinne-spirit-dress': { RinneSpiritDress: 'RinneSpiritDress' },
     '@/hooks/utils/use-ipc-handlers': { useIpcHandlers: noop }, '@/hooks/utils/use-interrupt': { useInterrupt: noop },
-    '@/hooks/utils/use-audio-task': { useAudioTask: noop }, '@/utils/outfit-ready': compile('utils/outfit-ready.ts'), '@/context/rinne-outfit-context': { useRinneOutfits: () => ({ rendererRevision: revision }) },
+    '@/hooks/utils/use-audio-task': { useAudioTask: noop }, '@/utils/outfit-label': compile('utils/outfit-label.ts'),
+    '@/utils/outfit-ready': compile('utils/outfit-ready.ts'), '@/context/rinne-outfit-context': { useRinneOutfits: () => ({ rendererRevision: revision }) },
     '@/utils/stage-renderer-mode': store,
     './renderer-revision': compile('components/canvas/renderer-revision.ts', {}),
   }, { window: browser ? {} : { api: { rinneLegacy: { getStatus: () => {

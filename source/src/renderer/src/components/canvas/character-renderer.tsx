@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { outfitLabel } from "@/utils/outfit-label";
 import { Live2D } from "@/components/canvas/live2d";
 import { RinneLegacy } from "@/components/canvas/rinne-legacy";
 import { RinneSpiritDress } from "@/components/canvas/rinne-spirit-dress";
@@ -24,6 +26,7 @@ type RendererState = { revision: number } & (
       defaultPortraitId: number;
       outfitDisplayName: string;
       offlineAcceptance: boolean;
+      outfitNumber?: number;
     }
   | {
       mode: "rinne-spirit";
@@ -33,7 +36,10 @@ type RendererState = { revision: number } & (
 );
 
 export function CharacterRenderer({ showSidebar }: CharacterRendererProps) {
-  const { rendererRevision } = useRinneOutfits();
+  const { rendererRevision, currentProfileId } = useRinneOutfits();
+  const { t, i18n } = useTranslation();
+  const zhSummerOutfitName = t("outfitNames.mp_summer_uniform", { lng: "zh" });
+  const zhSpiritOutfitName = t("outfitNames.mp_spirit_dress", { lng: "zh" });
   const { mode } = useMode();
   const [renderer, setRenderer] = useState<RendererState>({
     mode: "checking",
@@ -80,7 +86,7 @@ export function CharacterRenderer({ showSidebar }: CharacterRendererProps) {
               revision: rendererRevision,
               canvasSize: status.canvasSize ?? 2048,
               outfitDisplayName:
-                status.outfitDisplayName ?? "游戏原画：灵装凛祢",
+                status.outfitDisplayName ?? zhSpiritOutfitName,
             });
             return;
           }
@@ -89,7 +95,8 @@ export function CharacterRenderer({ showSidebar }: CharacterRendererProps) {
             revision: rendererRevision,
             canvasSize: status.canvasSize ?? 2048,
             defaultPortraitId: status.defaultPortraitId ?? 60102,
-            outfitDisplayName: status.outfitDisplayName ?? "游戏原画：夏季校服",
+            outfitDisplayName: status.outfitDisplayName ?? zhSummerOutfitName,
+            outfitNumber: status.outfitNumber,
             offlineAcceptance: status.offlineAcceptance === true,
           });
         } else {
@@ -104,7 +111,7 @@ export function CharacterRenderer({ showSidebar }: CharacterRendererProps) {
     return () => {
       cancelled = true;
     };
-  }, [rendererRevision]);
+  }, [rendererRevision, zhSpiritOutfitName, zhSummerOutfitName]);
 
   const fallbackToLive2D = useCallback((error: Error) => {
     if (!isCurrentRendererRevision(renderer.revision, committedRevision.current)) return;
@@ -125,18 +132,21 @@ export function CharacterRenderer({ showSidebar }: CharacterRendererProps) {
       <RinneSpiritDress
         key={`rinne-spirit-${renderer.revision}`}
         canvasSize={renderer.canvasSize}
-        outfitDisplayName={renderer.outfitDisplayName}
+        outfitDisplayName={outfitLabel(t, i18n.language, "mp_spirit_dress", renderer.outfitDisplayName)}
         onFatal={fallbackToLive2D}
         hitTransition={hitTransition}
       />
     );
   }
+  const profilesByNumber = ['mp_summer_uniform', 'mp_red_white_ruffled_casual',
+    'mp_red_cardigan_brown_skirt', 'mp_dark_navy_winter_uniform'];
+  const profileId = currentProfileId ?? profilesByNumber[(renderer.outfitNumber ?? 1) - 1];
   return (
     <RinneLegacy
       key={`rinne-${renderer.revision}`}
       canvasSize={renderer.canvasSize}
       defaultPortraitId={renderer.defaultPortraitId}
-      outfitDisplayName={renderer.outfitDisplayName}
+      outfitDisplayName={outfitLabel(t, i18n.language, profileId, renderer.outfitDisplayName)}
       offlineAcceptance={renderer.offlineAcceptance}
       onFatal={fallbackToLive2D}
       hitTransition={hitTransition}

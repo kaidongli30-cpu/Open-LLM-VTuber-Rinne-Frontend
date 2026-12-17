@@ -734,10 +734,15 @@ async function memoryI18n(language) {
     const snapshot = memorySnapshot(day);
     const publicTitles = headingSamples.map(([title]) => title);
     const privateTitles = publicTitles.slice(0, 3).map((title) => title.replace('用户', 'Darling'));
-    const titles = [...publicTitles, ...privateTitles, '他最近的生活', '旧的相处方式', '自定栏目'];
+    const localizedTitles = headingSamples.flatMap(([, english, japanese]) => [english, japanese]);
+    const originalTitles = [...publicTitles, ...privateTitles, '他最近的生活', '旧的相处方式', '自定栏目'];
+    const titles = [...originalTitles, ...localizedTitles];
     const translated = headingSamples.map((row) => row[column]);
-    const expected = column === 0 ? titles : [
-      ...translated, ...translated.slice(0, 3), translated[1], translated[2], '自定栏目',
+    const expected = [
+      ...(column === 0 ? originalTitles : [
+        ...translated, ...translated.slice(0, 3), translated[1], translated[2], '自定栏目',
+      ]),
+      ...translated.flatMap((title) => [title, title]),
     ];
     snapshot.layer2.blocks = titles.map((title) => ({ title, lines: [{ text: '示例', change: 'added' }] }));
     snapshot.layer2.title_aliases = { ...aliases, 旧的相处方式: privateTitles[2] };

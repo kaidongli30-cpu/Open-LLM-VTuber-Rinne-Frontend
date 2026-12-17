@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 
 interface AcceptanceExpression {
   portraitSuffix: number;
   label: string;
-  description: string;
 }
 
 interface ResolvedAcceptanceExpression extends AcceptanceExpression {
@@ -21,21 +21,21 @@ interface RinneLegacyAcceptancePanelProps {
 }
 
 const EXPRESSIONS: readonly AcceptanceExpression[] = Object.freeze([
-  { portraitSuffix: 1, label: "thinking", description: "思考" },
-  { portraitSuffix: 2, label: "neutral", description: "中性" },
-  { portraitSuffix: 3, label: "confused", description: "困惑" },
-  { portraitSuffix: 4, label: "gentle", description: "温柔" },
-  { portraitSuffix: 5, label: "awkward", description: "尴尬" },
-  { portraitSuffix: 6, label: "happy", description: "开心" },
-  { portraitSuffix: 7, label: "worried", description: "担心" },
-  { portraitSuffix: 8, label: "surprised", description: "惊讶" },
-  { portraitSuffix: 9, label: "dissatisfaction", description: "不满" },
-  { portraitSuffix: 10, label: "flustered", description: "慌乱" },
-  { portraitSuffix: 11, label: "sad", description: "悲伤" },
-  { portraitSuffix: 12, label: "embarrassed", description: "难为情" },
-  { portraitSuffix: 13, label: "shy", description: "害羞" },
-  { portraitSuffix: 14, label: "uneasy", description: "不安" },
-  { portraitSuffix: 15, label: "angry", description: "生气" },
+  { portraitSuffix: 1, label: "thinking" },
+  { portraitSuffix: 2, label: "neutral" },
+  { portraitSuffix: 3, label: "confused" },
+  { portraitSuffix: 4, label: "gentle" },
+  { portraitSuffix: 5, label: "awkward" },
+  { portraitSuffix: 6, label: "happy" },
+  { portraitSuffix: 7, label: "worried" },
+  { portraitSuffix: 8, label: "surprised" },
+  { portraitSuffix: 9, label: "dissatisfaction" },
+  { portraitSuffix: 10, label: "flustered" },
+  { portraitSuffix: 11, label: "sad" },
+  { portraitSuffix: 12, label: "embarrassed" },
+  { portraitSuffix: 13, label: "shy" },
+  { portraitSuffix: 14, label: "uneasy" },
+  { portraitSuffix: 15, label: "angry" },
 ]);
 
 function messageFrom(error: unknown): string {
@@ -54,6 +54,7 @@ export function RinneLegacyAcceptancePanel({
   onSetMouthLevel,
   onSetSpeechDemo,
 }: RinneLegacyAcceptancePanelProps) {
+  const { t } = useTranslation();
   const portraitFamily = defaultPortraitId - (defaultPortraitId % 100);
   const expressions = EXPRESSIONS.map((expression) => ({
     ...expression,
@@ -62,14 +63,14 @@ export function RinneLegacyAcceptancePanel({
   const shyPortraitId = portraitFamily + 13;
   const shyMouthPortraitId = portraitFamily + 4;
   const [selected, setSelected] = useState("neutral");
-  const [status, setStatus] = useState("等待运行层初始化");
+  const [status, setStatus] = useState<{ key: string; values?: Record<string, string | number> }>({ key: "waiting" });
   const [cycling, setCycling] = useState(false);
   const [speechDemo, setSpeechDemo] = useState(false);
   const [mouthLevel, setMouthLevel] = useState(0);
   const cycleToken = useRef(0);
 
   useEffect(() => {
-    if (ready) setStatus("运行层就绪；未连接后端或 TTS");
+    if (ready) setStatus({ key: "ready" });
   }, [ready]);
 
   useEffect(
@@ -87,24 +88,22 @@ export function RinneLegacyAcceptancePanel({
 
   const choose = useCallback(
     async (expression: ResolvedAcceptanceExpression) => {
-      setStatus(`载入 MP${expression.portraitId} · ${expression.label}`);
+      setStatus({ key: "loading", values: { id: expression.portraitId, label: expression.label } });
       try {
         const portraitId = await onSelectEmotion(expression.label);
         if (portraitId !== expression.portraitId) {
           throw new Error(
-            `${expression.label} 返回了意外的 MP${portraitId ?? "null"}`,
+            t("offlinePreview.unexpected", { label: expression.label, id: portraitId ?? "null" }),
           );
         }
         setSelected(expression.label);
-        setStatus(
-          `已验证 MP${expression.portraitId} · ${expression.label}（${expression.description}）`,
-        );
+        setStatus({ key: "verified", values: { id: expression.portraitId, label: expression.label } });
       } catch (error) {
-        setStatus(`失败：${messageFrom(error)}`);
+        setStatus({ key: "failed", values: { detail: messageFrom(error) } });
         throw error;
       }
     },
-    [onSelectEmotion],
+    [onSelectEmotion, t],
   );
 
   const cycleAll = async () => {
@@ -117,7 +116,7 @@ export function RinneLegacyAcceptancePanel({
         await choose(expression);
         await wait(850);
       }
-      if (cycleToken.current === token) setStatus("15 个表情循环验证完成");
+      if (cycleToken.current === token) setStatus({ key: "cycleDone" });
     } catch {
       // choose already reports the exact failure in the panel.
     } finally {
@@ -130,13 +129,9 @@ export function RinneLegacyAcceptancePanel({
     try {
       onSetSpeechDemo(enabled);
       setSpeechDemo(enabled);
-      setStatus(
-        enabled
-          ? "正在用离线音量序列循环驱动嘴型（没有音频或 TTS）"
-          : "离线嘴型演示已停止",
-      );
+      setStatus({ key: enabled ? "speechOn" : "speechOff" });
     } catch (error) {
-      setStatus(`失败：${messageFrom(error)}`);
+      setStatus({ key: "failed", values: { detail: messageFrom(error) } });
     }
   };
 
@@ -148,15 +143,15 @@ export function RinneLegacyAcceptancePanel({
       }
       onSetMouthLevel(value);
       setMouthLevel(value);
-      setStatus(`手动嘴型幅度 ${Math.round(value * 100)}%`);
+      setStatus({ key: "mouthStatus", values: { value: Math.round(value * 100) } });
     } catch (error) {
-      setStatus(`失败：${messageFrom(error)}`);
+      setStatus({ key: "failed", values: { detail: messageFrom(error) } });
     }
   };
 
   return createPortal(
     <section
-      aria-label="凛祢离线验收面板"
+      aria-label={t("offlinePreview.panel")}
       style={{
         position: "fixed",
         top: 20,
@@ -182,10 +177,10 @@ export function RinneLegacyAcceptancePanel({
       }
     >
       <div style={{ fontSize: 18, fontWeight: 700 }}>
-        {outfitDisplayName} · 桌宠离线验收
+        {t("offlinePreview.title", { outfit: outfitDisplayName })}
       </div>
       <p style={{ margin: "8px 0 14px", color: "#d9c6d3", lineHeight: 1.45 }}>
-        真实 WebGL2 运行层；后端与 TTS 保持关闭，不发送聊天消息或写入聊天记录。
+        {t("offlinePreview.intro")}
       </p>
       <button
         type="button"
@@ -203,7 +198,7 @@ export function RinneLegacyAcceptancePanel({
           cursor: ready && !cycling ? "pointer" : "not-allowed",
         }}
       >
-        {cycling ? "正在循环 15 个表情…" : "依次循环全部 15 个表情"}
+        {t(cycling ? "offlinePreview.cycling" : "offlinePreview.cycle")}
       </button>
       <div
         style={{
@@ -236,7 +231,8 @@ export function RinneLegacyAcceptancePanel({
             <span style={{ display: "block", fontWeight: 700 }}>
               {expression.label}
             </span>
-            MP{expression.portraitId} · {expression.description}
+            {`MP${expression.portraitId} · `}
+            {t(`offlineExpressions.${expression.label}`)}
           </button>
         ))}
       </div>
@@ -248,13 +244,10 @@ export function RinneLegacyAcceptancePanel({
         }}
       >
         <div style={{ fontWeight: 700, marginBottom: 8 }}>
-          正式 shy · MP{shyPortraitId} + MP{shyMouthPortraitId} gentle 嘴型
+          {t("offlinePreview.shyTitle", { portrait: shyPortraitId, mouth: shyMouthPortraitId })}
         </div>
         <p style={{ margin: 0, color: "#d9c6d3", lineHeight: 1.4 }}>
-          点击上方 shy
-          即可验收正式效果。身体、头发、眼睛、浓腮红、眨眼与呼吸来自 MP
-          {shyPortraitId}，仅嘴部及连续语音嘴型来自 MP
-          {shyMouthPortraitId}。
+          {t("offlinePreview.shyDetail", { portrait: shyPortraitId, mouth: shyMouthPortraitId })}
         </p>
       </div>
       <div
@@ -279,12 +272,12 @@ export function RinneLegacyAcceptancePanel({
             cursor: ready ? "pointer" : "not-allowed",
           }}
         >
-          {speechDemo ? "停止离线连续嘴型" : "启动离线连续嘴型"}
+          {t(speechDemo ? "offlinePreview.stopSpeech" : "offlinePreview.startSpeech")}
         </button>
         <label style={{ display: "block", marginTop: 12 }}>
-          手动嘴型幅度：{Math.round(mouthLevel * 100)}%
+          {t("offlinePreview.mouthValue", { value: Math.round(mouthLevel * 100) })}
           <input
-            aria-label="手动嘴型幅度"
+            aria-label={t("offlinePreview.mouthLabel")}
             type="range"
             min="0"
             max="1"
@@ -305,7 +298,10 @@ export function RinneLegacyAcceptancePanel({
           lineHeight: 1.4,
         }}
       >
-        {status}
+        {t(`offlinePreview.${status.key}`, {
+          ...status.values,
+          ...(status.key === "verified" ? { description: t(`offlineExpressions.${status.values?.label}`) } : {}),
+        })}
       </output>
     </section>,
     document.body,

@@ -45,11 +45,11 @@ test('clothes precede raise hand on stage and interrupt in the pet panel', async
 
   assert.match(
     pet,
-    /<OutfitPickerButton mode="pet" \/>\s*<IconButton\s*aria-label="Interrupt"/,
+    /<OutfitPickerButton mode="pet" \/>\s*<IconButton\s*aria-label=\{t\('interfaceControls\.interrupt'\)\}/,
   );
   assert.match(
     live,
-    /<OutfitPickerButton mode="window" \/>\s*<IconButton\s*aria-label="Raise hand"/,
+    /<OutfitPickerButton mode="window" \/>\s*<IconButton\s*aria-label=\{t\('interfaceControls\.raiseHand'\)\}/,
   );
 });
 

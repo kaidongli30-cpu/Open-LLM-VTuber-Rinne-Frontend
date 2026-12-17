@@ -130,6 +130,10 @@ test('main menu preserves position and the rest of the menu and returns selectio
     dialog: { showMessageBox: (value) => dialogs.push(value) } };
   const { MenuManager } = compile('src/main/menu-manager.ts', {
     electron, './route-menu': main, './watch-menu': compile('src/main/watch-menu.ts'),
+    '../shared/ui-language': compile('src/shared/ui-language.ts'),
+    './ui-language': { currentUiLanguage: () => 'zh' },
+    './ui-copy': { uiCopy: Object.fromEntries(['zh', 'en', 'ja'].map((language) => [language,
+      JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))])) },
     '../../resources/icon.ico?asset': { default: 'fixture-icon' }, '../../resources/tray-32.png?asset': { default: 'fixture-tray' },
   });
   new MenuManager(() => {});
@@ -146,6 +150,17 @@ test('main menu preserves position and the rest of the menu and returns selectio
   menu.find((item) => item.label === 'OpenAI 官方').click();
   assert.deepEqual(selected, [['route-selected', 'openai']]);
   handlers['route-switch-error'](event);
+  ['en', 'ja'].forEach((language) => {
+    handlers['show-context-menu'](event, items, { label: '陪看', enabled: true, watching: true }, language);
+    const labels = popups.at(-1).map(({ label }) => label);
+    const copy = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'));
+    assert.ok(labels.includes(copy.desktopMenu.microphone));
+    assert.ok(labels.includes(copy.settings.models.providers.relay));
+    assert.ok(labels.includes(copy.watchTogether.menuItem));
+    assert.ok(!labels.includes('中转站'));
+    handlers['route-switch-error'](event);
+    assert.equal(dialogs.at(-1).title, copy.desktopMenu.errorTitle);
+  });
   assert.equal(dialogs[0].message, '通道没有切换成功，请重新打开右键菜单确认后再试。');
   for (const routes of [[], undefined, null, [{ value: 'invalid', label: 'bad', checked: true }]]) {
     handlers['show-context-menu'](event, routes);

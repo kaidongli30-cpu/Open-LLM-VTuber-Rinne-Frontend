@@ -316,12 +316,8 @@ test("host integration keeps one whole-model Live2D fallback", async () => {
   assert.ok(rinneComponent.includes('aria-label="Rinne native mouth overlay"'));
   assert.equal(acceptancePanel.includes("onSelectShySmileCandidate"), false);
   assert.ok(acceptancePanel.includes("createPortal"));
-  assert.ok(
-    acceptancePanel.includes(
-      "正式 shy · MP{shyPortraitId} + MP{shyMouthPortraitId}",
-    ),
-  );
-  assert.ok(acceptancePanel.includes("浓腮红、眨眼与呼吸来自"));
+  assert.ok(acceptancePanel.includes('t("offlinePreview.shyTitle", { portrait: shyPortraitId, mouth: shyMouthPortraitId })'));
+  assert.ok(acceptancePanel.includes('t("offlinePreview.shyDetail", { portrait: shyPortraitId, mouth: shyMouthPortraitId })'));
   const acceptedLabels = [
     "thinking",
     "neutral",
@@ -343,11 +339,7 @@ test("host integration keeps one whole-model Live2D fallback", async () => {
     assert.ok(acceptancePanel.includes(`label: "${label}"`), label);
   }
   assert.equal(acceptancePanel.includes("embarressed"), false);
-  assert.ok(
-    acceptancePanel.includes(
-      "后端与 TTS 保持关闭，不发送聊天消息或写入聊天记录",
-    ),
-  );
+  assert.ok(acceptancePanel.includes('t("offlinePreview.intro")'));
 });
 
 test("accepted spirit dress is a sixth isolated renderer with fifteen approved labels", async () => {

@@ -32,6 +32,7 @@ declare global {
           reason: "ready" | "not_enabled" | "not_configured" | "invalid_bundle";
           defaultPortraitId?: number;
           outfitDisplayName?: string;
+          outfitNumber?: number;
           runtimeKind?: "outfit" | "spirit";
           portraitCount?: number;
           canvasSize?: number;
@@ -53,6 +54,7 @@ declare global {
           reason: "ready" | "not_enabled" | "not_configured" | "invalid_bundle";
           defaultPortraitId?: number;
           outfitDisplayName?: string;
+          outfitNumber?: number;
           runtimeKind?: "outfit" | "spirit";
           portraitCount?: number;
           canvasSize?: number;

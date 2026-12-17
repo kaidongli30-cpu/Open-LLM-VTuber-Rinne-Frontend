@@ -29,7 +29,7 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
   } = useAttachments();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const [uploadSubdir, setUploadSubdir] = useState(DEFAULT_LIBRARY_SUBDIR);
+  const [uploadSubdir, setUploadSubdir] = useState<string | null>(null);
   const folderListId = useId();
   const updateHover = useCallback(
     (hovering: boolean) => {
@@ -54,13 +54,13 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
         multiple
         accept=".txt,.md,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.avi,.webm,.mpeg,.mpg"
         hidden
-        aria-label="Attach file"
+        aria-label={t('interfaceControls.attach')}
         onChange={(event) => {
           if (event.target.files?.length) {
             void uploadWithNotice(
               uploadFiles,
               event.target.files,
-              mode === "window" ? uploadSubdir : DEFAULT_LIBRARY_SUBDIR,
+              mode === "window" ? uploadSubdir ?? DEFAULT_LIBRARY_SUBDIR : DEFAULT_LIBRARY_SUBDIR,
             );
             event.target.value = "";
           }
@@ -115,7 +115,7 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
           <PopoverBody p="2" display="flex" flexDirection="column" gap="1">
             <Button
               type="button"
-              aria-label="Attach file"
+              aria-label={t('interfaceControls.attach')}
               variant="ghost"
               justifyContent="flex-start"
               color="rinne.ink"
@@ -189,10 +189,10 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
                 <Input
                   id={`${folderListId}-input`}
                   list={folderListId}
-                  value={uploadSubdir}
+                  value={uploadSubdir ?? t("interfaceControls.defaultInbox")}
                   onChange={(event) => setUploadSubdir(event.target.value)}
-                  placeholder={DEFAULT_LIBRARY_SUBDIR}
-                  aria-label="Library folder"
+                  placeholder={t("interfaceControls.defaultInbox")}
+                  aria-label={t('interfaceControls.libraryFolder')}
                   size="sm"
                   bg="rinne.surface"
                   color="rinne.ink"
@@ -201,7 +201,7 @@ export function InputPlusMenu({ mode }: { mode: "window" | "pet" }) {
                   _placeholder={{ color: "rinne.muted" }}
                 />
                 <datalist id={folderListId}>
-                  {libraryFolders.map((folder) => (
+                  {libraryFolders.filter((folder) => folder !== DEFAULT_LIBRARY_SUBDIR).map((folder) => (
                     <option key={folder} value={folder} />
                   ))}
                 </datalist>
@@ -244,7 +244,7 @@ export function AttachmentChips() {
           </Text>
           <IconButton
             type="button"
-            aria-label={`Remove ${attachment.name}`}
+            aria-label={t('interfaceControls.removeAttachment', { name: attachment.name })}
             onClick={() => removeAttachment(attachment.file_id)}
             data-no-drag="true"
             variant="ghost"

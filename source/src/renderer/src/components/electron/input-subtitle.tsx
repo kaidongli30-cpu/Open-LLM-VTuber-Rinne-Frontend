@@ -57,7 +57,7 @@ export function InputSubtitle() {
     <Box ref={elementRef} {...inputSubtitleStyles.container} {...inputSubtitleStyles.draggableContainer(isDragging)}
       onPointerDown={handlePointerDown} onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
       <Box {...inputSubtitleStyles.box}>
-        <IconButton aria-label="Close subtitle" onClick={handleClose} {...inputSubtitleStyles.closeButton}><LuX size={12} /></IconButton>
+        <IconButton aria-label={t('interfaceControls.closeSubtitle')} onClick={handleClose} {...inputSubtitleStyles.closeButton}><LuX size={12} /></IconButton>
         {hasAIMessages && (
           <VStack minH={lastAIMessage ? "32px" : "0px"} {...inputSubtitleStyles.messageStack}>
             {lastAIMessage && <Text {...inputSubtitleStyles.messageText}>{lastAIMessage}</Text>}
@@ -70,7 +70,7 @@ export function InputSubtitle() {
             </Flex>
             <Flex gap="2">
               <OutfitPickerButton mode="pet" />
-              <IconButton aria-label="Interrupt" onClick={handleInterrupt} {...inputSubtitleStyles.iconButton} bg="rinne.surface">
+              <IconButton aria-label={t('interfaceControls.interrupt')} onClick={handleInterrupt} {...inputSubtitleStyles.iconButton} bg="rinne.surface">
                 <LuHand size={16} />
               </IconButton>
             </Flex>
@@ -99,7 +99,7 @@ export function InputSubtitle() {
             </Flex>
             <DictationButton />
             {!!inputValue.trim() && !manualCaptureActive && (
-              <IconButton aria-label="Send message" onClick={handleSend} {...footerStyles.footer.sendButton}><LuArrowUp size={20} /></IconButton>
+              <IconButton aria-label={t('interfaceControls.send')} onClick={handleSend} {...footerStyles.footer.sendButton}><LuArrowUp size={20} /></IconButton>
             )}
           </Box>
         </Box>

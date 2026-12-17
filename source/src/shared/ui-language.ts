@@ -36,5 +36,9 @@ export function uiLanguageFromLcid(value: unknown): UiLanguage | null {
 /** For Intl date formatting in the language picked. */
 export const UI_LANGUAGE_LOCALES: Record<UiLanguage, string> = { zh: 'zh-CN', en: 'en-US', ja: 'ja-JP' };
 
-/** Each language's name in its own language, so anyone can find theirs in a list. */
-export const UI_LANGUAGE_NAMES: Record<UiLanguage, string> = { zh: '中文', en: 'English', ja: '日本語' };
+/** Use the same readable labels in both language pickers. */
+export const UI_LANGUAGE_LABEL_KEYS: Record<UiLanguage, string> = {
+  zh: 'settings.general.languageChinese',
+  en: 'settings.general.languageEnglish',
+  ja: 'settings.general.languageJapanese',
+};

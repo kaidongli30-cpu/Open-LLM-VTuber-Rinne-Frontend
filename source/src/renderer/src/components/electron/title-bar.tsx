@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Box, IconButton } from '@chakra-ui/react';
 import {
@@ -8,6 +9,7 @@ import { layoutStyles } from '@/layout';
 const APP_TITLE = "Rinne's Eden";
 
 function TitleBar(): JSX.Element {
+  const { t } = useTranslation();
   const [isMaximized, setIsMaximized] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const isMac = window.electron?.process.platform === 'darwin';
@@ -39,9 +41,9 @@ function TitleBar(): JSX.Element {
   };
 
   const getButtonLabel = () => {
-    if (isFullScreen) return 'Exit Full Screen';
-    if (isMaximized) return 'Restore';
-    return 'Maximize';
+    if (isFullScreen) return t('interfaceControls.fullScreenExit');
+    if (isMaximized) return t('interfaceControls.restore');
+    return t('interfaceControls.maximize');
   };
 
   const getButtonIcon = () => {
@@ -69,7 +71,7 @@ function TitleBar(): JSX.Element {
         <IconButton
           {...layoutStyles.titleBarButton}
           onClick={() => window.electron?.ipcRenderer.send('window-minimize')}
-          aria-label="Minimize"
+          aria-label={t('interfaceControls.minimize')}
         >
           <FiMinus />
         </IconButton>
@@ -83,7 +85,7 @@ function TitleBar(): JSX.Element {
         <IconButton
           {...layoutStyles.closeButton}
           onClick={() => window.electron?.ipcRenderer.send('window-close')}
-          aria-label="Close"
+          aria-label={t('interfaceControls.close')}
         >
           <FiX />
         </IconButton>

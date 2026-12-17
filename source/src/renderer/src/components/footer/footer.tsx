@@ -59,7 +59,7 @@ function Footer({ isCollapsed = false, onToggle }: FooterProps): JSX.Element {
           </Flex>
           <DictationButton />
           {!!inputValue.trim() && !manualCaptureActive && (
-            <IconButton aria-label="Send message" onClick={handleSend} {...footerStyles.footer.sendButton}>
+            <IconButton aria-label={t('interfaceControls.send')} onClick={handleSend} {...footerStyles.footer.sendButton}>
               <LuArrowUp size={20} />
             </IconButton>
           )}

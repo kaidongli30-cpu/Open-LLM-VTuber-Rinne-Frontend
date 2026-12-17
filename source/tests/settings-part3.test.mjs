@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const stateFile = 'src/renderer/src/utils/settings-api-state.ts';
 const windowFile = 'src/renderer/src/components/settings-window/connected-settings-window.tsx';
-const translations = Object.fromEntries(['zh', 'en'].map((language) => [language,
+const translations = Object.fromEntries(['zh', 'en', 'ja'].map((language) => [language,
   JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8')),
 ]));
 
@@ -53,7 +53,7 @@ function fixture(values = {}) {
 
 const lookup = (language, key) => key.split('.').reduce((value, part) => value?.[part], translations[language]);
 
-function connectedWindow(client, language = 'zh') {
+function connectedWindow(client, language = 'zh', toasts = []) {
   const jsx = (type, props) => ({ type, props });
   const t = (key, options = {}) => {
     const value = lookup(language, key);
@@ -62,9 +62,10 @@ function connectedWindow(client, language = 'zh') {
   const { ConnectedSettingsWindow } = compile(windowFile, {
     '@chakra-ui/react': { Box: 'Box' }, 'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-i18next': { useTranslation: () => ({ t }) },
+    '../../../../shared/ui-language': compile('src/shared/ui-language.ts'),
     'lxgw-wenkai-screen-webfont/OFL.txt?raw': { default: 'fake license text' },
     '@/context/settings-api-context': { SettingsApiProvider: 'SettingsApiProvider', useSettingsApi: () => client },
-    '@/components/ui/toaster': { toaster: { create() {} } },
+    '@/components/ui/toaster': { toaster: { create: (toast) => toasts.push(toast) } },
     './settings-window': { SettingsWindow: 'SettingsWindow' },
     './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
@@ -192,6 +193,7 @@ test('part3: 「重启凛祢」 follows the backend; the reminder after 保存 o
     '@chakra-ui/react': { Box: 'Box' }, 'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { useEffect: (fn) => { effects.push(fn); }, useRef: (value) => ({ current: value }) },
     'react-i18next': { useTranslation: () => ({ t }) },
+    '../../../../shared/ui-language': compile('src/shared/ui-language.ts'),
     'lxgw-wenkai-screen-webfont/OFL.txt?raw': { default: 'fake license text' },
     '@/context/settings-api-context': { SettingsApiProvider: 'SettingsApiProvider', useSettingsApi: () => client },
     '@/components/ui/toaster': { toaster: { create: (toast) => toasts.push(toast) } },
@@ -255,16 +257,20 @@ test('part3: 「重启凛祢」 follows the backend; the reminder after 保存 o
 
 test('reply language changes use the settings save and restart flow', async () => {
   const f = fixture({ reply_language: 'zh' });
-  const row = connectedWindow(f.client).props.replyLanguageControl;
+  const toasts = [];
+  const { props } = connectedWindow(f.client, 'ja', toasts);
+  const row = props.replyLanguageControl;
   assert.equal(row.props.value[0], 'zh');
   assert.deepEqual(Array.from(row.props.options, (option) => option.value), ['zh', 'en', 'ja']);
   row.props.onChange(['ja']);
-  const save = f.client.save();
+  const save = props.beforeSave();
+  await new Promise((resolve) => { setImmediate(resolve); });
   assert.deepEqual(JSON.parse(JSON.stringify(f.messages.at(-1))), {
     type: 'settings-save', revision: 'fake-revision', changes: { reply_language: 'ja' },
   });
   f.receive({ type: 'settings-saved', revision: 'updated-revision', restart_needed: true });
-  assert.equal((await save).restart_needed, true);
+  assert.equal(await save, true);
+  assert.equal(toasts[0].title, '保存しました。凜祢を再起動すると反映されます。');
   assert.equal(f.client.value('reply_language'), 'ja');
   assert.equal(f.client.snapshot.pending_restart, true);
   f.client.dispose();

@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Button, Flex, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import {
-  smartAppControlEvaluationNotice, smartAppControlNotice, type SmartAppControlState,
-} from '../../../../shared/smart-app-control';
-import { pickUiLanguage } from '../../../../shared/ui-language';
+import type { SmartAppControlState } from '../../../../shared/smart-app-control';
 
 export function SmartAppControlNotice() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [state, setState] = useState<SmartAppControlState>(0);
 
   useEffect(() => {
@@ -19,8 +16,7 @@ export function SmartAppControlNotice() {
   }, []);
 
   if (state === 0) return null;
-  const language = pickUiLanguage([i18n.language]);
-  const message = state === 2 ? smartAppControlEvaluationNotice[language] : smartAppControlNotice[language];
+  const message = t(state === 2 ? 'smartAppControl.evaluation' : 'smartAppControl.on');
   const close = () => {
     setState(0);
     window.api?.dismissSmartAppControlNotice?.();

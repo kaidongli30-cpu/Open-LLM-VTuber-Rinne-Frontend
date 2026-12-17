@@ -4,6 +4,9 @@ import {
 } from 'electron';
 import { routeMenuItems } from './route-menu';
 import { watchMenuItems } from './watch-menu';
+import { normalizeUiLanguage, type UiLanguage } from '../shared/ui-language';
+import { currentUiLanguage } from './ui-language';
+import { uiCopy } from './ui-copy';
 // @ts-expect-error
 import trayIco from '../../resources/icon.ico?asset';
 // @ts-expect-error
@@ -14,37 +17,11 @@ export interface ConfigFile {
   name: string;
 }
 
-/** Text the main process shows itself after a menu action; Chinese when the window has not said its language. */
-const MENU_TEXT = {
-  zh: {
-    support: '支持开发者',
-    routeError: '通道没有切换成功，请重新打开右键菜单确认后再试。',
-    watchError: '陪看没有切换成功，请重新打开右键菜单确认后再试。',
-  },
-  en: {
-    support: 'Support the developer',
-    routeError: 'The route was not switched. Open the right-click menu again to check, then try again.',
-    watchError: 'Watch-together was not switched. Open the right-click menu again to check, then try again.',
-  },
-  ja: {
-    support: '開発者を応援する',
-    routeError: 'ルートを切り替えられませんでした。右クリックメニューをもう一度開いて確認してから、やり直してください。',
-    watchError: '「一緒に見る」を切り替えられませんでした。右クリックメニューをもう一度開いて確認してから、やり直してください。',
-  },
-} as const;
-
-/** The window's language as the preload reports it ('zh', 'zh-CN', 'ja' …). */
-function menuLanguage(language: unknown, fallback: keyof typeof MENU_TEXT): keyof typeof MENU_TEXT {
-  if (typeof language !== 'string') return fallback;
-  const primary = language.toLowerCase().split(/[-_]/u)[0];
-  return primary === 'zh' || primary === 'en' || primary === 'ja' ? primary : fallback;
-}
-
 export class MenuManager {
   private firstRun = false;
 
   /** The language the window gave with its last menu; the error boxes that follow a menu action use it. */
-  private lastMenuLanguage: unknown = undefined;
+  private lastMenuLanguage: UiLanguage | undefined;
   setFirstRun(value: boolean): void { this.firstRun = value; this.updateTrayMenu(); }
   private tray: Tray | null = null;
 
@@ -54,6 +31,7 @@ export class MenuManager {
 
   constructor(private onModeChange: (mode: 'window' | 'pet') => void) {
     this.setupContextMenu();
+    ipcMain.on('ui-language:set', () => this.updateTrayMenu());
   }
 
   createTray(): void {
@@ -63,11 +41,11 @@ export class MenuManager {
     this.updateTrayMenu();
   }
 
-  private getModeMenuItems(): MenuItemConstructorOptions[] {
+  private getModeMenuItems(text: typeof uiCopy.zh.desktopMenu): MenuItemConstructorOptions[] {
     // console.log('Getting mode menu items, current mode:', this.currentMode)
     return [
       {
-        label: 'Window Mode',
+        label: text.window,
         type: 'radio' as const,
         checked: this.currentMode === 'window',
         click: () => {
@@ -75,7 +53,7 @@ export class MenuManager {
         },
       },
       {
-        label: 'Pet Mode',
+        label: text.pet,
         enabled: !this.firstRun,
         type: 'radio' as const,
         checked: this.currentMode === 'pet',
@@ -90,14 +68,15 @@ export class MenuManager {
     if (!this.tray) return;
     // console.log('Updating tray menu, current mode:', this.currentMode)
 
+    const { desktopMenu: text } = uiCopy[currentUiLanguage()];
     const contextMenu = Menu.buildFromTemplate([
-      ...this.getModeMenuItems(),
+      ...this.getModeMenuItems(text),
       { type: 'separator' as const },
       // Only show toggle mouse ignore in pet mode
       ...(this.currentMode === 'pet'
         ? [
           {
-            label: 'Toggle Mouse Passthrough',
+            label: text.mouse,
             click: () => {
               const windows = BrowserWindow.getAllWindows();
               windows.forEach((window) => {
@@ -109,7 +88,7 @@ export class MenuManager {
         ]
         : []),
       {
-        label: 'Show',
+        label: text.show,
         click: () => {
           const windows = BrowserWindow.getAllWindows();
           windows.forEach((window) => {
@@ -118,7 +97,7 @@ export class MenuManager {
         },
       },
       {
-        label: 'Hide',
+        label: text.hide,
         click: () => {
           const windows = BrowserWindow.getAllWindows();
           windows.forEach((window) => {
@@ -127,7 +106,7 @@ export class MenuManager {
         },
       },
       {
-        label: 'Exit',
+        label: text.exit,
         click: () => {
           app.quit();
         },
@@ -138,19 +117,26 @@ export class MenuManager {
     this.tray.setContextMenu(contextMenu);
   }
 
-  private getContextMenuItems(event: Electron.IpcMainEvent, routes: unknown = [], watch: unknown = null, language: unknown = app.getLocale()): MenuItemConstructorOptions[] {
-    const routeItems = routeMenuItems(routes, (route) => event.sender.send('route-selected', route));
-    const watchItems = watchMenuItems(watch, (watching) => event.sender.send('watch-selected', watching));
+  private getContextMenuItems(event: Electron.IpcMainEvent, routes: unknown, watch: unknown, language: UiLanguage): MenuItemConstructorOptions[] {
+    const copy = uiCopy[language];
+    const { desktopMenu: text } = copy;
+    const { providers } = copy.settings.models;
+    const routeLabels = language === 'zh' ? undefined : {
+      anthropic: providers.anthropic, openai: providers.openai, apinebula: providers.relay,
+    };
+    const routeItems = routeMenuItems(routes, (route) => event.sender.send('route-selected', route), routeLabels);
+    const watchLabel = language === 'zh' ? undefined : copy.watchTogether.menuItem;
+    const watchItems = watchMenuItems(watch, (watching) => event.sender.send('watch-selected', watching), watchLabel);
     const template: MenuItemConstructorOptions[] = [
       {
-        label: 'Toggle Microphone',
+        label: text.microphone,
         enabled: !this.firstRun,
         click: () => {
           event.sender.send('mic-toggle');
         },
       },
       {
-        label: 'Interrupt',
+        label: text.interrupt,
         enabled: !this.firstRun,
         click: () => {
           event.sender.send('interrupt');
@@ -161,7 +147,7 @@ export class MenuManager {
       ...(this.currentMode === 'pet'
         ? [
           {
-            label: 'Toggle Mouse Passthrough',
+            label: text.mouse,
             click: () => {
               event.sender.send('toggle-force-ignore-mouse');
             },
@@ -169,7 +155,7 @@ export class MenuManager {
         ]
         : []),
       {
-        label: 'Toggle Scrolling to Resize',
+        label: text.resize,
         click: () => {
           event.sender.send('toggle-scroll-to-resize');
         },
@@ -178,7 +164,7 @@ export class MenuManager {
       ...(this.currentMode === 'pet'
         ? [
           {
-            label: 'Toggle InputBox and Subtitle',
+            label: text.inputSubtitle,
             click: () => {
               event.sender.send('toggle-input-subtitle');
             },
@@ -186,10 +172,10 @@ export class MenuManager {
         ]
         : []),
       { type: 'separator' as const },
-      ...this.getModeMenuItems(),
+      ...this.getModeMenuItems(text),
       { type: 'separator' as const },
       {
-        label: 'Switch Character',
+        label: text.character,
         enabled: !this.firstRun,
         visible: this.currentMode === 'pet',
         submenu: this.configFiles.map((config) => ({
@@ -205,7 +191,7 @@ export class MenuManager {
       ...watchItems,
       ...(watchItems.length ? [{ type: 'separator' as const }] : []),
       {
-        label: 'Hide',
+        label: text.hide,
         click: () => {
           const windows = BrowserWindow.getAllWindows();
           windows.forEach((window) => {
@@ -214,13 +200,13 @@ export class MenuManager {
         },
       },
       {
-        label: 'Exit',
+        label: text.exit,
         click: () => {
           app.quit();
         },
       },
       ...(!this.firstRun ? [{
-        label: MENU_TEXT[menuLanguage(language, 'en')].support,
+        label: text.support,
         click: () => event.sender.send('support-developer'),
       }] : []),
     ];
@@ -230,21 +216,21 @@ export class MenuManager {
   private setupContextMenu(): void {
     ipcMain.on('route-switch-error', (event) => {
       if (!BrowserWindow.fromWebContents(event.sender)) return;
-      const text = MENU_TEXT[menuLanguage(this.lastMenuLanguage, 'zh')];
-      void dialog.showMessageBox({ type: 'error', title: '凛祢', message: text.routeError });
+      const { desktopMenu: text } = uiCopy[this.lastMenuLanguage ?? currentUiLanguage()];
+      void dialog.showMessageBox({ type: 'error', title: text.errorTitle, message: text.routeError });
     });
     ipcMain.on('watch-switch-error', (event) => {
       if (!BrowserWindow.fromWebContents(event.sender)) return;
-      const text = MENU_TEXT[menuLanguage(this.lastMenuLanguage, 'zh')];
-      void dialog.showMessageBox({ type: 'error', title: '凛祢', message: text.watchError });
+      const { desktopMenu: text } = uiCopy[this.lastMenuLanguage ?? currentUiLanguage()];
+      void dialog.showMessageBox({ type: 'error', title: text.errorTitle, message: text.watchError });
     });
     ipcMain.on('show-context-menu', (event, routes: unknown = [], watch: unknown = null, language?: unknown) => {
-      this.lastMenuLanguage = language;
       const win = BrowserWindow.fromWebContents(event.sender);
       if (win) {
         const screenPoint = screen.getCursorScreenPoint();
         if (win.isDestroyed()) return;
-        const menu = Menu.buildFromTemplate(this.getContextMenuItems(event, routes, watch, language));
+        this.lastMenuLanguage = normalizeUiLanguage(language) ?? currentUiLanguage();
+        const menu = Menu.buildFromTemplate(this.getContextMenuItems(event, routes, watch, this.lastMenuLanguage));
         menu.popup({
           window: win,
           x: Math.round(screenPoint.x),

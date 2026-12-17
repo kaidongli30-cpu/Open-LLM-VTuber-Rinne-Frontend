@@ -33,7 +33,8 @@ export interface SettingsWindowProps {
   firstRunContent?: ReactNode;
 }
 export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled = false, rendererMode = 'checking', statusBanner, licenseText, replyLanguageControl, renderModels, renderMemory, renderLibrary, request, saveHandle, firstRunContent }: SettingsWindowProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const wrapNavigationLabels = /^(en|ja)(?:$|-)/i.test(i18n?.language ?? "");
   const firstRun = firstRunContent !== undefined;
   const [activePage, setActivePage] = useState<SettingsPage>(request?.page ?? 'general');
   useEffect(() => { if (request) setActivePage(request.page); }, [request?.nonce]);
@@ -111,7 +112,12 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
             <Button key={section} type="button" onClick={() => setActivePage(section)}
               disabled={firstRun && section !== 'models'} title={firstRun && section !== 'models' ? t('firstRun.locked') : undefined}
               data-settings-category={section} aria-current={category === section ? 'page' : undefined}
-              width="100%" justifyContent="flex-start" height="44px" px="4" border="none" borderRadius="rinne.pill"
+              width="100%" justifyContent="flex-start" height={wrapNavigationLabels ? 'auto' : '44px'} minH="44px"
+              whiteSpace={wrapNavigationLabels ? 'normal' : undefined}
+              textAlign={wrapNavigationLabels ? 'left' : undefined}
+              px="4"
+              border="none"
+              borderRadius="rinne.pill"
               bg={category === section ? 'rinne.blush' : 'transparent'}
               color={category === section ? 'rinne.accent' : 'rinne.muted'} fontSize="15px" fontWeight="normal"
               _hover={{ bg: category === section ? 'rinne.blush' : 'rinne.panel' }}>

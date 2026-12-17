@@ -104,6 +104,7 @@ test('pages: every category and advanced page stays mounted when another page is
     '@/context/bgurl-context': { useBgUrl: () => ({ backgroundFiles: [] }) },
     '@/context/character-config-context': { useConfig: () => ({ configFiles: [], confName: '', setConfName: noop }) },
     '@/context/websocket-context': { useWebSocket: () => ({ wsUrl: '', baseUrl: '', setWsUrl: noop, setBaseUrl: noop }) },
+    '@/utils/outfit-label': compile('src/renderer/src/utils/outfit-label.ts'),
     '@/utils/outfit-ready': compile('src/renderer/src/utils/outfit-ready.ts'), '@/context/rinne-outfit-context': { useRinneOutfits: () => ({ profiles: [], available: false }) },
     '@/hooks/sidebar/setting/use-general-settings': { useGeneralSettings: () => general },
     '@/hooks/sidebar/setting/use-agent-settings': { useAgentSettings: () => ({ settings: { allowProactiveSpeak: true, idleSecondsToSpeak: 30, allowButtonTrigger: true }, handleAllowProactiveSpeakChange: noop, handleIdleSecondsChange: noop, handleAllowButtonTriggerChange: noop }) },

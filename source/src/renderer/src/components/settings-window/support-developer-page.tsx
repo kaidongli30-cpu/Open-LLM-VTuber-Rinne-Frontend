@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import rewardUrl from './wechat-reward.jpg?url';
 
 export function SupportDeveloperPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const showCodeOnly = /^(en|ja)(?:$|-)/i.test(i18n?.language ?? "");
   const [imageReady, setImageReady] = useState(false);
   return (
     <Stack as="section" data-settings-page="support" aria-labelledby="settings-page-support" gap="16px">
@@ -25,16 +26,23 @@ export function SupportDeveloperPage() {
             <Text>{t('settings.support.dream1')}</Text>
             <Text>{t('settings.support.dream2')}</Text>
           </Stack>
-          <Text textAlign="end" color="rinne.muted">—— いざよいみく（MoneShizuka）</Text>
+          <Text textAlign="end" color="rinne.muted">{t("interfaceControls.supportSignature")}</Text>
         </Stack>
         <Stack as="aside" data-support-scan hidden={!imageReady} display={imageReady ? 'flex' : 'none'}
           minW="0" alignItems="center" textAlign="center" gap="3" bg="rinne.blush"
           borderRadius="rinne.card" p={{ base: '4', md: '6' }}>
           <Text as="h3" fontSize="17px" fontWeight="600">{t('settings.support.scan')}</Text>
           <Box w="100%" maxW="288px" bg="white" p="2" borderRadius="rinne.control">
-            <img src={rewardUrl} alt={t('settings.support.alt')} width={1152} height={1152}
-              style={{ display: 'block', width: '100%', height: 'auto' }}
-              onLoad={() => setImageReady(true)} onError={() => setImageReady(false)} />
+            {/* The approved 1152px artwork puts the 516px scan area at (318, 183).
+                Keep its white border and crop the Chinese caption only in English and Japanese. */}
+            <Box position="relative" overflow="hidden" aspectRatio={showCodeOnly ? '1' : undefined}>
+              <img src={rewardUrl} alt={t('settings.support.alt')} width={1152} height={1152}
+                style={showCodeOnly ? {
+                  position: 'absolute', width: '223.26%', maxWidth: 'none', height: 'auto', left: '-61.63%', top: '-35.46%',
+                } : { display: 'block', width: '100%', height: 'auto' }}
+                onLoad={() => setImageReady(true)} onError={() => setImageReady(false)}
+              />
+            </Box>
           </Box>
           <Text>{t('settings.support.amount')}</Text>
           <Text fontSize="13px" color="rinne.muted">{t('settings.support.recipient')}</Text>

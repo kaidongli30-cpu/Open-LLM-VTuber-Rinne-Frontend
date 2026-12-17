@@ -370,6 +370,7 @@
       "languageChinese": "中文",
       "languageJapanese": "日本語",
       "replyLanguage": "凛祢的回复语言",
+      "replyLanguageSaved": "已保存，重启凛祢后生效。",
       "replyLanguageDescription": "选择回复文字的语言。声音始终是日语，保存并重启凛祢后生效。",
       "subtitleDescription": "在画面上显示她说的话",
       "backgroundDescription": "从已有图片中选择背景，连接后端后生效",
@@ -884,5 +885,142 @@
       "runtimeDllCopyFailed": "凛祢的{{part}}加载不了：电脑上的微软运行库太旧，凛祢自带的新版文件也没能放进安装文件夹（{{file}}，可能被安全软件拦了）。请装一下 https://aka.ms/vc14/vc_redist.x64.exe 再重新打开凛祢。",
       "contextInitFailed": "凛祢的{{part}}启动失败了，没能醒来。详细原因记在日志里（{{logs}}），点「打开日志」可以查看。"
     }
+  },
+  "outfitNames": {
+    "mp_summer_uniform": "游戏原画：夏季校服",
+    "mp_spirit_dress": "游戏原画：灵装凛祢"
+  },
+  "desktopMenu": {
+    "window": "Window Mode",
+    "pet": "Pet Mode",
+    "mouse": "Toggle Mouse Passthrough",
+    "show": "Show",
+    "hide": "Hide",
+    "exit": "Exit",
+    "microphone": "Toggle Microphone",
+    "interrupt": "Interrupt",
+    "resize": "Toggle Scrolling to Resize",
+    "inputSubtitle": "Toggle InputBox and Subtitle",
+    "character": "Switch Character",
+    "support": "支持开发者",
+    "errorTitle": "凛祢",
+    "routeError": "通道没有切换成功，请重新打开右键菜单确认后再试。",
+    "watchError": "陪看没有切换成功，请重新打开右键菜单确认后再试。"
+  },
+  "desktopConsole": {
+    "title": "凛祢的后台输出 / Rinne backend output",
+    "intro": "这里实时显示凛祢后台的输出，关掉这个窗口不影响凛祢。\nLive output of the backend. Closing this window does not affect Rinne."
+  },
+  "interfaceControls": {
+    "supportSignature": "—— いざよいみく（MoneShizuka）",
+    "startupError": "Error loading required components. Please check the console for details.",
+    "fullScreenExit": "Exit Full Screen",
+    "restore": "Restore",
+    "maximize": "Maximize",
+    "me": "Me",
+    "background": "background",
+    "avatar": "avatar",
+    "raiseHand": "Raise hand",
+    "closeSubtitle": "Close subtitle",
+    "interrupt": "Interrupt",
+    "send": "Send message",
+    "minimize": "Minimize",
+    "close": "Close",
+    "attach": "Attach file",
+    "libraryFolder": "Library folder",
+    "removeAttachment": "Remove {{name}}",
+    "modeMenu": "Mode Menu",
+    "changeMode": "Change Mode",
+    "liveMode": "Live Mode",
+    "petMode": "Pet Mode",
+    "petModeUnavailable": "Pet mode unavailable",
+    "petModeDesktop": "Pet mode is only available in the desktop application",
+    "petModeDesktopTip": "Pet mode is only available in desktop app",
+    "colorMode": "Toggle color mode",
+    "uploadFailed": "File upload failed",
+    "thinking": "Thinking...",
+    "connected": "Connection established",
+    "defaultInbox": "待整理",
+    "qqInbox": "QQ收件箱",
+    "screenshotFolder": "屏幕截图"
+  },
+  "offlinePreview": {
+    "waiting": "等待运行层初始化",
+    "ready": "运行层就绪；未连接后端或 TTS",
+    "loading": "载入 MP{{id}} · {{label}}",
+    "unexpected": "{{label}} 返回了意外的 MP{{id}}",
+    "verified": "已验证 MP{{id}} · {{label}}（{{description}}）",
+    "failed": "失败：{{detail}}",
+    "cycleDone": "15 个表情循环验证完成",
+    "speechOn": "正在用离线音量序列循环驱动嘴型（没有音频或 TTS）",
+    "speechOff": "离线嘴型演示已停止",
+    "mouthStatus": "手动嘴型幅度 {{value}}%",
+    "panel": "凛祢离线验收面板",
+    "title": "{{outfit}} · 桌宠离线验收",
+    "intro": "真实 WebGL2 运行层；后端与 TTS 保持关闭，不发送聊天消息或写入聊天记录。",
+    "cycling": "正在循环 15 个表情…",
+    "cycle": "依次循环全部 15 个表情",
+    "shyTitle": "正式 shy · MP{{portrait}} + MP{{mouth}} gentle 嘴型",
+    "shyDetail": "点击上方 shy 即可验收正式效果。身体、头发、眼睛、浓腮红、眨眼与呼吸来自 MP {{portrait}}，仅嘴部及连续语音嘴型来自 MP {{mouth}}。",
+    "stopSpeech": "停止离线连续嘴型",
+    "startSpeech": "启动离线连续嘴型",
+    "mouthValue": "手动嘴型幅度：{{value}}%",
+    "mouthLabel": "手动嘴型幅度"
+  },
+  "offlineExpressions": {
+    "thinking": "思考",
+    "neutral": "中性",
+    "confused": "困惑",
+    "gentle": "温柔",
+    "awkward": "尴尬",
+    "happy": "开心",
+    "worried": "担心",
+    "surprised": "惊讶",
+    "dissatisfaction": "不满",
+    "flustered": "慌乱",
+    "sad": "悲伤",
+    "embarrassed": "难为情",
+    "shy": "害羞",
+    "uneasy": "不安",
+    "angry": "生气"
+  },
+  "smartAppControl": {
+    "title": "智能应用控制",
+    "on": "Windows 的「智能应用控制」开着，凛祢的语音和更新可能会被拦下。请到「Windows 安全中心 › 应用和浏览器控制 › 智能应用控制设置」里选「关」，并一直关着。",
+    "evaluation": "Windows 的「智能应用控制」正在评估，以后可能会自己打开，拦下凛祢的语音和更新。建议现在就到「Windows 安全中心 › 应用和浏览器控制 › 智能应用控制设置」里选「关」，并一直关着。",
+    "dismiss": "确定"
+  },
+  "releaseUpdate": {
+    "found": {
+      "title": "凛祢有新版本",
+      "message": "{{version}} 版发布了。{{notes}}更新要先下载安装包（约 {{sizeMb}} MB），装好后会自己重新打开，聊天、日记和记忆都不受影响。",
+      "dismiss": "稍后",
+      "action": "更新"
+    },
+    "ready": {
+      "title": "新版本下载好了",
+      "message": "现在更新吗？凛祢会先退出，装好后自己重新打开，一般一两分钟。",
+      "dismiss": "稍后",
+      "action": "现在更新"
+    },
+    "failed": {
+      "title": "更新没下载下来",
+      "message": "网络不通或代理没开，这次没下载完。已经下好的部分会留着，下次接着下；也可以打开下载页自己下载。",
+      "dismiss": "知道了",
+      "action": "打开下载页"
+    },
+    "mismatch": {
+      "title": "这次更新没有安装",
+      "message": "下载的安装包和发布的不一致，已经丢掉了，没有安装。可以稍后再试，或者打开下载页自己下载。",
+      "dismiss": "知道了",
+      "action": "打开下载页"
+    },
+    "notstarted": {
+      "title": "这次没能更新",
+      "message": "安装程序没能启动，这次没有更新，凛祢照常运行。下次会再提醒；也可以打开下载页自己下载安装。",
+      "dismiss": "知道了",
+      "action": "打开下载页"
+    },
+    "progress": "凛祢 - 更新下载中 {{percent}}%"
   }
 }

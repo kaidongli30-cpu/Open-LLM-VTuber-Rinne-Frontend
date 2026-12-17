@@ -79,7 +79,16 @@ function useThumbnail(file: LibraryFile, kind: LibraryKind) {
 
 /** A folder's label as it will read after saving (staged folder renames included). */
 function folderName(t: TFunction, path: string, top: string, store?: ClientFilesStore) {
-  return folderLabel(store ? store.shownPath(path) : path, top) || t('settings.library.topFolder');
+  const shown = folderLabel(store ? store.shownPath(path) : path, top);
+  if (!shown) return t('settings.library.topFolder');
+  const builtIn = new Map([
+    ['待整理', 'interfaceControls.defaultInbox'],
+    ['QQ收件箱', 'interfaceControls.qqInbox'],
+    ['屏幕截图', 'interfaceControls.screenshotFolder'],
+  ]);
+  const [first, ...nested] = shown.split(' / ');
+  const titleKey = builtIn.get(first);
+  return [titleKey ? t(titleKey) : first, ...nested].join(' / ');
 }
 
 function formatSize(bytes: number) {

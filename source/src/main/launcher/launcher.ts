@@ -120,6 +120,7 @@ interface PidEntry {
 export interface RinneLauncherOptions {
   configPath: string;
   userDataDir: string;
+  devConsoleText: () => { title: string; intro: string };
   /** Opens the main window once Rinne is online and returns it. */
   openMainWindow: () => BrowserWindow | null;
   existingMainWindow?: BrowserWindow;
@@ -140,9 +141,8 @@ const DEV_CONSOLE_PS1 = [
   // The backend file keeps the backend's colour codes. Windows Terminal shows them as they are; the
   // classic console needs virtual-terminal processing switched on (ENABLE_VIRTUAL_TERMINAL_PROCESSING = 4).
   "try { Add-Type -Namespace RinneDevConsole -Name Native -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern IntPtr GetStdHandle(int n); [DllImport(\"kernel32.dll\")] public static extern bool GetConsoleMode(IntPtr h, out uint m); [DllImport(\"kernel32.dll\")] public static extern bool SetConsoleMode(IntPtr h, uint m);'; $out = [RinneDevConsole.Native]::GetStdHandle(-11); $mode = [uint32]0; if ([RinneDevConsole.Native]::GetConsoleMode($out, [ref]$mode)) { [void][RinneDevConsole.Native]::SetConsoleMode($out, ($mode -bor 4)) } } catch {}",
-  "$Host.UI.RawUI.WindowTitle = '凛祢的后台输出 / Rinne backend output'",
-  "Write-Host '这里实时显示凛祢后台的输出，关掉这个窗口不影响凛祢。' -ForegroundColor DarkGray",
-  "Write-Host 'Live output of the backend. Closing this window does not affect Rinne.' -ForegroundColor DarkGray",
+  "$Host.UI.RawUI.WindowTitle = '__RINNE_CONSOLE_TITLE__'",
+  '__RINNE_CONSOLE_INTRO__',
   '$current = $null',
   '$reader = $null',
   'while ($true) {',
@@ -1164,7 +1164,11 @@ export class RinneLauncher {
     if (process.platform !== 'win32') return { ok: false, error: 'unsupported' };
     const scriptPath = join(this.options.userDataDir, DEV_CONSOLE_SCRIPT);
     try {
-      writeFileSync(scriptPath, `\uFEFF${DEV_CONSOLE_PS1}`, 'utf8');
+      const { title, intro } = this.options.devConsoleText();
+      const quote = (line: string): string => line.replace(/'/g, "''");
+      const script = DEV_CONSOLE_PS1.replace('__RINNE_CONSOLE_TITLE__', () => quote(title))
+        .replace('__RINNE_CONSOLE_INTRO__', () => intro.split('\n').map((line) => `Write-Host '${quote(line)}' -ForegroundColor DarkGray`).join('\r\n'));
+      writeFileSync(scriptPath, `\uFEFF${script}`, 'utf8');
       // `start` opens a new, visible console window for PowerShell.
       const command = `start "" powershell.exe -NoLogo -NoExit -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -LogDir "${dir}" -ParentPid ${process.pid}`;
       const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${command}"`], {

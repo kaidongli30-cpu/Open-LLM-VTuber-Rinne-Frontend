@@ -27,6 +27,20 @@ const headingKeys = new Map([
   ['以后的计划和约定', 'plans'],
   ['不要假设的事', 'assumptions'],
 ]);
+const localizedHeadingKeys = new Map([
+  ["About the user", "aboutUser"],
+  ["The user's recent life", "recentLife"],
+  ["The user and Rinne now", "relationship"],
+  ["Important memories", "memories"],
+  ["Plans and promises", "plans"],
+  ["Things not to assume", "assumptions"],
+  ["ユーザーについて", "aboutUser"],
+  ["ユーザーの最近の暮らし", "recentLife"],
+  ["ユーザーと凜祢の今の関係", "relationship"],
+  ["二人の大切な思い出", "memories"],
+  ["これからの予定と約束", "plans"],
+  ["思い込まないこと", "assumptions"],
+]);
 /** A heading in the full view: the whole line opens or folds the part under it. */
 const headingButton = {
   w: '100%', h: 'auto', minH: '32px', justifyContent: 'flex-start', gap: '8px', pl: '13px', pr: '10px', py: '4px',
@@ -287,8 +301,10 @@ export function Layer2Section({ day }: { day: string }) {
           {hasPrevious && blocks.length === 0 && <Notice>{t('settings.memory.layer2.noChanges')}</Notice>}
           {blocks.map((block) => {
             const id = `${block.blockIndex}-${block.title}`;
-            const headingKey = language === 'en' || language === 'ja'
-              ? headingKeys.get(view.titleAliases[block.title] ?? block.title) : undefined;
+            const title = view.titleAliases[block.title] ?? block.title;
+            const headingKey = localizedHeadingKeys.get(block.title)
+              ?? (language === 'en' || language === 'ja'
+                ? headingKeys.get(title) ?? localizedHeadingKeys.get(title) : undefined);
             const heading = headingKey ? t(`settings.memory.layer2.headings.${headingKey}`) : block.title;
             // The full view lists the parts by heading, and a click on a heading
             // shows or hides everything under it. Text before the first heading

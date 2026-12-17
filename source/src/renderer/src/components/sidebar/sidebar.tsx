@@ -50,37 +50,40 @@ const ModeMenu = memo(({ setMode, currentMode, isElectron }: {
   setMode: (mode: ModeType) => void
   currentMode: ModeType
   isElectron: boolean
-}) => (
-  <Menu.Root>
-    <Menu.Trigger as={Button} bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line" borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }} aria-label="Mode Menu" title="Change Mode">
-      <FiLayers />
-    </Menu.Trigger>
-    <Menu.Positioner>
-      <Menu.Content bg="rinne.surface" color="rinne.ink" borderColor="rinne.line" borderRadius="rinne.control">
-        <Menu.RadioItemGroup value={currentMode}>
-          <Menu.RadioItem _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }} value="window" onClick={() => setMode('window')}>
-            <Menu.ItemIndicator />
-            Live Mode
-          </Menu.RadioItem>
-          <Menu.RadioItem 
-            value="pet" 
-            _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }}
-            onClick={() => {
-              if (isElectron) {
-                setMode('pet');
-              }
-            }}
-            disabled={!isElectron}
-            title={!isElectron ? "Pet mode is only available in desktop app" : undefined}
-          >
-            <Menu.ItemIndicator />
-            Pet Mode
-          </Menu.RadioItem>
-        </Menu.RadioItemGroup>
-      </Menu.Content>
-    </Menu.Positioner>
-  </Menu.Root>
-));
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Menu.Root>
+      <Menu.Trigger as={Button} bg="rinne.surface" color="rinne.accent" border="1px solid" borderColor="rinne.line" borderRadius="rinne.control" _hover={{ bg: 'rinne.blush' }} aria-label={t('interfaceControls.modeMenu')} title={t('interfaceControls.changeMode')}>
+        <FiLayers />
+      </Menu.Trigger>
+      <Menu.Positioner>
+        <Menu.Content bg="rinne.surface" color="rinne.ink" borderColor="rinne.line" borderRadius="rinne.control">
+          <Menu.RadioItemGroup value={currentMode}>
+            <Menu.RadioItem _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }} value="window" onClick={() => setMode('window')}>
+              <Menu.ItemIndicator />
+              {t('interfaceControls.liveMode')}
+            </Menu.RadioItem>
+            <Menu.RadioItem
+              value="pet"
+              _highlighted={{ bg: 'rinne.blush' }} _checked={{ color: 'rinne.accent' }}
+              onClick={() => {
+                if (isElectron) {
+                  setMode('pet');
+                }
+              }}
+              disabled={!isElectron}
+              title={!isElectron ? t('interfaceControls.petModeDesktopTip') : undefined}
+            >
+              <Menu.ItemIndicator />
+              {t('interfaceControls.petMode')}
+            </Menu.RadioItem>
+          </Menu.RadioItemGroup>
+        </Menu.Content>
+      </Menu.Positioner>
+    </Menu.Root>
+  );
+});
 
 ModeMenu.displayName = 'ModeMenu';
 

@@ -1,8 +1,9 @@
 import { Box, Button, IconButton, Text, VStack } from '@chakra-ui/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { outfitReady, outfitVisible } from '@/utils/outfit-ready';
 import { LuShirt } from 'react-icons/lu';
+import { outfitLabel } from '@/utils/outfit-label';
+import { outfitReady, outfitVisible } from '@/utils/outfit-ready';
 import {
   PopoverBody,
   PopoverContent,
@@ -20,7 +21,7 @@ interface OutfitPickerButtonProps {
 const PET_OUTFIT_POPOVER_COMPONENT_ID = 'outfit-picker-popover';
 
 export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     available,
     profiles,
@@ -145,7 +146,7 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
                             requestSwitch(profile.profile_id);
                           }}
                         >
-                          {profile.menu_label}
+                          {outfitLabel(t, i18n?.resolvedLanguage ?? i18n?.language, profile.profile_id, profile.menu_label)}
                           {!ready ? t('outfit.notReady') : ''}
                           {current ? t('outfit.current') : pending ? t('outfit.queued') : ''}
                         </Button>

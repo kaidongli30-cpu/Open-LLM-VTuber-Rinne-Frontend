@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron';
 
-export function routeMenuItems(raw: unknown, select: (route: string) => void): MenuItemConstructorOptions[] {
+export function routeMenuItems(raw: unknown, select: (route: string) => void, labels?: Record<string, string>): MenuItemConstructorOptions[] {
   if (!Array.isArray(raw) || raw.length > 3) return [];
   const seen = new Set<string>();
   const valid = raw.filter((item) => {
@@ -10,6 +10,6 @@ export function routeMenuItems(raw: unknown, select: (route: string) => void): M
     seen.add(item.value); return true;
   });
   if (valid.length !== raw.length || valid.filter((item) => item.checked).length !== 1) return [];
-  return valid.map((item) => ({ label: item.label, type: 'radio', checked: item.checked,
+  return valid.map((item) => ({ label: labels?.[item.value] ?? item.label, type: 'radio', checked: item.checked,
     click: () => select(item.value) }));
 }

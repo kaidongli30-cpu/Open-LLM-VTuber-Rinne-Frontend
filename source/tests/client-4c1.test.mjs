@@ -74,6 +74,9 @@ test('tray keeps the ICO path on Windows and resizes the close crop on macOS', (
       electron: { Tray: class { constructor(icon) { tray.push(icon); } },
         nativeImage: { createFromPath(path) { calls.push(path); return { resize(size) { calls.push(size); return 'resized'; } }; } } },
       './route-menu': {}, './watch-menu': {},
+      '../shared/ui-language': {},
+      './ui-language': { currentUiLanguage: () => 'zh' },
+      './ui-copy': {},
       '../../resources/icon.ico?asset': { default: 'ico-path' },
       '../../resources/tray-32.png?asset': { default: 'png-path' },
     }, { process: { platform } });

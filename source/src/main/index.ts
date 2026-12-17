@@ -25,6 +25,7 @@ import { readSmartAppControlState } from './smart-app-control';
 import { createSmartAppControlStartupNotice } from './smart-app-control-startup';
 import { startReleaseChecks } from "./release-update";
 import { currentUiLanguage, registerUiLanguageIpc } from "./ui-language";
+import { uiCopy } from "./ui-copy";
 
 installQuietWindows();
 
@@ -398,7 +399,11 @@ async function startPrimaryApplication(): Promise<void> {
   if (entry.mode === 'setup' || (entry.mode === 'launcher' && entry.resumeBackground)) {
     const wake = (path: string, ready: () => void, _missing: (piece: string) => void,
       diary: (waiting: { index: number | null; total: number | null } | null) => void): void => {
-      launcher = new RinneLauncher({ configPath: path, userDataDir, runtimeLibraries: bundledRuntimeLibraries(),
+      launcher = new RinneLauncher({
+        devConsoleText: () => uiCopy[currentUiLanguage()].desktopConsole,
+        configPath: path,
+        userDataDir,
+        runtimeLibraries: bundledRuntimeLibraries(),
         openMainWindow: () => { startMainWindow(); return windowManager?.getWindow() ?? null; },
         existingMainWindow: windowManager?.getWindow() ?? undefined, embeddedStartup: true,
         onState: (state) => {
@@ -444,6 +449,7 @@ async function startPrimaryApplication(): Promise<void> {
   }
   electronApp.setAppUserModelId("com.electron");
   launcher = new RinneLauncher({
+    devConsoleText: () => uiCopy[currentUiLanguage()].desktopConsole,
     configPath,
     userDataDir,
     runtimeLibraries: bundledRuntimeLibraries(),

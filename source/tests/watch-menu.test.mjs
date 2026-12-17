@@ -84,6 +84,10 @@ test('right-click menu puts the tick between the routes and Hide, each with one 
     dialog: { showMessageBox: (value) => dialogs.push(value) } };
   const { MenuManager } = compile('src/main/menu-manager.ts', {
     electron, './route-menu': compile('src/main/route-menu.ts'), './watch-menu': main,
+    '../shared/ui-language': compile('src/shared/ui-language.ts'),
+    './ui-language': { currentUiLanguage: () => 'zh' },
+    './ui-copy': { uiCopy: Object.fromEntries(['zh', 'en', 'ja'].map((language) => [language,
+      JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))])) },
     '../../resources/icon.ico?asset': { default: 'fixture-icon' }, '../../resources/tray-32.png?asset': { default: 'fixture-tray' },
   });
   new MenuManager(() => {});

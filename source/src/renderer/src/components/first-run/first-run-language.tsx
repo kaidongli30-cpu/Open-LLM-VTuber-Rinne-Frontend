@@ -1,11 +1,10 @@
 import { Flex, Button, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import { normalizeUiLanguage, UI_LANGUAGE_NAMES, UI_LANGUAGES } from '../../../../shared/ui-language';
+import { normalizeUiLanguage, UI_LANGUAGE_LABEL_KEYS, UI_LANGUAGES } from '../../../../shared/ui-language';
 import { actionStyle, mainActionStyle } from './first-run-styles';
 
 /**
- * The window language, at the top of the first-run page so it can be set before anything else is read. Each name
- * is written in its own language. Rinne's voice stays Japanese whichever is picked.
+ * The window language, at the top of the first-run page so it can be set before anything else is read. The Chinese option keeps its Chinese name. Rinne's voice stays Japanese whichever is picked.
  */
 export function FirstRunLanguagePicker() {
   const { t, i18n } = useTranslation();
@@ -17,7 +16,7 @@ export function FirstRunLanguagePicker() {
         <Button
           key={language}
           type="button"
-          lang={language}
+          lang={language === "zh" ? "zh" : current ?? undefined}
           {...(language === current ? mainActionStyle : actionStyle)}
           aria-pressed={language === current}
           data-first-run-language-option={language}
@@ -26,7 +25,7 @@ export function FirstRunLanguagePicker() {
             if (language !== current) i18n.changeLanguage(language);
           }}
         >
-          {UI_LANGUAGE_NAMES[language]}
+          {t(UI_LANGUAGE_LABEL_KEYS[language])}
         </Button>
       ))}
     </Flex>

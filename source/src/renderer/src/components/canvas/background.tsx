@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Box, Image } from '@chakra-ui/react';
 import { memo, useEffect, useRef } from 'react';
 import { canvasStyles } from './canvas-styles';
@@ -6,6 +7,7 @@ import { useBgUrl } from '@/context/bgurl-context';
 
 const Background = memo(({ children }: { children?: React.ReactNode }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const { t } = useTranslation();
   const {
     backgroundStream, isBackgroundStreaming, startBackgroundCamera, stopBackgroundCamera,
   } = useCamera();
@@ -43,7 +45,7 @@ const Background = memo(({ children }: { children?: React.ReactNode }) => {
         <Image
           {...canvasStyles.background.image}
           src={backgroundUrl}
-          alt="background"
+          alt={t('interfaceControls.background')}
         />
       )}
       {children}

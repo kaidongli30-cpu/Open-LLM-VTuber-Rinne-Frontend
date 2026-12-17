@@ -133,7 +133,7 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
       case 'full-text':
         if (message.text) {
           if (message.text === 'Thinking...' || message.text === 'Connection established') {
-            setSubtitleText(message.text, 'system');
+            setSubtitleText(t(message.text === 'Thinking...' ? 'interfaceControls.thinking' : 'interfaceControls.connected'), 'system');
           } else {
             appendSubtitleText(message.text);
           }

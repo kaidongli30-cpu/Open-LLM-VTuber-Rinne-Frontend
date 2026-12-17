@@ -69,6 +69,10 @@ test('the last context-menu entry in both modes dispatches to the support settin
     },
     './route-menu': { routeMenuItems: () => [] },
     './watch-menu': { watchMenuItems: () => [] },
+    '../shared/ui-language': load('src/shared/ui-language.ts'),
+    './ui-language': { currentUiLanguage: () => 'zh' },
+    './ui-copy': { uiCopy: Object.fromEntries(['zh', 'en', 'ja'].map((language) => [language,
+      JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))])) },
     '../../resources/icon.ico?asset': {}, '../../resources/tray-32.png?asset': {},
   });
   const menu = new MenuManager(() => {});
@@ -104,7 +108,7 @@ test('the support page uses English strings and hides the entire scan area on im
     react: { useState: () => [imageReady, (visible) => { imageReady = visible; }] },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@chakra-ui/react': { Box: 'Box', Grid: 'Grid', Stack: 'Stack', Text: 'Text' },
-    'react-i18next': { useTranslation: () => ({ t: (key) => key.split('.').reduce((value, part) => value[part], translations) }) },
+    'react-i18next': { useTranslation: () => ({ i18n: { language: 'en' }, t: (key) => key.split('.').reduce((value, part) => value[part], translations) }) },
     './wechat-reward.jpg?url': asset,
   });
   const getScan = (page) => page.props.children[0].props.children[1];
@@ -114,7 +118,10 @@ test('the support page uses English strings and hides the entire scan area on im
   assert.match(letter.props.children[1].props.children[0].props.children, /I currently pay for Rinne’s development/u);
   let scan = getScan(page);
   assert.equal(scan.props.hidden, true);
-  const img = scan.props.children[1].props.children;
+  const crop = scan.props.children[1].props.children;
+  assert.equal(crop.props.overflow, 'hidden');
+  const img = crop.props.children;
+  assert.equal(img.props.style.position, 'absolute');
   assert.equal(img.props.src, asset);
   img.props.onLoad();
   scan = getScan(SupportDeveloperPage());

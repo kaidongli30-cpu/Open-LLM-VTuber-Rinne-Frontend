@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import type { IconButtonProps } from '@chakra-ui/react';
 import { ClientOnly, IconButton, Skeleton } from '@chakra-ui/react';
 import { ThemeProvider, useTheme } from 'next-themes';
@@ -44,12 +45,13 @@ export const ColorModeButton = React.forwardRef<
   ColorModeButtonProps
 >((props, ref) => {
   const { toggleColorMode } = useColorMode();
+  const { t } = useTranslation();
   return (
     <ClientOnly fallback={<Skeleton boxSize="8" />}>
       <IconButton
         onClick={toggleColorMode}
         variant="ghost"
-        aria-label="Toggle color mode"
+        aria-label={t('interfaceControls.colorMode')}
         size="sm"
         ref={ref}
         {...props}

@@ -1,10 +1,11 @@
 import { app, dialog, shell } from 'electron';
 import { readSmartAppControlState } from './smart-app-control';
-import { smartAppControlNotice, type SmartAppControlState } from '../shared/smart-app-control';
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { SmartAppControlState } from '../shared/smart-app-control';
+import { uiCopy } from './ui-copy';
 import { pickUiLanguage, type UiLanguage } from '../shared/ui-language';
 import { downloadFile, fileMatches, type RequestFile } from './first-run/downloader';
 import { orderedSources, orderedUpdateSources, parseManifest } from './first-run/manifest';
@@ -169,105 +170,20 @@ export function dialogText(
   language: UiLanguage,
   values: { version: string; sizeMb: number; notes?: string },
 ): DialogText {
-  if (kind === 'smart-app-control') return {
-    title: { zh: '智能应用控制', en: 'Smart App Control', ja: 'スマート アプリ コントロール' }[language],
-    message: smartAppControlNotice[language],
-    buttons: [language === 'zh' ? '确定' : 'OK'],
-  };
+  const copy = uiCopy[language];
+  if (kind === 'smart-app-control') {
+    const { title, on, dismiss } = copy.smartAppControl;
+    return { title, message: on, buttons: [dismiss] };
+  }
+  const text = copy.releaseUpdate[kind];
   const notes = values.notes ? (language === 'en' ? `${values.notes} ` : values.notes) : '';
-  if (language === 'ja') {
-    switch (kind) {
-      case 'found': return {
-        title: '凜祢の新しいバージョンがあります',
-        message: `バージョン ${values.version} が公開されました。${notes}更新するには、まずインストーラー（約 ${values.sizeMb} MB）をダウンロードします。インストール後は凜祢が自動でもう一度開きます。会話、日記、記憶はそのまま残ります。`,
-        buttons: ['あとで', '更新する'],
-      };
-      case 'ready': return {
-        title: '新しいバージョンのダウンロードが終わりました',
-        message: '今すぐ更新しますか？凜祢はいったん終了し、インストール後に自動でもう一度開きます。通常は1〜2分です。',
-        buttons: ['あとで', '今すぐ更新'],
-      };
-      case 'failed': return {
-        title: '更新をダウンロードできませんでした',
-        message: 'ネットワークがつながっていないか、プロキシがオフになっているため、ダウンロードが終わりませんでした。ダウンロード済みの部分は残り、次回は続きからダウンロードします。ダウンロードページを開いて、自分でダウンロードすることもできます。',
-        buttons: ['OK', 'ダウンロードページを開く'],
-      };
-      case 'mismatch': return {
-        title: '今回の更新はインストールしませんでした',
-        message: 'ダウンロードしたインストーラーが公開されたものと一致しなかったため、破棄しました。インストールはしていません。あとでもう一度試すか、ダウンロードページを開いて自分でダウンロードしてください。',
-        buttons: ['OK', 'ダウンロードページを開く'],
-      };
-      case 'notstarted': return {
-        title: '今回は更新できませんでした',
-        message: 'インストーラーを起動できなかったため、今回は更新していません。凜祢はこのまま動きます。次回またお知らせします。ダウンロードページを開いて、自分でインストールすることもできます。',
-        buttons: ['OK', 'ダウンロードページを開く'],
-      };
-      default: break;
-    }
-  }
-  if (language === 'zh') {
-    switch (kind) {
-      case 'found': return {
-        title: '凛祢有新版本',
-        message: `${values.version} 版发布了。${notes}更新要先下载安装包（约 ${values.sizeMb} MB），装好后会自己重新打开，聊天、日记和记忆都不受影响。`,
-        buttons: ['稍后', '更新'],
-      };
-      case 'ready': return {
-        title: '新版本下载好了',
-        message: '现在更新吗？凛祢会先退出，装好后自己重新打开，一般一两分钟。',
-        buttons: ['稍后', '现在更新'],
-      };
-      case 'failed': return {
-        title: '更新没下载下来',
-        message: '网络不通或代理没开，这次没下载完。已经下好的部分会留着，下次接着下；也可以打开下载页自己下载。',
-        buttons: ['知道了', '打开下载页'],
-      };
-      case 'mismatch': return {
-        title: '这次更新没有安装',
-        message: '下载的安装包和发布的不一致，已经丢掉了，没有安装。可以稍后再试，或者打开下载页自己下载。',
-        buttons: ['知道了', '打开下载页'],
-      };
-      case 'notstarted': return {
-        title: '这次没能更新',
-        message: '安装程序没能启动，这次没有更新，凛祢照常运行。下次会再提醒；也可以打开下载页自己下载安装。',
-        buttons: ['知道了', '打开下载页'],
-      };
-    }
-  }
-  switch (kind) {
-    case 'found': return {
-      title: 'Rinne has a new version',
-      message: `Version ${values.version} is out. ${notes}The update downloads an installer first (about ${values.sizeMb} MB), then installs and reopens Rinne by itself. Your chats, diary and memories are not affected.`,
-      buttons: ['Later', 'Update'],
-    };
-    case 'ready': return {
-      title: 'The new version is downloaded',
-      message: 'Update now? Rinne will close first, then reopen by itself after installing. This usually takes a minute or two.',
-      buttons: ['Later', 'Update now'],
-    };
-    case 'failed': return {
-      title: 'The update could not be downloaded',
-      message: 'The network or proxy may be down, so the download did not finish. What was already downloaded is kept and will continue next time. You can also open the download page and download it yourself.',
-      buttons: ['OK', 'Open download page'],
-    };
-    case 'mismatch': return {
-      title: 'The update was not installed',
-      message: 'The downloaded installer does not match the published one, so it was discarded and nothing was installed. You can try again later, or open the download page and download it yourself.',
-      buttons: ['OK', 'Open download page'],
-    };
-    case 'notstarted': return {
-      title: 'The update did not start',
-      message: 'The installer could not be started, so nothing was updated and Rinne keeps running. You will be reminded next time, or you can open the download page and install it yourself.',
-      buttons: ['OK', 'Open download page'],
-    };
-  }
+  const substitutions = { version: values.version, sizeMb: values.sizeMb, notes };
+  const message = text.message.replace(
+    /\{\{(version|sizeMb|notes)\}\}/g,
+    (_match, field: keyof typeof substitutions) => String(substitutions[field]),
+  );
+  return { title: text.title, message, buttons: [text.dismiss, text.action] };
 }
-
-const TRAY_TEXT = {
-  zh: (percent: number) => `凛祢 - 更新下载中 ${percent}%`,
-  en: (percent: number) => `Rinne - downloading update ${percent}%`,
-  ja: (percent: number) => `凜祢 - 更新をダウンロード中 ${percent}%`,
-};
 
 type SpawnFunction = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 type TimerFunction = (callback: () => unknown, delayMs: number) => () => void;
@@ -623,7 +539,7 @@ export class ReleaseUpdater {
         retryWaitMs: this.deps.downloadRetryWaitMs,
         onProgress: ({ done, total }) => {
           const percent = Math.min(100, Math.floor((done * 100) / total));
-          if (percent !== shown) { shown = percent; tooltip?.(TRAY_TEXT[this.language](percent)); }
+          if (percent !== shown) { shown = percent; tooltip?.(uiCopy[this.language].releaseUpdate.progress.replace('{{percent}}', String(percent))); }
           if (percent >= logged + 25) { logged = percent - (percent % 25); this.log('download', `${percent}%`); }
         },
       });

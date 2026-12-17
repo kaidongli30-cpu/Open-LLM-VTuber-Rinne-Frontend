@@ -63,7 +63,8 @@ function loadUpdate(transport = { createRequestFile() { throw new Error('unexpec
     './first-run/transport': transport,
     './release-update-helper': helperModule,
     './smart-app-control': { readSmartAppControlState: async () => 0 },
-    '../shared/smart-app-control': compile('src/shared/smart-app-control.ts'),
+    './ui-copy': { uiCopy: Object.fromEntries(['zh', 'en', 'ja'].map((language) => [language,
+      JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))])) },
     '../shared/ui-language': compile('src/shared/ui-language.ts'),
   }, { process: { env: {}, platform: 'win32', resourcesPath: 'C:\\Rinne\\resources', execPath: 'C:\\Rinne\\app.exe', pid: 1, argv: [] } });
 }
@@ -517,7 +518,7 @@ const HELPER_LIMIT_MS = 40_000;
 async function runHelper(t, { clientPid, installerExit, installerExists = true, args = '', poisonPath = false, cancel = false }) {
   const tool = await standIn();
   const base = await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-helper-'));
-  t.after(() => fsp.rm(base, { recursive: true, force: true }));
+  t.after(() => fsp.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const updates = path.join(base, 'updates');
   const appDir = path.join(base, 'App Dir (x)');
   const installerDir = path.join(updates, 'R&D 凛祢 (setup)');

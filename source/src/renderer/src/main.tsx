@@ -4,7 +4,7 @@ import '@fontsource-variable/noto-serif-sc';
 import './index.css';
 import App from './App';
 import { LAppAdapter } from '../WebSDK/src/lappadapter';
-import './i18n';
+import i18n from './i18n';
 
 const originalConsoleWarn = console.warn;
 console.warn = (...args) => {
@@ -62,7 +62,7 @@ if (typeof window !== 'undefined') {
       // Optionally render an error message to the user
       const rootElement = document.getElementById('root');
       if (rootElement) {
-        rootElement.innerHTML = 'Error loading required components. Please check the console for details.';
+        rootElement.textContent = i18n.t('interfaceControls.startupError');
       }
     });
 }

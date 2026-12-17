@@ -5,6 +5,7 @@ import { useBgUrl } from '@/context/bgurl-context';
 import { useConfig } from '@/context/character-config-context';
 import { useWebSocket } from '@/context/websocket-context';
 import { useRinneOutfits } from '@/context/rinne-outfit-context';
+import { outfitLabel } from '@/utils/outfit-label';
 import { outfitReady, outfitVisible } from '@/utils/outfit-ready';
 import { useGeneralSettings } from '@/hooks/sidebar/setting/use-general-settings';
 import { useLive2dSettings } from '@/hooks/sidebar/setting/use-live2d-settings';
@@ -121,7 +122,7 @@ export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licens
   }));
   const characterOptions = configFiles.map((config) => ({ label: config.name, value: config.filename }));
   const outfitOptions = outfits.profiles.filter(outfitVisible).map((profile) => ({
-    label: `${profile.menu_label}${!outfitReady(profile) ? t('outfit.notReady') : ''}${profile.profile_id === outfits.pendingProfileId ? t('settings.appearance.queued') : ''}`,
+    label: `${outfitLabel(t, i18n?.resolvedLanguage ?? i18n?.language, profile.profile_id, profile.menu_label)}${!outfitReady(profile) ? t('outfit.notReady') : ''}${profile.profile_id === outfits.pendingProfileId ? t('settings.appearance.queued') : ''}`,
     value: profile.profile_id,
     disabled: !outfitReady(profile),
   }));

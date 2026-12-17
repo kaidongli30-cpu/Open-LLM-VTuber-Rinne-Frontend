@@ -18,6 +18,7 @@ import { FaTools, FaCheck, FaTimes } from 'react-icons/fa';
 import { useTranslation } from 'react-i18next';
 
 function HistoryAvatarImage({ src, initial }: { src: string; initial: string }): JSX.Element {
+  const { t } = useTranslation();
   const [loadFailed, setLoadFailed] = useState(false);
   if (loadFailed) {
     return (
@@ -29,7 +30,7 @@ function HistoryAvatarImage({ src, initial }: { src: string; initial: string }):
     );
   }
   return (
-    <img src={src} alt="avatar" onError={() => setLoadFailed(true)}
+    <img src={src} alt={t('interfaceControls.avatar')} onError={() => setLoadFailed(true)}
       style={{ width: '100%', height: '100%', borderRadius: '50%' }}
     />
   );
@@ -41,7 +42,7 @@ function ChatHistoryPanel(): JSX.Element {
   const { messages } = useChatHistory(); // Get messages directly from context
   const { confName } = useConfig();
   const { baseUrl } = useWebSocket();
-  const userName = "Me";
+  const userName = t('interfaceControls.me');
 
   const validMessages = messages.filter((msg) => msg.content || // Keep messages with content
      (msg.type === 'tool_call_status' && msg.status === 'running') || // Keep running tools
