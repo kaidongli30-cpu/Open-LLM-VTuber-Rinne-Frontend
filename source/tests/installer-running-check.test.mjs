@@ -67,6 +67,10 @@ test('silent runs: go on when the app is closed, give up when it is open, wait f
     '!define isUpdated `"" isUpdated ""`',
     `!include "${script}"`,
     '!insertmacro customHeader',
+    'Function .onInit',
+    '  !insertmacro customInit',
+    'FunctionEnd',
+
     'Section',
     '  !insertmacro customCheckAppRunning',
     '  FileOpen $0 "$EXEDIR\\passed.txt" w',

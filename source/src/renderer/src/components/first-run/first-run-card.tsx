@@ -46,7 +46,7 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
     <SettingsCard>
       <Stack ref={card} scrollMarginBottom="24px" gap="12px" py="16px" data-first-run-card="true" data-first-run-phase={state?.phase ?? 'loading'}>
         <Text as="h3" fontSize="18px" color="rinne.ink">{t(ready ? 'firstRun.ready' : 'firstRun.title')}</Text>
-        <FirstRunLanguagePicker />
+        {state && !state.existingConfig && !state.initStarted && !state.updating && !state.repairing && <FirstRunLanguagePicker />}
         <Flex align="center" gap="12px" wrap="wrap">
           <Text flex="1" minW="0" overflowWrap="anywhere" fontSize="13px" color="rinne.muted" data-first-run-root="true">
             {state?.root ? t('firstRun.location', { path: state.root }) : t('firstRun.loading')}

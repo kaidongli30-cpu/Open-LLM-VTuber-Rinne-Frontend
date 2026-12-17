@@ -369,6 +369,8 @@
       "languageEnglish": "English",
       "languageChinese": "中文",
       "languageJapanese": "日本語",
+      "replyLanguage": "凛祢的回复语言",
+      "replyLanguageDescription": "选择回复文字的语言。声音始终是日语，保存并重启凛祢后生效。",
       "subtitleDescription": "在画面上显示她说的话",
       "backgroundDescription": "从已有图片中选择背景，连接后端后生效",
       "customBackgroundDescription": "填入图片地址后优先使用这张背景",

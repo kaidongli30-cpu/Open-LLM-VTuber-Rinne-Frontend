@@ -9,7 +9,6 @@ import {
   useMemo,
 } from "react";
 import { useTranslation } from "react-i18next";
-import i18next from "i18next";
 import { MicVAD } from "@ricky0123/vad-web";
 import { useInterrupt } from "@/components/canvas/live2d";
 import { audioTaskQueue } from "@/utils/task-queue";
@@ -617,10 +616,10 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
     try {
       await sendTextInputRef.current(trimmedText);
     } catch (error) {
-      setSubtitleTextRef.current(error instanceof Error ? error.message : i18next.t('footer.voiceNotDelivered'), 'system');
+      setSubtitleTextRef.current(error instanceof Error ? error.message : t('footer.voiceNotDelivered'), 'system');
       setAiStateRef.current('idle');
     }
-  }, []);
+  }, [t]);
 
   const handleManualTranscription = useCallback((segmentId: string, text: string) => {
     if (

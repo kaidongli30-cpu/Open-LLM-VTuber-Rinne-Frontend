@@ -27,6 +27,7 @@ const fakes = {
   'react-i18next': { useTranslation: () => ({ t: (key, params) => translate(key, params) }) },
   '../settings-window/settings-fields': { SettingsCard: 'SettingsCard' },
   './first-run-styles': { actionStyle: {} },
+  './first-run-language': { FirstRunLanguagePicker: 'FirstRunLanguagePicker' },
   './first-run-legacy': { FirstRunLegacyStep: 'FirstRunLegacyStep' },
 };
 function load(file) {

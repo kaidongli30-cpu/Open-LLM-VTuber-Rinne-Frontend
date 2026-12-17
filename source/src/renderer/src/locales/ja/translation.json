@@ -369,6 +369,8 @@
       "languageEnglish": "English",
       "languageChinese": "中文",
       "languageJapanese": "日本語",
+      "replyLanguage": "凜祢の返信言語",
+      "replyLanguageDescription": "返信の文章に使う言語を選びます。音声はいつも日本語です。保存して凜祢を再起動すると反映されます。",
       "subtitleDescription": "凜祢の言葉を画面に表示します",
       "backgroundDescription": "用意された画像から背景を選びます。バックエンドに接続すると反映されます",
       "customBackgroundDescription": "画像のアドレスを入力すると、その背景を優先して使います",

@@ -9,6 +9,7 @@ import { RestartBannerButton, useRestartAction } from '@/components/canvas/resta
 import { getRestartState, noteRestartNeeded } from '@/utils/rinne-restart';
 import { SettingsWindow, type SettingsSave } from './settings-window';
 import type { SettingsPage } from './settings-pages';
+import { SettingsSelect } from './settings-fields';
 import { ModelsSettingsPage } from './models-settings-page';
 import { MemorySettingsPage } from './memory-settings-page';
 import { LibrarySettingsPage } from './library-settings-page';
@@ -22,6 +23,7 @@ const fieldLabelKeys: Record<string, string> = {
   anthropic_model: 'settings.models.anthropicModel', anthropic_thinking: 'settings.models.thinking',
   anthropic_effort: 'settings.models.anthropicEffort', openai_model: 'settings.models.openaiModel',
   openai_effort: 'settings.models.openaiEffort', media_enabled: 'settings.models.media',
+  reply_language: 'settings.general.replyLanguage',
   gemini_base_url: 'settings.models.geminiUrl', gemini_model: 'settings.models.geminiModel',
 };
 
@@ -62,7 +64,20 @@ function ConnectedBody({ onClose, request }: { onClose: () => void; request?: Se
   const filesBanner = problem ? <Box role="alert" data-files-save-problem={`${problem.section}-${problem.stage}`} bg="rinne.warnBg" color="rinne.warn" borderRadius="rinne.control" p="4" mb="4" mr="48px">
     {t(problem.stage === 'check' ? 'settings.files.saveChecked' : 'settings.files.saveFailed', { page: t(`settings.window.tabs.${problem.section}`) })}
   </Box> : null;
-  return <SettingsWindow onClose={onClose} busy={busy} saveDisabled={saveDisabled} rendererMode={api.rendererMode} saveHandle={saveHandle}
+  const replyLanguage = api.snapshot?.values.reply_language;
+  const replyLanguageControl = typeof replyLanguage === 'string' && (
+    <SettingsSelect
+      labelKey="settings.general.replyLanguage"
+      descriptionKey="settings.general.replyLanguageDescription"
+      value={[String(api.value('reply_language') ?? replyLanguage)]}
+      onChange={([language]) => api.setField('reply_language', language)}
+      disabled={api.phase !== 'ready' || busy}
+      options={[{ label: '中文', value: 'zh' }, { label: 'English', value: 'en' }, { label: '日本語', value: 'ja' }]}
+    />
+  );
+  return <SettingsWindow
+    replyLanguageControl={replyLanguageControl}
+    onClose={onClose} busy={busy} saveDisabled={saveDisabled} rendererMode={api.rendererMode} saveHandle={saveHandle}
     statusBanner={filesBanner ? <>{filesBanner}{banner}</> : banner} licenseText={licenseText} request={files.jump}
     beforeSave={async (options) => {
       // Memory and library changes are checked first, so a refusal writes nothing.

@@ -145,7 +145,9 @@ export function OutfitPickerButton({ mode }: OutfitPickerButtonProps) {
                             requestSwitch(profile.profile_id);
                           }}
                         >
-                          {profile.menu_label}{!ready ? t('outfit.notReady') : ''}{current ? t('outfit.current') : pending ? t('outfit.queued') : ''}
+                          {profile.menu_label}
+                          {!ready ? t('outfit.notReady') : ''}
+                          {current ? t('outfit.current') : pending ? t('outfit.queued') : ''}
                         </Button>
                       );
                     })}

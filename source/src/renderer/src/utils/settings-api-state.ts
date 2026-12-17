@@ -45,7 +45,7 @@ export function officialRouteOptions(snapshot: SettingsSnapshot | null,
     || (route === 'apinebula' ? relay : snapshot.keys[route]?.filled === true))
     .map((route) => ({ value: route, labelKey: `settings.models.providers.${route === 'apinebula' ? 'relay' : route}`, checked: route === current }));
 }
-export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'gemini_base_url', 'gemini_model', 'deepseek_key', 'relay_key', 'gemini_key', 'route'] as const;
+export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'gemini_base_url', 'gemini_model', 'deepseek_key', 'relay_key', 'gemini_key', 'route', 'reply_language'] as const;
 /** memory_<job>_base_url / _key / _model: the key is write-only, null clears it. */
 export const MEMORY_FIELDS = MEMORY_JOBS.flatMap((job) => [`memory_${job}_base_url`, `memory_${job}_key`, `memory_${job}_model`]);
 export const MEMORY_TARGETS = MEMORY_JOBS.map((job) => `memory_${job}` as MemoryTarget);
@@ -96,6 +96,8 @@ export function normalizeSettingsSnapshot(raw: any): SettingsSnapshot {
     const value = raw?.values?.[key];
     if (value === null || ['string', 'boolean', 'number'].includes(typeof value)) values[key] = value;
   }
+  const replyLanguage = raw?.values?.reply_language;
+  if (replyLanguage === 'zh' || replyLanguage === 'en' || replyLanguage === 'ja') values.reply_language = replyLanguage;
   // An absent memory address or model reads as empty, the way the form shows it.
   for (const key of memoryTextFields) values[key] = typeof raw?.values?.[key] === 'string' ? raw.values[key] : '';
   const keys: Record<string, KeySummary> = {};
@@ -244,6 +246,8 @@ export class SettingsClient {
   value(name: string) { return Object.prototype.hasOwnProperty.call(this.draft, name) ? this.draft[name] : name === 'route' ? this.snapshot?.route : this.snapshot?.values[name]; }
   setField(name: string, input: unknown) {
     if (!fields.has(name) || this.saving) return;
+    if (name === 'reply_language' && (this.snapshot?.values.reply_language === undefined
+      || (input !== 'zh' && input !== 'en' && input !== 'ja'))) return;
     const value = trimmedFields.has(name) && typeof input === 'string' ? input.trim() : input;
     const original = name === 'route' ? this.snapshot?.route : this.snapshot?.values[name];
     this.draft = { ...this.draft };
@@ -296,7 +300,16 @@ export class SettingsClient {
       if (!keepDraft) this.draft = {};
       this.changed();
     } else if (message?.type === 'settings-saved' && this.saving) {
-      clearTimeout(this.saveTimer); this.saving = false; this.draft = {};
+      clearTimeout(this.saveTimer); this.saving = false;
+      if (this.snapshot && typeof this.draft.reply_language === 'string') {
+        this.snapshot = {
+          ...this.snapshot,
+          revision: typeof message.revision === 'string' ? message.revision : this.snapshot.revision,
+          values: { ...this.snapshot.values, reply_language: this.draft.reply_language },
+          pending_restart: message.restart_needed === true,
+        };
+      }
+      this.draft = {};
       this.resolveSave?.({ ok: true, restart_needed: message.restart_needed === true }); this.resolveSave = undefined; this.changed();
     } else if (message?.type === 'settings-test-result' && testTargets.has(message.target)) {
       const target = message.target as KeyTestTarget;

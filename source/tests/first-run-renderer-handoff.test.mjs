@@ -63,6 +63,8 @@ function fixture(t) {
     './transport': { createRequestFile: () => ({}) }, './storage': { KeyStore: class {} },
     './launch-file': {}, '../launcher/launch-config': {}, './location': {}, './installer': {}, './space': {}, './legacy': {},
     './failure': {}, '../launcher/runtime-libs': {},
+    '../ui-language': {},
+    './reply-language': {},
   });
   let registration = registerRinneLegacyIpc(webContents);
   const invoke = (name, ...args) => Promise.resolve(handlers.get(name)({ sender: webContents }, ...args));

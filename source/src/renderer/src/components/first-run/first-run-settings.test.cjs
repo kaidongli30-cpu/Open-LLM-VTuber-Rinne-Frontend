@@ -249,7 +249,7 @@ test('preload first-run mode skips cached backend URLs and exposes the agreed IP
   for (const initialMode of [true, false]) {
     const sync = [], invoked = [], handlers = new Map(); let api; let writes = 0;
     const ipc = {
-      sendSync: (channel) => { sync.push(channel); return channel.endsWith('mode-sync') ? initialMode : { wsUrl: 'ws://127.0.0.1:23451/client-ws', baseUrl: 'http://127.0.0.1:23451' }; },
+      sendSync: (channel) => { sync.push(channel); if (channel === 'ui-language:initial-sync') return 'ja'; return channel.endsWith('mode-sync') ? initialMode : { wsUrl: 'ws://127.0.0.1:23451/client-ws', baseUrl: 'http://127.0.0.1:23451' }; },
       invoke: async (channel, ...args) => { invoked.push({ channel, args }); return { ok: true }; },
       on: (channel, fn) => handlers.set(channel, fn), removeListener: (channel) => handlers.delete(channel),
     };
@@ -260,7 +260,9 @@ test('preload first-run mode skips cached backend URLs and exposes the agreed IP
     });
     assert.equal(sync[0], 'rinne-first-run:mode-sync');
     assert.equal(writes, initialMode ? 0 : 2);
-    assert.equal(sync.length, initialMode ? 1 : 2);
+    assert.ok(sync.includes('ui-language:initial-sync'));
+    assert.equal(api.uiLanguage.initial, 'ja');
+    assert.equal(sync.length, initialMode ? 2 : 3);
     assert.equal(api.rinneFirstRun.initialMode, initialMode);
     const unsubscribe = api.rinneFirstRun.onState(() => {});
     assert.equal(handlers.has('rinne-first-run:state'), true); unsubscribe();

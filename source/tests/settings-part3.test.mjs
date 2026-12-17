@@ -66,6 +66,7 @@ function connectedWindow(client, language = 'zh') {
     '@/context/settings-api-context': { SettingsApiProvider: 'SettingsApiProvider', useSettingsApi: () => client },
     '@/components/ui/toaster': { toaster: { create() {} } },
     './settings-window': { SettingsWindow: 'SettingsWindow' },
+    './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
     react: { useEffect() {}, useRef: (value) => ({ current: value }) },
     '@/components/canvas/restart-button': { RestartBannerButton: 'RestartBannerButton', useRestartAction: () => () => {} },
@@ -109,13 +110,14 @@ test('part3: invalid_value names every known field using the existing localized 
     anthropic_model: 'anthropicModel', anthropic_thinking: 'thinking', anthropic_effort: 'anthropicEffort',
     openai_model: 'openaiModel', openai_effort: 'openaiEffort', media_enabled: 'media',
     gemini_base_url: 'geminiUrl', gemini_model: 'geminiModel',
+    reply_language: 'replyLanguage',
   };
   const f = fixture();
   assert.deepEqual(Object.keys(labels).sort(), Array.from(f.api.SETTINGS_FIELDS).sort());
   for (const language of ['zh', 'en']) {
     for (const [field, labelKey] of Object.entries(labels)) {
       f.client.error = { code: 'invalid_value', field };
-      const label = lookup(language, `settings.models.${labelKey}`);
+      const label = field === 'reply_language' ? lookup(language, 'settings.general.replyLanguage') : lookup(language, `settings.models.${labelKey}`);
       const expected = language === 'zh' ? `「${label}」填写不对，请检查后再保存。` : `“${label}” is invalid. Check your entry and save again.`;
       assert.equal(connectedWindow(f.client, language).props.statusBanner.props.children, expected);
     }
@@ -184,7 +186,7 @@ test('part3: 「重启凛祢」 follows the backend; the reminder after 保存 o
   const toasts = [], noted = [], effects = [];
   const startRestart = () => {};
   let available = true, saveResult = { ok: true, restart_needed: true };
-  const client = { snapshot: { pending_restart: true }, error: null, saving: false, testResults: {}, rendererMode: 'checking', save: async () => saveResult };
+  const client = { snapshot: { pending_restart: true, values: {} }, error: null, saving: false, testResults: {}, rendererMode: 'checking', save: async () => saveResult };
   const files = { store: { saving: false, saveProblem: null, verify: async () => true, apply: async () => true }, jump: null, showProblem() {} };
   const { ConnectedSettingsWindow } = compile(windowFile, {
     '@chakra-ui/react': { Box: 'Box' }, 'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -196,6 +198,7 @@ test('part3: 「重启凛祢」 follows the backend; the reminder after 保存 o
     '@/components/canvas/restart-button': { RestartBannerButton: 'RestartBannerButton', useRestartAction: () => startRestart },
     '@/utils/rinne-restart': { noteRestartNeeded: async (value) => { noted.push(value); }, getRestartState: () => ({ available }) },
     './settings-window': { SettingsWindow: 'SettingsWindow' },
+    './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
     '@/context/client-files-context': { ClientFilesScope: 'ClientFilesScope', useSettingsFiles: () => files },
     './memory-settings-page': { MemorySettingsPage: 'MemorySettingsPage' }, './library-settings-page': { LibrarySettingsPage: 'LibrarySettingsPage' },
@@ -248,4 +251,36 @@ test('part3: 「重启凛祢」 follows the backend; the reminder after 保存 o
   saveResult = { ok: false };
   assert.equal(await render().props.beforeSave(), false);
   assert.equal(toasts.length, 2);
+});
+
+test('reply language changes use the settings save and restart flow', async () => {
+  const f = fixture({ reply_language: 'zh' });
+  const row = connectedWindow(f.client).props.replyLanguageControl;
+  assert.equal(row.props.value[0], 'zh');
+  assert.deepEqual(Array.from(row.props.options, (option) => option.value), ['zh', 'en', 'ja']);
+  row.props.onChange(['ja']);
+  const save = f.client.save();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.messages.at(-1))), {
+    type: 'settings-save', revision: 'fake-revision', changes: { reply_language: 'ja' },
+  });
+  f.receive({ type: 'settings-saved', revision: 'updated-revision', restart_needed: true });
+  assert.equal((await save).restart_needed, true);
+  assert.equal(f.client.value('reply_language'), 'ja');
+  assert.equal(f.client.snapshot.pending_restart, true);
+  f.client.dispose();
+});
+
+test('older snapshots and unsupported reply languages never add a config change', async () => {
+  const older = fixture();
+  assert.equal(connectedWindow(older.client).props.replyLanguageControl, false);
+  older.client.setField('reply_language', 'ja');
+  assert.equal((await older.client.save()).ok, true);
+  assert.equal(older.messages.length, 1);
+  older.client.dispose();
+  const current = fixture({ reply_language: 'zh' });
+  current.client.setField('reply_language', 'fr');
+  current.client.setField('reply_language', 'zh');
+  assert.equal((await current.client.save()).ok, true);
+  assert.equal(current.messages.length, 1);
+  current.client.dispose();
 });

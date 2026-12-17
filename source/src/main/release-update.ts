@@ -1,11 +1,11 @@
 import { app, dialog, shell } from 'electron';
 import { readSmartAppControlState } from './smart-app-control';
 import { smartAppControlNotice, type SmartAppControlState } from '../shared/smart-app-control';
-import { pickUiLanguage, type UiLanguage } from '../shared/ui-language';
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { pickUiLanguage, type UiLanguage } from '../shared/ui-language';
 import { downloadFile, fileMatches, type RequestFile } from './first-run/downloader';
 import { orderedSources, orderedUpdateSources, parseManifest } from './first-run/manifest';
 import { loadState } from './first-run/storage';
@@ -202,6 +202,7 @@ export function dialogText(
         message: 'インストーラーを起動できなかったため、今回は更新していません。凜祢はこのまま動きます。次回またお知らせします。ダウンロードページを開いて、自分でインストールすることもできます。',
         buttons: ['OK', 'ダウンロードページを開く'],
       };
+      default: break;
     }
   }
   if (language === 'zh') {

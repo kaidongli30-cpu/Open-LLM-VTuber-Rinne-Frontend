@@ -46,9 +46,15 @@ export function currentUiLanguage(): UiLanguage {
     ?? pickUiLanguage([app.getLocale(), ...app.getPreferredSystemLanguages()]);
 }
 
+export function initialReplyLanguage(): UiLanguage {
+  return storedUiLanguage() ?? installerUiLanguage() ?? 'zh';
+}
+
 /** Call before any window opens: the preload asks for the first default synchronously. */
 export function registerUiLanguageIpc(): void {
   ipcMain.on('ui-language:initial-sync', (event) => {
+    // Electron's synchronous IPC sends its response via this property.
+    // eslint-disable-next-line no-param-reassign
     event.returnValue = storedUiLanguage() ?? installerUiLanguage();
   });
   ipcMain.on('ui-language:set', (_event, value: unknown) => {

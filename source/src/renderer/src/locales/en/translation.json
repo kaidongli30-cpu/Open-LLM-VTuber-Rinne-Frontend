@@ -370,6 +370,8 @@
       "languageEnglish": "English",
       "languageChinese": "中文",
       "languageJapanese": "日本語",
+      "replyLanguage": "Rinne’s reply language",
+      "replyLanguageDescription": "Choose the language of her written replies. Her voice is always Japanese. Save and restart Rinne to apply.",
       "subtitleDescription": "Display her words on screen",
       "backgroundDescription": "Choose a background from the available images; takes effect once connected to the backend",
       "customBackgroundDescription": "An image address takes priority over the selected background",

@@ -14,11 +14,7 @@ export function normalizeUiLanguage(value: unknown): UiLanguage | null {
 
 /** The first candidate the client has text for; English when none has, as before. */
 export function pickUiLanguage(candidates: readonly unknown[], fallback: UiLanguage = 'en'): UiLanguage {
-  for (const candidate of candidates) {
-    const language = normalizeUiLanguage(candidate);
-    if (language) return language;
-  }
-  return fallback;
+  return candidates.map(normalizeUiLanguage).find((language) => language !== null) ?? fallback;
 }
 
 /**
@@ -28,7 +24,8 @@ export function pickUiLanguage(candidates: readonly unknown[], fallback: UiLangu
 export function uiLanguageFromLcid(value: unknown): UiLanguage | null {
   const lcid = typeof value === 'number' ? value : Number.parseInt(String(value ?? '').trim(), 10);
   if (!Number.isInteger(lcid) || lcid <= 0) return null;
-  switch (lcid & 0x3ff) {
+  // The low ten bits are the Windows primary language identifier.
+  switch (lcid % 0x400) {
     case 0x04: return 'zh';
     case 0x09: return 'en';
     case 0x11: return 'ja';

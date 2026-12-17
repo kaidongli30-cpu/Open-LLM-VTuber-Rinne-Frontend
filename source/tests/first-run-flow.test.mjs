@@ -273,7 +273,7 @@ const folderPromises = (disk) => ({
   rmdir: async (folder) => { if (under(disk, folder).length) throw Object.assign(new Error('not empty'), { code: 'ENOTEMPTY' }); },
 });
 
-function controllerFixture({ existingConfig = false, configKey, storedKey = true, fakeDownloads = false, autoReady = true, askOldVersion = false } = {}) {
+function controllerFixture({ replyLanguage = 'zh', existingConfig = false, configKey, storedKey = true, fakeDownloads = false, autoReady = true, askOldVersion = false } = {}) {
   const fixture = storageFixture();
   const { disk, storage, launcher } = fixture;
   const manifestText = fs.readFileSync('resources/rinne-runtime-manifest.json', 'utf8');
@@ -298,6 +298,7 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
       character_config: { agent_config: { llm_configs: { deepseek_llm: { llm_api_key: configKey } } } },
     }));
   }
+  disk.writeFileSync(win.join(root, 'runtime', 'app', 'conf.yaml'), '# template\ncharacter_config:\n  character_name: Rinne\n');
   const keyStore = new storage.KeyStore(userData);
   if (storedKey) keyStore.save(secret);
   const handlers = new Map();
@@ -353,6 +354,16 @@ function controllerFixture({ existingConfig = false, configKey, storedKey = true
     'node:fs/promises': { rm: async (file) => disk.rmSync(file) },
     'node:child_process': { spawn },
     './legacy': legacy,
+    '../ui-language': { initialReplyLanguage: () => replyLanguage },
+    './reply-language': compile('src/main/first-run/reply-language.ts', {
+      yaml,
+      'node:path': win,
+      'node:fs': {
+        ...disk,
+        mkdtempSync: (prefix) => prefix.concat('fixture'),
+        rmSync: (folder) => under(disk, folder).forEach((file) => disk.rmSync(file)),
+      },
+    }),
     yaml: { parse }, './manifest': manifestModule, './test-options': testOptions,
     './downloader': { downloadAny: fakeDownloads ? async ({ targets }) => targets[0] : impossible }, './transport': { createRequestFile: () => impossible },
     './storage': storage, './launch-file': { generateLaunchConfig }, '../launcher/launch-config': launcher,
@@ -952,13 +963,33 @@ test('a new installation asks about an older version before anything is initiali
   assert.equal(h.state().legacy, null);
 });
 
+['en', 'ja', 'zh'].forEach((replyLanguage) => {
+  test(`fresh initialization includes ${replyLanguage} before the first config is committed`, async () => {
+    const h = controllerFixture({ replyLanguage });
+    await h.controller.start();
+    await until(() => h.children.length === 1);
+    const template = flag(h.children[0], '--template');
+    const text = h.disk.readFileSync(template, 'utf8');
+    assert.equal(parse(text).character_config.reply_language, replyLanguage);
+    assert.ok(text.includes('# template'));
+    assert.ok(!h.disk.readFileSync(win.join(root, 'runtime', 'app', 'conf.yaml'), 'utf8').includes('reply_language'));
+    h.children[0].emit('close', 0);
+    await until(() => h.controller.job === null);
+    assert.equal(h.disk.existsSync(template), false);
+  });
+});
+
 test('existing data is never asked about an older version', async () => {
-  const h = controllerFixture({ askOldVersion: true, existingConfig: true });
+  const h = controllerFixture({ askOldVersion: true, existingConfig: true, replyLanguage: 'ja' });
+  const config = win.join(root, 'data', 'conf.yaml');
+  const original = h.disk.readFileSync(config, 'utf8');
   await h.controller.start();
   await until(() => h.children.length === 1);
   assert.ok(h.children[0].args.includes('open_llm_vtuber.data_root'));
   h.children[0].emit('close', 0);
   await until(() => h.controller.job === null);
+  assert.equal(flag(h.children[0], '--template'), win.join(root, 'runtime', 'app', 'conf.yaml'));
+  assert.equal(h.disk.readFileSync(config, 'utf8'), original);
 });
 
 test('a remembered old folder is checked at once and imported; the typed key goes by stdin only', async () => {

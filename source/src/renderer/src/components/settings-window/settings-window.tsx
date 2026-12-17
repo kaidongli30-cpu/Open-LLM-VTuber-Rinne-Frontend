@@ -21,6 +21,7 @@ export interface SettingsWindowProps {
   rendererMode?: StageRendererMode;
   statusBanner?: ReactNode;
   licenseText?: string;
+  replyLanguageControl?: ReactNode;
   renderModels?: (page: SettingsPage, onNavigate: (page: SettingsPage) => void) => ReactNode;
   renderMemory?: (active: boolean, onNavigate: (page: SettingsPage) => void) => ReactNode;
   renderLibrary?: (active: boolean) => ReactNode;
@@ -31,7 +32,7 @@ export interface SettingsWindowProps {
   /** First-run content bypasses SettingsPages, including every hidden page hook. */
   firstRunContent?: ReactNode;
 }
-export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled = false, rendererMode = 'checking', statusBanner, licenseText, renderModels, renderMemory, renderLibrary, request, saveHandle, firstRunContent }: SettingsWindowProps) {
+export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled = false, rendererMode = 'checking', statusBanner, licenseText, replyLanguageControl, renderModels, renderMemory, renderLibrary, request, saveHandle, firstRunContent }: SettingsWindowProps) {
   const { t } = useTranslation();
   const firstRun = firstRunContent !== undefined;
   const [activePage, setActivePage] = useState<SettingsPage>(request?.page ?? 'general');
@@ -128,7 +129,9 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
         <Box flex="1" minH="0" overflowY="auto" px={{ base: '5', xl: '8' }} pt="7" pb="5" data-settings-scroll="true">
           {statusBanner}
           {firstRun ? <Box minW="0" css={{ containerType: 'inline-size', containerName: 'rinne-settings-pages' }}>{firstRunContent}</Box> : <SettingsPages activePage={activePage} onNavigate={setActivePage} onSave={registerSave} onCancel={registerCancel}
-            licenseText={licenseText} renderModels={renderModels} renderMemory={renderMemory} renderLibrary={renderLibrary}
+            licenseText={licenseText}
+            replyLanguageControl={replyLanguageControl}
+            renderModels={renderModels} renderMemory={renderMemory} renderLibrary={renderLibrary}
             rendererMode={rendererMode} />}
         </Box>
         <Flex justify="flex-end" gap="3" px="8" py="5" flexShrink={0} bg="rinne.bg">

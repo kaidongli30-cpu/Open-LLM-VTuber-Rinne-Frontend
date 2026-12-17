@@ -114,15 +114,41 @@
 !macroend
 !endif
 
+!ifndef BUILD_UNINSTALLER
+Var rinnePreviousLanguage
+
+; The old uninstaller removes files in $INSTDIR before the new payload is extracted.
+!macro customInit
+  StrCpy $rinnePreviousLanguage ""
+  ${If} ${isUpdated}
+    ClearErrors
+    FileOpen $R9 "$INSTDIR\installer-language.txt" r
+    ${IfNot} ${Errors}
+      FileRead $R9 $rinnePreviousLanguage
+      FileClose $R9
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
+!macroend
+!endif
+
 ; The language picked on the installer's first page ($LANGUAGE, an LCID such as 2052, 1033 or 1041), for the client
 ; to use as its first window language. Only a first install writes it: a silent update keeps the earlier pick, and a
 ; language chosen in the app always comes before this file.
 !macro customInstall
-  ${IfNot} ${isUpdated}
+  StrCpy $R8 $LANGUAGE
+  ${If} ${isUpdated}
+    StrCpy $R8 $rinnePreviousLanguage
+  ${ElseIf} ${Silent}
+    StrCpy $R8 ""
+  ${EndIf}
+  ${If} $R8 == "2052"
+  ${OrIf} $R8 == "1033"
+  ${OrIf} $R8 == "1041"
     ClearErrors
     FileOpen $R9 "$INSTDIR\installer-language.txt" w
     ${IfNot} ${Errors}
-      FileWrite $R9 "$LANGUAGE"
+      FileWrite $R9 "$R8"
       FileClose $R9
     ${EndIf}
   ${EndIf}

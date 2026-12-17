@@ -9,6 +9,11 @@ import ts from 'typescript';
 // The window the client shows when Rinne could not start, run for real against a small stand-in for the page:
 // what is written on screen for each failure, in each language.
 const project = fileURLToPath(new URL('../', import.meta.url));
+const languageModule = { exports: {} };
+const languageSource = fs.readFileSync(path.join(project, 'src/shared/ui-language.ts'), 'utf8');
+vm.runInNewContext(ts.transpileModule(languageSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, { exports: languageModule.exports });
 const locale = (language) => JSON.parse(fs.readFileSync(path.join(project, `src/renderer/src/locales/${language}/translation.json`), 'utf8'));
 
 class Node {
@@ -47,6 +52,8 @@ function openPage(language) {
       if (id.endsWith('.css')) return {};
       if (id.endsWith('/en/translation.json')) return locale('en');
       if (id.endsWith('/zh/translation.json')) return locale('zh');
+      if (id.endsWith('/ja/translation.json')) return locale('ja');
+      if (id === '../../../shared/ui-language') return languageModule.exports;
       assert.fail(`the launcher page asked for ${id}`);
     },
   };

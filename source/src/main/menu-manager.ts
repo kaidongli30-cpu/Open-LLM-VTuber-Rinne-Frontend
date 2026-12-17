@@ -42,6 +42,7 @@ function menuLanguage(language: unknown, fallback: keyof typeof MENU_TEXT): keyo
 
 export class MenuManager {
   private firstRun = false;
+
   /** The language the window gave with its last menu; the error boxes that follow a menu action use it. */
   private lastMenuLanguage: unknown = undefined;
   setFirstRun(value: boolean): void { this.firstRun = value; this.updateTrayMenu(); }

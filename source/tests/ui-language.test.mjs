@@ -26,7 +26,7 @@ test('window languages: system and saved names are read as zh, en or ja', () => 
   assert.equal(ui.normalizeUiLanguage('zh_TW'), 'zh');
   assert.equal(ui.normalizeUiLanguage('ja-JP'), 'ja');
   assert.equal(ui.normalizeUiLanguage('EN'), 'en');
-  for (const other of ['fr', '', null, undefined, 3]) assert.equal(ui.normalizeUiLanguage(other), null);
+  ['fr', '', null, undefined, 3].forEach((other) => assert.equal(ui.normalizeUiLanguage(other), null));
   assert.equal(ui.pickUiLanguage(['', 'fr-FR', 'ja-JP']), 'ja');
   assert.equal(ui.pickUiLanguage(['fr-FR']), 'en', 'a language without text falls back to English, as before');
 });
@@ -36,23 +36,23 @@ test('the installer pick (an LCID) gives the first window language', () => {
   assert.equal(ui.uiLanguageFromLcid('1028\r\n'), 'zh');
   assert.equal(ui.uiLanguageFromLcid(1033), 'en');
   assert.equal(ui.uiLanguageFromLcid(1041), 'ja');
-  for (const other of ['1036', '', 'abc', -1, null]) assert.equal(ui.uiLanguageFromLcid(other), null);
+  ['1036', '', 'abc', -1, null].forEach((other) => assert.equal(ui.uiLanguageFromLcid(other), null));
 });
 
 test('the Japanese text has every Chinese key, with the same placeholders and nothing empty', () => {
   const ja = new Map(flat(locale('ja')).map(([key, value]) => [base(key), value]));
-  for (const [key, value] of flat(locale('zh'))) {
+  flat(locale('zh')).forEach(([key, value]) => {
     assert.ok(ja.has(base(key)), `ja is missing ${key}`);
     assert.notEqual(String(ja.get(base(key))).trim(), '', `ja ${key} is empty`);
     assert.deepEqual(placeholders(ja.get(base(key))), placeholders(value), `placeholders differ in ${key}`);
-  }
+  });
 });
 
 test('keys added for the three languages exist in all of them', () => {
   const keys = ['settings.general.languageJapanese', 'firstRun.languageLabel', 'outfit.pickerTitle', 'footer.videoMode',
     'subtitle.characterName', 'outfit.toastChanged'];
-  for (const name of ['zh', 'en', 'ja']) {
+  ['zh', 'en', 'ja'].forEach((name) => {
     const all = new Set(flat(locale(name)).map(([key]) => key));
-    for (const key of keys) assert.ok(all.has(key), `${name} is missing ${key}`);
-  }
+    keys.forEach((key) => assert.ok(all.has(key), `${name} is missing ${key}`));
+  });
 });

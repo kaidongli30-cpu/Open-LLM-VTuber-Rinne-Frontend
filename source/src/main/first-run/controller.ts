@@ -18,6 +18,8 @@ import { describeFailure } from './failure';
 import { selectDefaultRoot, listDrives, inspectLocation, ensureOwnedDirectory, cleanupOwnedPaths, removeOwnedPath, LocationSpaceError, type Ownership } from './location';
 import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
+import { initialReplyLanguage } from '../ui-language';
+import { withReplyLanguageTemplate } from './reply-language';
 
 const gib = (value: number): string => `${(value / 1024 ** 3).toFixed(2)} GiB`;
 const samePath = (a: string, b: string): boolean => resolve(a).toLowerCase() === resolve(b).toLowerCase();
@@ -529,22 +531,28 @@ export class FirstRunController {
   private async initialize(): Promise<void> {
     const root = this.ownership.root;
     const cwd = join(root, 'runtime', 'app');
-    const existing = existsSync(join(root, 'data', 'conf.yaml'));
-    const secret = existing ? '' : this.keys.read();
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(join(root, 'runtime', 'python', 'python.exe'), ['-X', 'utf8', '-m', 'open_llm_vtuber.data_root', 'init', '--data-root', join(root, 'data'), '--template', join(cwd, 'conf.yaml'), '--program-root', cwd], { cwd, env: { ...process.env, PYTHONPATH: join(cwd, 'src'), PYTHONNOUSERSITE: '1' }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-      this.initChild = child;
-      const output: Buffer[] = [];
-      child.stdout.on('data', (chunk: Buffer) => output.push(chunk)); child.stderr.on('data', (chunk: Buffer) => output.push(chunk));
-      child.once('error', () => reject(new Error('init spawn failed')));
-      child.once('close', (code) => {
-        this.initChild = null;
-        const text = Buffer.concat(output).toString('utf8');
-        this.log(secret ? text.split(secret).join('[redacted]') : text);
-        if (code === 0) resolve(); else reject(new Error(`init exited ${code}`));
-      });
-      child.stdin.on('error', () => {}); child.stdin.end(existing ? '' : `${secret}\n`);
-    });
+    const data = join(root, 'data');
+    await withReplyLanguageTemplate(
+      join(cwd, 'conf.yaml'),
+      join(data, 'conf.yaml'),
+      this.userData,
+      initialReplyLanguage(),
+      (template, existing) => new Promise<void>((resolve, reject) => {
+        const secret = existing ? '' : this.keys.read();
+        const child = spawn(join(root, 'runtime', 'python', 'python.exe'), ['-X', 'utf8', '-m', 'open_llm_vtuber.data_root', 'init', '--data-root', data, '--template', template, '--program-root', cwd], { cwd, env: { ...process.env, PYTHONPATH: join(cwd, 'src'), PYTHONNOUSERSITE: '1' }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+        this.initChild = child;
+        const output: Buffer[] = [];
+        child.stdout.on('data', (chunk: Buffer) => output.push(chunk)); child.stderr.on('data', (chunk: Buffer) => output.push(chunk));
+        child.once('error', () => reject(new Error('init spawn failed')));
+        child.once('close', (code) => {
+          this.initChild = null;
+          const text = Buffer.concat(output).toString('utf8');
+          this.log(secret ? text.split(secret).join('[redacted]') : text);
+          if (code === 0) resolve(); else reject(new Error(`init exited ${code}`));
+        });
+        child.stdin.on('error', () => {}); child.stdin.end(existing ? '' : `${secret}\n`);
+      }),
+    );
     if (!this.keepStoredKey) this.keys.clear();
   }
   async repair(piece: string): Promise<void> {

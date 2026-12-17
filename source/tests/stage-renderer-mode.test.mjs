@@ -112,6 +112,7 @@ function bridgeFixture(store) {
     'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
     'lxgw-wenkai-screen-webfont/OFL.txt?raw': {}, '@/context/settings-api-context': api,
     '@/components/ui/toaster': { toaster: {} }, './settings-window': { SettingsWindow: 'SettingsWindow' },
+    './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
     react: { useEffect: noop, useRef: (value) => ({ current: value }) },
     '@/components/canvas/restart-button': { RestartBannerButton: 'RestartBannerButton', useRestartAction: () => noop },

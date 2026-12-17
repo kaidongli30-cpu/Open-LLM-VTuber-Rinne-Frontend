@@ -27,6 +27,7 @@ export interface SettingsPagesProps {
   onSave: (handler: () => void) => () => void;
   onCancel: (handler: () => void) => () => void;
   licenseText?: string;
+  replyLanguageControl?: ReactNode;
   rendererMode?: StageRendererMode;
   renderModels?: (page: SettingsPage, onNavigate: (page: SettingsPage) => void) => ReactNode;
   renderMemory?: (active: boolean, onNavigate: (page: SettingsPage) => void) => ReactNode;
@@ -82,7 +83,7 @@ function AppVersion() {
   return <Text fontSize="15px">{version}</Text>;
 }
 
-export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licenseText = '', renderModels, renderMemory, renderLibrary, rendererMode = 'checking' }: SettingsPagesProps) {
+export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licenseText = '', replyLanguageControl, renderModels, renderMemory, renderLibrary, rendererMode = 'checking' }: SettingsPagesProps) {
   const { t, i18n } = useTranslation();
   const bgUrlContext = useBgUrl();
   const { confName, setConfName, configFiles } = useConfig();
@@ -142,6 +143,7 @@ export function SettingsPages({ activePage, onNavigate, onSave, onCancel, licens
               value={general.settings.language} onChange={(value) => general.handleSettingChange('language', value)}
               options={[{ label: t('settings.general.languageEnglish'), value: 'en' }, { label: t('settings.general.languageChinese'), value: 'zh' }, { label: t('settings.general.languageJapanese'), value: 'ja' }]}
             />
+            {replyLanguageControl}
             <SettingsSwitch labelKey="settings.general.showSubtitle" descriptionKey="settings.general.subtitleDescription" checked={general.showSubtitle} onChange={general.setShowSubtitle} />
             {!general.settings.useCameraBackground && (
               <>

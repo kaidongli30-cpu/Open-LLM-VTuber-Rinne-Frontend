@@ -14,9 +14,18 @@ export function FirstRunLanguagePicker() {
     <Flex align="center" gap="8px" wrap="wrap" data-first-run-language="true">
       <Text flex="1" minW="0" fontSize="13px" color="rinne.muted">{t('firstRun.languageLabel')}</Text>
       {UI_LANGUAGES.map((language) => (
-        <Button key={language} type="button" lang={language} {...(language === current ? mainActionStyle : actionStyle)}
-          aria-pressed={language === current} data-first-run-language-option={language}
-          onClick={() => { if (language !== current) void i18n.changeLanguage(language); }}>
+        <Button
+          key={language}
+          type="button"
+          lang={language}
+          {...(language === current ? mainActionStyle : actionStyle)}
+          aria-pressed={language === current}
+          data-first-run-language-option={language}
+          onClick={() => {
+            window.api?.uiLanguage?.set(language);
+            if (language !== current) i18n.changeLanguage(language);
+          }}
+        >
           {UI_LANGUAGE_NAMES[language]}
         </Button>
       ))}
