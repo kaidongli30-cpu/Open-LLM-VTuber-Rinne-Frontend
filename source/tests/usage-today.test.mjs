@@ -27,7 +27,7 @@ const {
   claimUsageReminder,
 } = exports;
 const dictionaries = Object.fromEntries(
-  ["zh", "en"].map((language) => [
+  ["zh", "en", "ja"].map((language) => [
     language,
     JSON.parse(
       readFileSync(
@@ -127,7 +127,7 @@ test("pill: CNY only, both currencies, USD only, none, and no payload", () => {
     over: false,
     error: false,
   });
-  assert.equal(formatUsagePill(p, en).text, "Today ¥12.34 · $3.21");
+  assert.equal(formatUsagePill(p, en, false, "en").text, "Today CN¥12.34 · $3.21");
   p.usd = null;
   assert.equal(formatUsagePill(p, zh).text, "今天 ¥12.34");
   p.usd = fixture().usd;
@@ -144,7 +144,7 @@ test("pill: compact drops Today and every present currency, including zero, stay
   p.usd.total = 0;
   p.usd.items = [];
   assert.equal(formatUsagePill(p, zh).text, "今天 ¥12.34 · $0.00");
-  assert.equal(formatUsagePill(p, en, true).text, "¥12.34 · $0.00");
+  assert.equal(formatUsagePill(p, en, true, "en").text, "CN¥12.34 · $0.00");
   p.cny = null;
   assert.equal(formatUsagePill(p, zh, true).text, "$0.00");
 });
@@ -929,4 +929,23 @@ test("provider: unmount cancels polling, delayed refresh, pet retry/banner timer
     assert.deepEqual(f.wire, sentBefore);
     assert.deepEqual(f.opened, openedBefore);
   }
+});
+
+test("CNY uses the interface language for every amount", () => {
+  [["en-US", "en"], ["ja-JP", "ja"], ["zh-CN", "zh"]].forEach(([language, locale]) => {
+    const t = translator(locale);
+    const symbol = locale === "zh" ? "¥" : "CN¥";
+    const payload = fixture();
+    const cny = payload.cny.items[0];
+    cny.balance = 20;
+    cny.parts = [{ id: "relay_chat", label: "chat", spent: 1 }];
+    const card = formatUsageCard(payload, t, language).sections[0];
+    assert.ok(formatUsagePill(payload, t, false, language).text.includes(`${symbol}12.34`));
+    assert.ok(card.rows[0].amount.startsWith(symbol));
+    assert.equal(card.rows[0].parts[0].amount, `${symbol}1.00`);
+    assert.ok(card.rows[0].balance.includes(`${symbol}20.00`));
+    assert.ok(card.line.includes(symbol));
+    assert.ok(formatUsageReminder(reminder(), t, language).includes(symbol));
+    assert.ok(formatUsageReminder(reminder("usd"), t, language).includes("$"));
+  });
 });

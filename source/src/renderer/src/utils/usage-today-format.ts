@@ -135,13 +135,18 @@ function translatedLabel(
     : item.label;
 }
 
-function money(value: number, currency: UsageCurrency): string {
-  return `${currency === "cny" ? "¥" : "$"}${value.toFixed(2)}`;
+function currencyPrefix(currency: UsageCurrency, language: string): string {
+  if (currency === "usd") return "$";
+  return /^(en|ja)(?:$|[-_])/i.test(language) ? "CN¥" : "¥";
+}
+
+function money(value: number, currency: UsageCurrency, language: string): string {
+  return `${currencyPrefix(currency, language)}${value.toFixed(2)}`;
 }
 
 // Reminder lines use the backend's compact threshold style (30, not 30.00).
-function reminderLine(value: number, currency: UsageCurrency): string {
-  return `${currency === "cny" ? "¥" : "$"}${value}`;
+function reminderLine(value: number, currency: UsageCurrency, language: string): string {
+  return `${currencyPrefix(currency, language)}${value}`;
 }
 
 // Display the wall time written by the backend, independent of the UI's timezone.
@@ -153,6 +158,7 @@ export function formatUsagePill(
   payload: UsageTodayPayload | null | undefined,
   t: UsageTranslator,
   compact = false,
+  language = "zh",
 ): UsagePill | null {
   if (!payload) return null;
   const sections = currencies.flatMap((currency) => {
@@ -161,7 +167,7 @@ export function formatUsagePill(
   });
   if (sections.length === 0) return null;
   const amounts = sections
-    .map(({ currency, section }) => money(section.total, currency))
+    .map(({ currency, section }) => money(section.total, currency, language))
     .join(" · ");
   return {
     text: compact ? amounts : t("usage.pill", { amounts }),
@@ -175,6 +181,7 @@ export function formatUsagePill(
 export function formatUsageCard(
   payload: UsageTodayPayload,
   t: UsageTranslator,
+  language = "zh",
 ): UsageCard {
   const sections: UsageCardSection[] = [];
   for (const currency of currencies) {
@@ -187,16 +194,16 @@ export function formatUsageCard(
         const row: UsageCardRow = {
           id: item.id,
           label: translatedLabel(item, t),
-          amount: money(item.spent, currency),
+          amount: money(item.spent, currency, language),
           parts: (item.parts ?? []).map((part) => ({
             id: part.id,
             label: translatedLabel(part, t),
-            amount: money(part.spent, currency),
+            amount: money(part.spent, currency, language),
           })),
         };
         if (item.balance != null)
           row.balance = t("usage.balance", {
-            amount: money(item.balance, currency),
+            amount: money(item.balance, currency, language),
           });
         if (item.status === "error") {
           const reason = item.error ?? t("usage.errors.unavailable");
@@ -221,7 +228,7 @@ export function formatUsageCard(
       ...(section.line != null
         ? {
             line: t(`usage.lines.${currency}`, {
-              amount: reminderLine(section.line, currency),
+              amount: reminderLine(section.line, currency, language),
             }),
           }
         : {}),
@@ -245,10 +252,11 @@ export function formatUsageCard(
 export function formatUsageReminder(
   reminder: UsageReminder,
   t: UsageTranslator,
+  language = "zh",
 ): string {
   return t(`usage.reminders.${reminder.currency}`, {
-    total: money(reminder.total, reminder.currency),
-    line: reminderLine(reminder.line, reminder.currency),
+    total: money(reminder.total, reminder.currency, language),
+    line: reminderLine(reminder.line, reminder.currency, language),
   });
 }
 

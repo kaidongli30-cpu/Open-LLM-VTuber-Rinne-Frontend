@@ -21,7 +21,8 @@ const UsageTodayContext = createContext<UsageTodayContextValue | null>(null);
 
 export function UsageTodayProvider({ children }: { children: ReactNode }) {
   const { mode } = useMode();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n?.resolvedLanguage ?? i18n?.language;
   const [data, setData] = useState<UsageTodayPayload | null>(null);
   const [petReminder, setPetReminder] = useState<string | null>(null);
   const seen = useRef(new Set<string>());
@@ -73,7 +74,7 @@ export function UsageTodayProvider({ children }: { children: ReactNode }) {
     }
     const reminder = data?.reminder;
     if (!reminder || seen.current.has(reminderKey(reminder))) return undefined;
-    const text = formatUsageReminder(reminder, (key, values) => String(t(key, values)));
+    const text = formatUsageReminder(reminder, (key, values) => String(t(key, values)), language);
     let retry: ReturnType<typeof setTimeout> | undefined;
     const show = () => {
       if (seen.current.has(reminderKey(reminder))) return;
@@ -100,7 +101,7 @@ export function UsageTodayProvider({ children }: { children: ReactNode }) {
     // lifecycle so the actual browser does not emit a flushSync warning.
     retry = setTimeout(show, 0);
     return () => { if (retry) clearTimeout(retry); };
-  }, [data, mode, t]);
+  }, [data, mode, t, language]);
 
   useEffect(() => () => {
     if (reminderTimer.current) clearTimeout(reminderTimer.current);

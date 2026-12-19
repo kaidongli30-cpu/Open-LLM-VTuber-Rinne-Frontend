@@ -11,10 +11,11 @@ const PET_USAGE_POPOVER = 'usage-today-popover';
 
 export function UsageTodayButton({ mode = 'window' }: { mode?: 'window' | 'pet' }) {
   const { data } = useUsageToday();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n?.resolvedLanguage ?? i18n?.language;
   const [open, setOpen] = useState(false);
   const translate = (key: string, values?: Record<string, string | number>) => String(t(key, values));
-  const pill = formatUsagePill(data, translate, mode === 'pet');
+  const pill = formatUsagePill(data, translate, mode === 'pet', language);
   const updatePetPopoverInteraction = useCallback((hovering: boolean) => {
     if (mode === 'pet') {
       (window.api as any)?.updateComponentHover(PET_USAGE_POPOVER, hovering);
@@ -28,7 +29,7 @@ export function UsageTodayButton({ mode = 'window' }: { mode?: 'window' | 'pet' 
     }
   }, [!!pill, updatePetPopoverInteraction]);
   if (!pill || !data) return null;
-  const card = formatUsageCard(data, translate);
+  const card = formatUsageCard(data, translate, language);
 
   return (
     <PopoverRoot open={open} positioning={{ placement: mode === 'pet' ? 'top-end' : 'bottom-start' }}
