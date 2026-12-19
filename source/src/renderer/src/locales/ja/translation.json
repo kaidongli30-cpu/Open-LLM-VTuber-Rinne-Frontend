@@ -905,7 +905,7 @@
   "desktopMenu": {
     "window": "ウィンドウモード",
     "pet": "デスクトップマスコットモード",
-    "mouse": "クリック透過のオン／オフ",
+    "mouse": "クリック透過のオン／オフ（凜祢を固定し、マウスが通り抜けます）",
     "show": "表示",
     "hide": "非表示",
     "exit": "終了",
@@ -943,7 +943,7 @@
     "removeAttachment": "{{name}}を取り除く",
     "modeMenu": "表示モード",
     "changeMode": "表示モードを切り替え",
-    "liveMode": "ライブモード",
+    "liveMode": "ウィンドウモード",
     "petMode": "デスクトップマスコットモード",
     "petModeUnavailable": "デスクトップマスコットモードは利用できません",
     "petModeDesktop": "デスクトップアプリでのみ利用できます",

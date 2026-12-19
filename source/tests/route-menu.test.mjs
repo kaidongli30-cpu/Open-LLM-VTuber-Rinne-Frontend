@@ -141,11 +141,11 @@ test('main menu preserves position and the rest of the menu and returns selectio
   const event = { sender: { send: (...args) => selected.push(args) } };
   handlers['show-context-menu'](event, items);
   const menu = popups.at(-1), names = menu.map((item) => item.label);
-  assert.ok(names.indexOf('Switch Character') < names.indexOf('Anthropic 官方'));
-  assert.ok(names.indexOf('中转站') < names.indexOf('Hide'));
-  const relayIndex = names.indexOf('中转站'), hideIndex = names.indexOf('Hide');
+  assert.ok(names.indexOf('切换角色') < names.indexOf('Anthropic 官方'));
+  assert.ok(names.indexOf('中转站') < names.indexOf('隐藏凛祢'));
+  const relayIndex = names.indexOf('中转站'), hideIndex = names.indexOf('隐藏凛祢');
   assert.equal(menu[relayIndex + 1].type, 'separator');
-  assert.equal(hideIndex, relayIndex + 2, 'one separator between routes and Hide');
+  assert.equal(hideIndex, relayIndex + 2, 'one separator between routes and the hide item');
   assert.notEqual(menu[relayIndex].type, 'separator');
   menu.find((item) => item.label === 'OpenAI 官方').click();
   assert.deepEqual(selected, [['route-selected', 'openai']]);
@@ -164,11 +164,11 @@ test('main menu preserves position and the rest of the menu and returns selectio
   assert.equal(dialogs[0].message, '通道没有切换成功，请重新打开右键菜单确认后再试。');
   for (const routes of [[], undefined, null, [{ value: 'invalid', label: 'bad', checked: true }]]) {
     handlers['show-context-menu'](event, routes);
-    const withoutRoutes = popups.at(-1), hide = withoutRoutes.findIndex((item) => item.label === 'Hide');
+    const withoutRoutes = popups.at(-1), hide = withoutRoutes.findIndex((item) => item.label === '隐藏凛祢');
     assert.ok(hide >= 0);
     assert.equal(withoutRoutes.some((item) => item.label === 'OpenAI 官方'), false);
     assert.equal(withoutRoutes[hide - 1].type, 'separator');
-    assert.equal(withoutRoutes[hide - 2].label, 'Switch Character', 'no extra separator without routes');
+    assert.equal(withoutRoutes[hide - 2].label, '切换角色', 'no extra separator without routes');
     assert.equal(withoutRoutes.some((item, index) => index > 0 && item.type === 'separator'
       && withoutRoutes[index - 1].type === 'separator'), false);
   }

@@ -75,7 +75,7 @@ test('main shows a tick only for a well-formed state and sends the opposite on c
   }
 });
 
-test('right-click menu puts the tick between the routes and Hide, each with one separator', () => {
+test('right-click menu puts the tick between the routes and the hide item, each with one separator', () => {
   const handlers = {}, popups = [], dialogs = [], sent = [];
   const electron = { app: { getLocale: () => 'zh-CN' }, ipcMain: { on: (name, callback) => { handlers[name] = callback; } },
     BrowserWindow: { fromWebContents: () => ({ isDestroyed: () => false }), getAllWindows: () => [] },
@@ -98,7 +98,7 @@ test('right-click menu puts the tick between the routes and Hide, each with one 
 
   handlers['show-context-menu'](event, routes, watch);
   let menu = popups.at(-1), names = menu.map((item) => item.label);
-  const relay = names.indexOf('中转站'), item = names.indexOf('陪看'), hide = names.indexOf('Hide');
+  const relay = names.indexOf('中转站'), item = names.indexOf('陪看'), hide = names.indexOf('隐藏凛祢');
   assert.deepEqual([item, hide], [relay + 2, relay + 4]);
   assert.deepEqual([menu[relay + 1].type, menu[item + 1].type], ['separator', 'separator']);
   assert.equal(doubled(menu), false);
@@ -107,15 +107,15 @@ test('right-click menu puts the tick between the routes and Hide, each with one 
 
   handlers['show-context-menu'](event, [], watch);
   menu = popups.at(-1); names = menu.map((entry) => entry.label);
-  assert.equal(names.indexOf('Hide'), names.indexOf('陪看') + 2);
-  assert.equal(menu[names.indexOf('陪看') - 2].label, 'Switch Character');
+  assert.equal(names.indexOf('隐藏凛祢'), names.indexOf('陪看') + 2);
+  assert.equal(menu[names.indexOf('陪看') - 2].label, '切换角色');
   assert.equal(doubled(menu), false);
 
   for (const bad of [undefined, null, { enabled: true, watching: true }]) {
     handlers['show-context-menu'](event, routes, bad);
     menu = popups.at(-1); names = menu.map((entry) => entry.label);
     assert.equal(names.includes('陪看'), false);
-    assert.equal(names.indexOf('Hide'), names.indexOf('中转站') + 2);
+    assert.equal(names.indexOf('隐藏凛祢'), names.indexOf('中转站') + 2);
   }
   handlers['watch-switch-error'](event);
   assert.equal(dialogs[0].message, '陪看没有切换成功，请重新打开右键菜单确认后再试。');
