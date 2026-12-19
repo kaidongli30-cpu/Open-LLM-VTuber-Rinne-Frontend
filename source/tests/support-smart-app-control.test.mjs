@@ -104,18 +104,28 @@ test('the support page uses English strings and hides the entire scan area on im
   const jsx = (type, props) => ({ type, props });
   const asset = 'fixture-wechat-reward.jpg';
   let imageReady = false;
+  let language = 'en';
+  const opened = [];
+  const { KO_FI_URL } = load('src/shared/support-url.ts');
   const { SupportDeveloperPage } = load('src/renderer/src/components/settings-window/support-developer-page.tsx', {
     react: { useState: () => [imageReady, (visible) => { imageReady = visible; }] },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    '@chakra-ui/react': { Box: 'Box', Grid: 'Grid', Stack: 'Stack', Text: 'Text' },
-    'react-i18next': { useTranslation: () => ({ i18n: { language: 'en' }, t: (key) => key.split('.').reduce((value, part) => value[part], translations) }) },
+    '@chakra-ui/react': { Box: 'Box', Button: 'Button', Grid: 'Grid', Stack: 'Stack', Text: 'Text' },
+    'react-i18next': { useTranslation: () => ({ i18n: { language }, t: (key) => key.split('.').reduce((value, part) => value[part], translations) }) },
     './wechat-reward.jpg?url': asset,
-  });
-  const getScan = (page) => page.props.children[0].props.children[1];
+    './ko-fi.png?url': 'fixture-ko-fi.png',
+    '../../../../shared/support-url': { KO_FI_URL },
+  }, { window: { open: (...args) => opened.push(args) } });
+  const options = (page) => page.props.children[0].props.children[1];
+  const getScan = (page) => options(page).props.children[1];
   const page = SupportDeveloperPage();
   const [letter] = page.props.children[0].props.children;
   assert.equal(letter.props.children[0].props.children, 'Support the developer ♡');
   assert.match(letter.props.children[1].props.children[0].props.children, /I currently pay for Rinne’s development/u);
+  const [koFi] = options(page).props.children;
+  koFi.props.children[0].props.onClick();
+  assert.deepEqual(opened, [['https://ko-fi.com/moneshizuka', '_blank']]);
+  assert.equal(koFi.props.children[2].props.children, 'Card or PayPal, no account needed.');
   let scan = getScan(page);
   assert.equal(scan.props.hidden, true);
   const crop = scan.props.children[1].props.children;
@@ -126,11 +136,13 @@ test('the support page uses English strings and hides the entire scan area on im
   img.props.onLoad();
   scan = getScan(SupportDeveloperPage());
   assert.equal(scan.props.hidden, false);
-  assert.equal(scan.props.children[0].props.children, 'Scan with WeChat to support the developer');
+  assert.equal(scan.props.children[0].props.children, 'If you use WeChat, scan to support the developer');
   img.props.onError();
   scan = getScan(SupportDeveloperPage());
   assert.equal(scan.props.hidden, true);
   assert.equal(scan.props.display, 'none');
+  language = 'zh';
+  assert.ok(Object.hasOwn(options(SupportDeveloperPage()).props, 'data-support-scan'));
 });
 
 test('evaluation is shown until dismissed, and the stored dismissal does not hide an enabled policy', async (t) => {
@@ -154,4 +166,17 @@ test('evaluation is shown until dismissed, and the stored dismissal does not hid
   assert.equal(await enabled.state(), 0);
   assert.equal(await start(1).state(), 1, 'enabled warns again on the next start');
   assert.equal(await start(0).state(), 0);
+});
+
+test('the system browser can open only the exact Ko-fi address for that domain', () => {
+  const support = load('src/shared/support-url.ts');
+  const { isAllowedExternalUrl } = load('src/main/external-url.ts', {
+    '../shared/support-url': support,
+  }, { URL });
+  assert.equal(isAllowedExternalUrl(support.KO_FI_URL), true);
+  for (const other of ['http://ko-fi.com/moneshizuka', 'https://ko-fi.com/other',
+    'https://ko-fi.com/moneshizuka?redirect=1', 'https://ko-fi.com./moneshizuka']) {
+    assert.equal(isAllowedExternalUrl(other), false);
+  }
+  assert.equal(isAllowedExternalUrl('https://example.com/docs'), true);
 });

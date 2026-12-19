@@ -136,7 +136,7 @@ test('About shows the program\'s own version, not a written-in number', () => {
 });
 
 function leaves(node, prefix = '') { return Object.entries(node).flatMap(([k, v]) => typeof v === 'object' && v ? leaves(v, prefix + k + '.') : [[prefix + k, v]]); }
-test('translations: all newly added settings keys pair in Chinese and English; usage keys are retained', () => {
+test('translations: shared settings keys pair in Chinese and English; Ko-fi is English and Japanese only', () => {
   const added = {}, currentByLanguage = {};
   const previousTranslations = JSON.parse(read(new URL('./fixtures/settings-window-translations-1eff6a2.json', import.meta.url)));
   for (const lang of ['zh', 'en']) {
@@ -160,7 +160,14 @@ test('translations: all newly added settings keys pair in Chinese and English; u
   }
   // Some legacy keys existed in only one language before this change. A new
   // counterpart must pair too, without treating that legacy asymmetry as new.
+  const ja = Object.fromEntries(leaves(JSON.parse(read('src/renderer/src/locales/ja/translation.json')).settings));
   for (const key of new Set([...added.zh, ...added.en])) {
+    if (['support.koFiButton', 'support.koFiQrAlt', 'support.koFiPayment'].includes(key)) {
+      assert.equal(currentByLanguage.zh[key], undefined, key + ' zh');
+      assert.equal(typeof currentByLanguage.en[key], 'string', key + ' en');
+      assert.equal(typeof ja[key], 'string', key + ' ja');
+      continue;
+    }
     assert.equal(typeof currentByLanguage.zh[key], 'string', key + ' zh');
     assert.equal(typeof currentByLanguage.en[key], 'string', key + ' en');
     const variables = (s) => [...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort();

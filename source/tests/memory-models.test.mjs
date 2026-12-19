@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { createHash } from 'node:crypto';
 import ts from 'typescript';
 
 // MON-134: memory models in the settings, and the diary reminder.
@@ -232,59 +231,21 @@ test('memory models: only diary, personal background and daily events are model 
   });
   const card = section.MemoryModelsSection({ disabled: false }).props.children[2];
   // The card holds the restart reminder, the local-model reminder (MON-269), the model rows and the custom-rules row.
-  const rows = card.props.children[2];
+  const rows = card.props.children[1];
   assert.deepEqual(plain(rows.map((row) => row.props.job)), ['diary', 'layer2', 'events']);
   assert.deepEqual(plain(rows.map((row) => row.props.first)), [true, false, false]);
-  assert.equal(card.props.children[3].props['data-memory-model'], 'custom_rules');
+  assert.equal(card.props.children[2].props['data-memory-model'], 'custom_rules');
   f.client.dispose();
 });
 
-// ------------------------------------------------- local-model reminder (MON-269)
-
-test('local-model reminder: always shown in the memory model settings, in the words the user wrote', () => {
-  const original = '暂时没有找到合适的本地模型，作者正在持续关注并测试本地模型，自行测试结果欢迎在B站向作者反馈。';
-  const entry = (language) => JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))
-    .settings.models.memoryModels.localModelHint;
-  // The Chinese entry is the user's own wording: compare UTF-8 bytes, never what a console prints.
-  assert.ok(Buffer.from(entry('zh'), 'utf8').equals(Buffer.from(original, 'utf8')));
-  assert.equal(createHash('sha256').update(Buffer.from(entry('zh'), 'utf8')).digest('hex'),
-    '87abba0d991b0a4a9a1e1eb166d18c17128e470523573f1e26ba8b16e55aea88');
-  assert.equal(entry('en'), 'No suitable local model has been found yet. The author keeps following and testing local models; feedback on your own tests is welcome on Bilibili.');
-  for (const withModelRows of [true, false]) {
-    const f = fixture();
-    const opened = [];
-    if (withModelRows) f.receive(memorySnapshot);
-    const jsx = (type, props) => ({ type, props });
-    const section = compile('src/renderer/src/components/settings-window/memory-models-section.tsx', {
-      react: { useId: () => 'id', useState: (value) => [value, () => {}] },
-      'react/jsx-runtime': { jsx, jsxs: jsx },
-      '@chakra-ui/react': Object.fromEntries(['Box', 'Button', 'Flex', 'Input', 'Text'].map((name) => [name, name])),
-      'react-i18next': { useTranslation: () => ({ t: translator('zh') }) },
-      '@/context/settings-api-context': { useSettingsApi: () => f.client },
-      '@/utils/settings-api-state': f.api,
-      './settings-fields': { SettingsCard: 'SettingsCard' },
-      './settings-window-state': { scrollToWhenShown: () => {} },
-    }, { window: { open: (...args) => opened.push(args) } });
-    const card = section.MemoryModelsSection({ disabled: false }).props.children[2];
-    const hints = card.props.children.filter((child) => child?.props?.['data-memory-local-model-hint'] === 'true');
-    assert.equal(hints.length, 1, withModelRows ? 'with model rows' : 'without model rows');
-    assert.equal(hints[0].type, 'Text');
-    // The words are as written; only the site's name is a link, which opens the author's page.
-    const [before, link, after] = hints[0].props.children;
-    assert.equal(before + link.props.children + after, original);
-    assert.equal(link.props.children, 'B站');
-    assert.equal(link.props['data-memory-local-model-link'], 'true');
-    assert.deepEqual(opened, []);
-    link.props.onClick();
-    assert.deepEqual(plain(opened), [['https://space.bilibili.com/3493121836976869', '_blank']]);
-    for (const language of ['zh', 'en']) {
-      const words = translator(language);
-      assert.equal(words('settings.models.memoryModels.localModelHint')
-        .split(words('settings.models.memoryModels.localModelHintLink')).length, 2, `${language} names the site once`);
-    }
-    // Same look as the restart reminder, placed right after it.
-    assert.equal(card.props.children[1], hints[0]);
-    for (const key of ['fontSize', 'lineHeight', 'color']) assert.equal(hints[0].props[key], card.props.children[0].props[key]);
-    f.client.dispose();
+test('the memory model settings have no local-model recommendation in any language', () => {
+  for (const language of ['zh', 'en', 'ja']) {
+    const entry = JSON.parse(fs.readFileSync(`src/renderer/src/locales/${language}/translation.json`, 'utf8'))
+      .settings.models.memoryModels;
+    assert.equal(entry.localModelHint, undefined);
+    assert.equal(entry.localModelHintLink, undefined);
+    assert.ok(entry.restartHint);
   }
+  const component = fs.readFileSync('src/renderer/src/components/settings-window/memory-models-section.tsx', 'utf8');
+  assert.doesNotMatch(component, /localModelHint|data-memory-local-model/);
 });

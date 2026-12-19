@@ -77,14 +77,6 @@ test('the sentences that were already right are exactly as they were', () => {
   assert.deepEqual([zh['launcher.retry'], zh['launcher.openLogs'], en['launcher.retry'], en['launcher.openLogs']], ['重试', '打开日志', 'Retry', 'Open logs']);
 });
 
-test('the words about the settings page, and the line about local models, were not touched', () => {
-  const hint = 'settings.models.memoryModels.localModelHint';
-  assert.equal(zh[hint], '暂时没有找到合适的本地模型，作者正在持续关注并测试本地模型，自行测试结果欢迎在B站向作者反馈。');
-  assert.equal(en[hint], 'No suitable local model has been found yet. The author keeps following and testing local models; feedback on your own tests is welcome on Bilibili.');
-  // Only the setup page and the start window have words changed for the failures; nothing else holds a changed key.
-  assert.ok(inGroup(zh).length > 100);
-});
-
 test('every part the backend can name has words in both languages, and so does the one nobody named', () => {
   for (const part of ['asr', 'tts', 'vad', 'live2d', 'mcp', 'agent', 'recall', 'translate', 'unknown']) {
     assert.ok(zh[`launcher.parts.${part}`] && en[`launcher.parts.${part}`], part);

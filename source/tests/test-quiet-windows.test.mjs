@@ -24,7 +24,13 @@ function harness(value, shellResult = Promise.resolve()) {
         const mod = { exports: {} };
         vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/main/external-url.ts', 'utf8'), {
           compilerOptions: { module: ts.ModuleKind.CommonJS },
-        }).outputText, { module: mod, exports: mod.exports, URL });
+        }).outputText, {
+          module: mod, exports: mod.exports, URL,
+          require(shared) {
+            assert.equal(shared, '../shared/support-url');
+            return { KO_FI_URL: 'https://ko-fi.com/moneshizuka' };
+          },
+        });
         return mod.exports;
       }
       assert.equal(name, 'electron', 'unexpected dependency must never reach the host');
