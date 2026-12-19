@@ -1,0 +1,11 @@
+/* Override just the four curly quote glyphs on the English interface. */
+@font-face {
+    font-family: 'Rinne English Quotes';
+    src: local('Arial'), local('Liberation Sans');
+    unicode-range: U+2018-2019, U+201C-201D;
+}
+
+html:lang(en),
+html[data-ui-language="en"] {
+    --rinne-quote-prefix: 'Rinne English Quotes',;
+}

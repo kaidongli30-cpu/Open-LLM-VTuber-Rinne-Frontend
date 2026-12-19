@@ -119,7 +119,7 @@ test('part3: invalid_value names every known field using the existing localized 
     for (const [field, labelKey] of Object.entries(labels)) {
       f.client.error = { code: 'invalid_value', field };
       const label = field === 'reply_language' ? lookup(language, 'settings.general.replyLanguage') : lookup(language, `settings.models.${labelKey}`);
-      const expected = language === 'zh' ? `「${label}」填写不对，请检查后再保存。` : `“${label}” is invalid. Check your entry and save again.`;
+      const expected = language === 'zh' ? `「${label}」填写不对，请检查后再保存。` : `"${label}" is invalid. Check your entry and save again.`;
       assert.equal(connectedWindow(f.client, language).props.statusBanner.props.children, expected);
     }
     for (const field of [undefined, 'unrecognized-field', '__proto__', 'toString', 'sk-test-do-not-echo']) {

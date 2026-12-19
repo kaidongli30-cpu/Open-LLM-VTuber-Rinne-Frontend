@@ -6,7 +6,7 @@ import {
   SelectContent, SelectItem, SelectLabel, SelectRoot, SelectTrigger, SelectValueText,
 } from '@/components/ui/select';
 
-export const SETTINGS_FONT = "'LXGW WenKai Screen', sans-serif";
+export const SETTINGS_FONT = "var(--rinne-quote-prefix,) 'LXGW WenKai Screen', sans-serif";
 
 interface FieldText {
   labelKey: string;

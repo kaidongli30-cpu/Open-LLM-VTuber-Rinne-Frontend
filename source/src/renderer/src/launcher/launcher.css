@@ -51,7 +51,7 @@ body {
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: 'LXGW WenKai Screen', 'Microsoft YaHei', sans-serif;
+  font-family: var(--rinne-quote-prefix,) 'LXGW WenKai Screen', 'Microsoft YaHei', sans-serif;
   font-size: 15px;
   line-height: 1.6;
   overflow: hidden;
@@ -458,7 +458,7 @@ body {
 .log-tail pre {
   margin: 8px 0 0;
   color: var(--ink);
-  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-family: var(--rinne-quote-prefix,) Consolas, 'Cascadia Mono', monospace;
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;

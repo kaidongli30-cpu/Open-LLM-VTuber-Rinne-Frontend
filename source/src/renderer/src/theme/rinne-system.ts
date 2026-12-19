@@ -21,8 +21,8 @@ export const rinneSystem = createSystem(defaultConfig, {
   theme: {
     tokens: {
       fonts: {
-        body: { value: "'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif" },
-        heading: { value: "'Noto Serif SC Variable', 'Noto Sans SC Variable', serif" },
+        body: { value: "var(--rinne-quote-prefix,) 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif" },
+        heading: { value: "var(--rinne-quote-prefix,) 'Noto Serif SC Variable', 'Noto Sans SC Variable', serif" },
       },
       radii: {
         rinne: {

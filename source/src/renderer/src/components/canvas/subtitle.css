@@ -1,7 +1,7 @@
 .live-dialogue {
   --dialogue-inset: clamp(22px, 9%, 160px);
   width: 100%;
-  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  font-family: var(--rinne-quote-prefix,) "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
 }
 
 .live-dialogue__nameplate {

@@ -121,7 +121,7 @@ test('the support page uses English strings and hides the entire scan area on im
   const page = SupportDeveloperPage();
   const [letter] = page.props.children[0].props.children;
   assert.equal(letter.props.children[0].props.children, 'Support the developer ♡');
-  assert.match(letter.props.children[1].props.children[0].props.children, /I currently pay for Rinne’s development/u);
+  assert.match(letter.props.children[1].props.children[0].props.children, /I currently pay for Rinne's development/u);
   const [koFi] = options(page).props.children;
   koFi.props.children[0].props.onClick();
   assert.deepEqual(opened, [['https://ko-fi.com/moneshizuka', '_blank']]);

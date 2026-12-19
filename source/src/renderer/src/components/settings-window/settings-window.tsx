@@ -95,7 +95,7 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
     <Box ref={root} role="dialog" aria-modal="true" aria-labelledby="settings-window-title" tabIndex={-1}
       data-settings-window="true" position="fixed" top={window.api ? '30px' : '0'} bottom="0" left="0" right="0"
       zIndex={900} bg="rinne.bg" color="rinne.ink" outline="none"
-      fontFamily="'LXGW WenKai Screen', serif" fontSize="15px"
+      fontFamily="var(--rinne-quote-prefix,) 'LXGW WenKai Screen', serif" fontSize="15px"
       display="flex" overflow="hidden"
       css={{
         '& :where(button, input, textarea, select, h1, h2, h3)': { fontFamily: 'inherit' },

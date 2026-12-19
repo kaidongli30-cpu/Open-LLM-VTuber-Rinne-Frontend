@@ -75,6 +75,8 @@ i18n
     react: {
       useSuspense: true,
     },
+  }, (error) => {
+    if (!error) document.documentElement.dataset.uiLanguage = i18n.resolvedLanguage ?? i18n.language;
   });
 
 // Save language change to localStorage
@@ -82,6 +84,7 @@ i18n.on("languageChanged", (lng) => {
   localStorage.setItem("i18nextLng", lng);
   // Update HTML document lang attribute
   document.documentElement.lang = lng;
+  document.documentElement.dataset.uiLanguage = lng;
   // The main process shows some dialogs and menus itself; they follow the language picked here.
   window.api?.uiLanguage?.set(lng);
 });

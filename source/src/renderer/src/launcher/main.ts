@@ -4,6 +4,7 @@
  * start and why. Plain DOM, so it opens fast and does not load the main app.
  */
 import 'lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css';
+import '../english-quotes.css';
 import './launcher.css';
 import enTranslation from '../locales/en/translation.json';
 import zhTranslation from '../locales/zh/translation.json';
