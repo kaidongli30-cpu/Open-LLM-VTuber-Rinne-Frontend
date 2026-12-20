@@ -1,24 +1,25 @@
 {
   "schema_version": 1,
-  "version": "3.0.4",
-  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.4",
+  "version": "3.0.6",
+  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.6",
   "installer": {
-    "name": "open-llm-vtuber-3.0.4-setup.exe",
-    "size": 420378763,
-    "sha256": "82c18297072ae117f3423f9862c223ca1001837995de313079d6a177437f2326",
+    "name": "open-llm-vtuber-3.0.6-setup.exe",
+    "size": 423648219,
+    "sha256": "5ff97c6ef7d0aca91a4b9b55353c3a1a1ef2bbb3766ef97d55e72ef0eaa3dc6e",
     "sources": [
       {
         "host": "modelscope",
-        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.4-setup.exe"
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.6-setup.exe"
       },
       {
         "host": "github",
-        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.4/open-llm-vtuber-3.0.4-setup.exe"
+        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.6/open-llm-vtuber-3.0.6-setup.exe"
       }
     ]
   },
   "notes": {
-    "zh": "设置和桌宠右键菜单新增「支持开发者」，安装和更新时增加 Windows 智能应用控制提示，并更新建议配置。个人背景里凛祢改过的句子，改回整句对照显示。",
-    "en": "Adds a Support the Developer page, Smart App Control notices, and updated system requirements. In Personal Background, Rinne’s edits are shown as whole-sentence comparisons again."
+    "zh": "新增英文和日文界面及回复，日记和记忆随回复语言，语音仍为日语。英日支持页新增 Ko-fi，移除本地模型提示。",
+    "en": "Adds English and Japanese interfaces and replies, with diaries and memories in the reply language. Voice stays Japanese. Adds Ko-fi to English and Japanese support pages and removes the local-model hint.",
+    "ja": "画面と返事が英語・日本語に対応。日記と記憶は返事の言語で書かれ、音声は日本語のままです。支援ページに Ko-fi を追加し、ローカルモデルの案内を削除しました。"
   }
 }
