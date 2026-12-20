@@ -19,7 +19,7 @@
   },
   "notes": {
     "zh": "新增英文和日文界面及回复，日记和记忆随回复语言，语音仍为日语。英日支持页新增 Ko-fi，移除本地模型提示。",
-    "en": "Adds English and Japanese interfaces and replies, with diaries and memories in the reply language. Voice stays Japanese. Adds Ko-fi to English and Japanese support pages and removes the local-model hint.",
+    "en": "Adds English and Japanese interfaces and replies. Diaries and memories follow the reply language, and the voice stays Japanese. Adds Ko-fi to English and Japanese support pages.",
     "ja": "画面と返事が英語・日本語に対応。日記と記憶は返事の言語で書かれ、音声は日本語のままです。支援ページに Ko-fi を追加し、ローカルモデルの案内を削除しました。"
   }
 }
