@@ -19,9 +19,22 @@ function windowsKeyState(): ((key: number) => boolean) | undefined {
   }
 }
 
-export function setupManualAudioShortcut(window: BrowserWindow): () => void {
+/**
+ * How F8 reaches the client right now. global: Windows delivers F8 through the registered shortcut.
+ * keyState: the Windows key-state check runs (it covers games that block registered shortcuts).
+ */
+export interface ManualAudioShortcutStatus {
+  global: boolean;
+  keyState: boolean;
+}
+
+export function setupManualAudioShortcut(
+  window: BrowserWindow,
+  onStatus?: (status: ManualAudioShortcutStatus) => void,
+): () => void {
   let retryTimer: ReturnType<typeof setInterval> | null = null;
   let registrationFailureWasReported = false;
+  let reportedGlobal: boolean | undefined;
 
   let disposed = false;
   const down = windowsKeyState();
@@ -72,11 +85,22 @@ export function setupManualAudioShortcut(window: BrowserWindow): () => void {
     retryTimer = null;
   };
 
+  const report = (registered: boolean): void => {
+    if (reportedGlobal === registered) return;
+    reportedGlobal = registered;
+    try {
+      onStatus?.({ global: registered, keyState: Boolean(down) });
+    } catch {
+      // A report is only for the log; it never stops F8.
+    }
+  };
+
   const ensureGlobalRegistration = (): boolean => {
     if (disposed) return false;
 
     if (globalShortcut.isRegistered(MANUAL_AUDIO_ACCELERATOR)) {
       stopRetryTimer();
+      report(true);
       return true;
     }
 
@@ -85,6 +109,7 @@ export function setupManualAudioShortcut(window: BrowserWindow): () => void {
       onShortcut,
     );
 
+    report(registered);
     if (registered) {
       stopRetryTimer();
       if (registrationFailureWasReported) {

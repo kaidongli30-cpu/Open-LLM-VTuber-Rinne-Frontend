@@ -11,7 +11,8 @@ function desktop({ available = false, native = true, initiallyHeld = false } = {
   const sent = [];
   const timers = new Map();
   const held = new Set(initiallyHeld ? [0x77] : []);
-  const h = { available, focused: false, time: 1000, held, sent, timers };
+  const statuses = [];
+  const h = { available, focused: false, time: 1000, held, sent, timers, statuses };
   window.isDestroyed = () => false;
   window.isFocused = () => h.focused;
   window.webContents = Object.assign(new EventEmitter(), {
@@ -29,7 +30,7 @@ function desktop({ available = false, native = true, initiallyHeld = false } = {
   };
   const source = readFileSync('src/main/manual-audio-shortcut.ts', 'utf8');
   const context = {
-    exports: {}, window,
+    exports: {}, window, onStatus: (status) => statuses.push(`${status.global}/${status.keyState}`),
     process: { platform: 'win32' }, performance: { now: () => h.time },
     console: { warn() {}, info() {} },
     require(name) {
@@ -42,7 +43,7 @@ function desktop({ available = false, native = true, initiallyHeld = false } = {
     clearInterval(timer) { timers.delete(timer); },
   };
   h.stop = vm.runInNewContext(ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }) +
-    '\nexports.setupManualAudioShortcut(window)', context);
+    '\nexports.setupManualAudioShortcut(window, onStatus)', context);
   h.tick = () => {
     h.time += 16;
     for (const { fn, ms } of timers.values()) if (ms < 1000) fn();
@@ -111,4 +112,17 @@ test('without native support the existing foreground path and global retry still
   assert.equal(h.sent.length, 2);
   h.stop();
   assert.equal(h.timers.size, 0);
+});
+
+test('the log hears once how F8 arrives, and again only when that changes', () => {
+  const h = desktop();
+  assert.deepEqual(h.statuses, ['false/true']);
+  for (const { fn, ms } of h.timers.values()) if (ms === 5000) fn();
+  assert.deepEqual(h.statuses, ['false/true']);
+  h.available = true;
+  for (const { fn, ms } of [...h.timers.values()]) if (ms === 5000) fn();
+  h.focus();
+  assert.deepEqual(h.statuses, ['false/true', 'true/true']);
+  const plain = desktop({ available: true, native: false });
+  assert.deepEqual(plain.statuses, ['true/false']);
 });

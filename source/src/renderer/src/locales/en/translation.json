@@ -912,6 +912,8 @@
     "show": "Show",
     "hide": "Hide",
     "exit": "Exit",
+    "adminRestart": "Restart as administrator (for F8 in games that run as administrator)",
+    "adminRestartFailed": "Rinne could not restart as administrator, so she keeps running as before.",
     "microphone": "Microphone on/off",
     "interrupt": "Interrupt",
     "resize": "Scroll to resize on/off",

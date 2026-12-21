@@ -52,8 +52,12 @@ function evaluate(source, dependencies, globals = {}) {
   return exports;
 }
 
-function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
+function bootMain(env, {
+  lock = true, mkdirError, setPathError, platform = process.platform, argv,
+} = {}) {
   const events = [];
+  // `lock` may list the answers of successive lock requests (a copy waiting for the previous one).
+  const answers = Array.isArray(lock) ? [...lock] : null;
   const app = {
     setPath(name, value) {
       events.push(["setPath", name, value]);
@@ -61,7 +65,7 @@ function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
     },
     requestSingleInstanceLock() {
       events.push(["lock"]);
-      return lock;
+      return answers ? (answers.length > 1 ? answers.shift() : answers[0]) : lock;
     },
     quit() {
       events.push(["quit"]);
@@ -87,6 +91,15 @@ function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
         },
         "node:path": path,
         "./manual-audio-shortcut": {},
+        "./elevation": {
+          ELEVATED_RESTART_FLAG: "--rinne-elevated-restart",
+          waitForSingleInstanceLock(tryLock) {
+            events.push(["wait"]);
+            let acquired = false;
+            for (let attempt = 0; attempt < 5 && !acquired; attempt += 1) acquired = tryLock();
+            return { then(next) { next(acquired); } };
+          },
+        },
         "./window-manager": {},
         "./menu-manager": {},
         "./ui-copy": {},
@@ -105,7 +118,7 @@ function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
         "./launcher/launcher": {},
         "./client-files-ipc": {},
       },
-      { process: { env, platform: process.platform } },
+      { process: { env, platform, argv } },
     );
   return { events, run };
 }
@@ -171,6 +184,38 @@ test("main: a refused isolated single-instance lock quits without scheduling sta
     ["lock"],
     ["quit"],
   ]);
+});
+
+test("main: a copy restarted as administrator waits for the previous copy's lock, then starts", () => {
+  const { events, run } = bootMain({}, {
+    lock: [false, false, true],
+    platform: "win32",
+    argv: ["C:\\Rinne\\open-llm-vtuber-electron.exe", "--rinne-elevated-restart"],
+  });
+  run();
+  assert.deepEqual(events, [["lock"], ["wait"], ["lock"], ["lock"], ["whenReady"]]);
+});
+
+test("main: a copy restarted as administrator quits when the lock never frees", () => {
+  const { events, run } = bootMain({}, {
+    lock: false,
+    platform: "win32",
+    argv: ["C:\\Rinne\\open-llm-vtuber-electron.exe", "--rinne-elevated-restart"],
+  });
+  run();
+  assert.deepEqual(events.at(-1), ["quit"]);
+  assert.equal(events.some(([name]) => name === "whenReady"), false);
+});
+
+test("main: an ordinary second copy still quits at once, also with the flag outside Windows", () => {
+  for (const options of [
+    { platform: "win32", argv: ["C:\\Rinne\\open-llm-vtuber-electron.exe"] },
+    { platform: "linux", argv: ["/opt/rinne/rinne", "--rinne-elevated-restart"] },
+  ]) {
+    const { events, run } = bootMain({}, { lock: false, ...options });
+    run();
+    assert.deepEqual(events, [["lock"], ["quit"]]);
+  }
 });
 
 function readSettings(env, { value = '{"renderer":"rinne"}', error } = {}) {

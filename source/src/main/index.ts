@@ -5,11 +5,15 @@ import {
   globalShortcut,
   desktopCapturer,
   screen,
+  dialog,
 } from "electron";
 import { electronApp, optimizer } from "@electron-toolkit/utils";
-import { mkdirSync, rmSync } from "node:fs";
+import { appendFile, mkdirSync, rmSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { setupManualAudioShortcut } from "./manual-audio-shortcut";
+import { setupManualAudioShortcut, type ManualAudioShortcutStatus } from "./manual-audio-shortcut";
+import {
+  ELEVATED_RESTART_FLAG, detectElevation, startElevatedCopy, waitForSingleInstanceLock,
+} from "./elevation";
 import { WindowManager } from "./window-manager";
 import { MenuManager } from "./menu-manager";
 import { registerRinneLegacyIpc } from "./rinne-legacy-loader";
@@ -53,8 +57,11 @@ if (isolatedUserDataDir) {
   app.setPath("userData", userDataDir);
 }
 const singleInstanceLockAcquired = app.requestSingleInstanceLock();
+// A copy started from the tray's "restart as administrator" waits for the copy that started it to close.
+const waitsForPreviousCopy = process.platform === "win32"
+  && (process.argv ?? []).includes(ELEVATED_RESTART_FLAG);
 
-if (!singleInstanceLockAcquired) {
+if (!singleInstanceLockAcquired && !waitsForPreviousCopy) {
   app.quit();
 }
 
@@ -142,6 +149,38 @@ function setupIPC(): void {
   });
 }
 
+/**
+ * One line per change in how F8 reaches the client, in userData/logs/f8.log, so a player whose F8 does not
+ * work in a game can send it. It names no game and no key other than F8.
+ */
+function writeF8Log(status: ManualAudioShortcutStatus, elevated: boolean | null): void {
+  const line = `${new Date().toISOString()} global F8 ${status.global ? "registered" : "taken by another program"}; `
+    + `key-state check ${status.keyState ? "on" : "off"}; `
+    + `client ${elevated === null ? "elevation unknown" : elevated ? "runs as administrator" : "runs without administrator rights"}\n`;
+  try {
+    const dir = join(app.getPath("userData"), "logs");
+    mkdirSync(dir, { recursive: true });
+    appendFile(join(dir, "f8.log"), line, "utf8", () => {});
+  } catch {
+    // The log only helps a report; F8 works without it.
+  }
+}
+
+/** Tray → restart as administrator: start a new copy through Windows' prompt, then close this one. */
+async function restartAsAdministrator(): Promise<void> {
+  if (isQuitting) return;
+  const result = await startElevatedCopy(process.execPath);
+  if (result === "started") {
+    app.quit();
+    return;
+  }
+  if (result === "failed") {
+    const { desktopMenu: text } = uiCopy[currentUiLanguage()];
+    void dialog.showMessageBox({ type: "warning", title: text.errorTitle, message: text.adminRestartFailed });
+  }
+  // declined: No on the administrator prompt; the client simply keeps running.
+}
+
 function showExistingWindow(): void {
   // While the client is still starting Rinne (or shows why she stopped),
   // its small launcher window is the one to bring forward.
@@ -198,7 +237,17 @@ function startMainWindow(): void {
 
   setupIPC();
   rinneLegacyIpc = registerRinneLegacyIpc(window.webContents);
-  unregisterManualAudioShortcut = setupManualAudioShortcut(window);
+  const elevation = detectElevation();
+  unregisterManualAudioShortcut = setupManualAudioShortcut(window, (status) => {
+    void elevation.then((elevated) => writeF8Log(status, elevated));
+  });
+  if (process.platform === "win32" && app.isPackaged) {
+    void elevation.then((elevated) => {
+      // Offered only while the client does not already run as administrator (and when Windows could not say).
+      if (elevated === true || isQuitting) return;
+      menuManager?.setAdminRestart(() => { void restartAsAdministrator(); });
+    });
+  }
   stopReleaseChecks = startReleaseChecks({
     isBusy: () => firstRun?.active === true,
     setTrayTooltip: (text) => {
@@ -359,7 +408,7 @@ async function startPrimaryApplication(): Promise<void> {
   launcher.start();
 }
 
-if (singleInstanceLockAcquired) {
+function runAsPrimaryInstance(): void {
   app.on("second-instance", showExistingWindow);
   void app.whenReady().then(startPrimaryApplication);
 
@@ -378,5 +427,15 @@ if (singleInstanceLockAcquired) {
     globalShortcut.unregisterAll();
     firstRun?.stop();
     launcher?.shutdownSync();
+  });
+}
+
+if (singleInstanceLockAcquired) {
+  runAsPrimaryInstance();
+} else if (waitsForPreviousCopy) {
+  // The previous copy stops Rinne's backend before it lets go of the lock; start only once it has.
+  void waitForSingleInstanceLock(() => app.requestSingleInstanceLock()).then((acquired) => {
+    if (acquired) runAsPrimaryInstance();
+    else app.quit();
   });
 }

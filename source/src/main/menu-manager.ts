@@ -23,6 +23,11 @@ export class MenuManager {
   /** The language the window gave with its last menu; the error boxes that follow a menu action use it. */
   private lastMenuLanguage: UiLanguage | undefined;
   setFirstRun(value: boolean): void { this.firstRun = value; this.updateTrayMenu(); }
+
+  /** Windows: restarts the client as administrator; set only while it does not run as one. */
+  private adminRestart: (() => void) | null = null;
+
+  setAdminRestart(restart: (() => void) | null): void { this.adminRestart = restart; this.updateTrayMenu(); }
   private tray: Tray | null = null;
 
   private currentMode: 'window' | 'pet' = 'window';
@@ -83,6 +88,17 @@ export class MenuManager {
                 window.webContents.send('toggle-force-ignore-mouse');
               });
             },
+          },
+          { type: 'separator' as const },
+        ]
+        : []),
+      // A game that runs as administrator only lets F8 through to a client that runs as one too.
+      ...(this.adminRestart
+        ? [
+          {
+            label: text.adminRestart,
+            enabled: !this.firstRun,
+            click: () => { this.adminRestart?.(); },
           },
           { type: 'separator' as const },
         ]
