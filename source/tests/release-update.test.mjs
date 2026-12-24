@@ -72,6 +72,8 @@ function loadUpdate(transport = { createRequestFile() { throw new Error('unexpec
 const update = loadUpdate();
 
 const REAL_MANIFEST = path.resolve('resources/rinne-runtime-manifest.json');
+// The options are read as on Windows, which only takes a Windows path. The path is checked, never opened.
+const TEST_RUNTIME_MANIFEST = process.platform === 'win32' ? REAL_MANIFEST : 'C:\\Rinne\\rinne-runtime-manifest.json';
 /** The shipped manifest with only its GitHub notice address left. Most tests are about the update flow, not about which host answers. */
 function githubOnlyManifest(folder) {
   const data = JSON.parse(fs.readFileSync(REAL_MANIFEST, 'utf8'));
@@ -985,11 +987,11 @@ test('addresses that are all null mean no check; the shipped manifest asks Model
 });
 
 test('a test runtime manifest alone never reaches a real address; only RINNE_TEST_UPDATE_FEED turns the check on', async (t) => {
-  const w = await world(t, { env: { RINNE_TEST_RUNTIME_MANIFEST: REAL_MANIFEST } });
+  const w = await world(t, { env: { RINNE_TEST_RUNTIME_MANIFEST: TEST_RUNTIME_MANIFEST } });
   w.start();
   assert.equal(w.timers.length, 0);
   await w.logged(/skip test runtime manifest without a test update feed/u);
-  const withFeed = await world(t, { env: { RINNE_TEST_RUNTIME_MANIFEST: REAL_MANIFEST, RINNE_TEST_UPDATE_FEED: TEST_FEED_URL } });
+  const withFeed = await world(t, { env: { RINNE_TEST_RUNTIME_MANIFEST: TEST_RUNTIME_MANIFEST, RINNE_TEST_UPDATE_FEED: TEST_FEED_URL } });
   withFeed.start();
   assert.equal(withFeed.pending().length, 1);
 });

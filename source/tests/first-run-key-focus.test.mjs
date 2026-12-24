@@ -15,8 +15,11 @@ import { build } from 'vite';
 const run = promisify(execFile);
 const fixture = resolve('tests/fixtures/first-run-key-focus');
 const typed = 'sk-test-abcdefgh';
+const noDisplay = process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY;
 
-test('first run: the key field keeps focus through progress pushes and typing', { timeout: 180_000 }, async (t) => {
+test('first run: the key field keeps focus through progress pushes and typing', {
+  timeout: 180_000, skip: noDisplay ? 'Electron needs a display; run the tests under xvfb-run' : false,
+}, async (t) => {
   const output = await mkdtemp(join(tmpdir(), 'rinne-first-run-focus-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await build({
@@ -36,7 +39,9 @@ test('first run: the key field keeps focus through progress pushes and typing', 
   });
   const env = { ...process.env, FOCUS_TEST_TEXT: typed, FOCUS_TEST_USER_DATA: join(output, 'user-data') };
   delete env.ELECTRON_RUN_AS_NODE;
-  const { stdout } = await run(electron, [join(fixture, 'main.cjs'), join(output, 'page', 'index.html')], { env, timeout: 90_000 });
+  // Chromium refuses to start its sandbox as root, which is how containers run.
+  const flags = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
+  const { stdout } = await run(electron, [...flags, join(fixture, 'main.cjs'), join(output, 'page', 'index.html')], { env, timeout: 90_000 });
   const line = stdout.split(/\r?\n/).find((item) => item.startsWith('FOCUS_RESULT '));
   assert.ok(line, `no result from the page: ${stdout.slice(-500)}`);
   const result = JSON.parse(line.slice('FOCUS_RESULT '.length));

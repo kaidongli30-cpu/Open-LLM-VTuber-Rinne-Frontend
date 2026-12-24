@@ -457,7 +457,8 @@ test("desktop host reuses one Rinne process and recalls its existing window", as
 
   for (const requirement of [
     "app.requestSingleInstanceLock()",
-    "if (!singleInstanceLockAcquired)",
+    // How a second copy quits is run for real in public-client-parity.test.mjs.
+    "if (!singleInstanceLockAcquired",
     'app.on("second-instance", showExistingWindow)',
     "window.isMinimized()",
     "window.restore()",

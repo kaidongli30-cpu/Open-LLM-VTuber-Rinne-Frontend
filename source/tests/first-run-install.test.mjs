@@ -118,7 +118,7 @@ test('nonempty locations append RinneEden; old runtime/data are reused; space is
   const checkedLocation = load('location', { 'node:fs/promises': fakeFs });
   await fs.writeFile(path.join(context.root, 'user.txt'), 'keep');
   const enough = { freeBytes: async () => location.MIN_FREE_BYTES };
-  assert.equal((await checkedLocation.inspectLocation(short, enough)).root, path.join(short, 'RinneEden'));
+  assert.equal((await checkedLocation.inspectLocation(short, enough)).root, path.win32.join(short, 'RinneEden'));
   await fs.mkdir(path.join(context.root, 'data'));
   await fs.writeFile(path.join(context.root, 'data', 'conf.yaml'), 'fixture');
   const info = await checkedLocation.inspectLocation(short, enough);
