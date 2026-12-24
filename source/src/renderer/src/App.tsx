@@ -3,7 +3,6 @@
 import { Box, Flex } from "@chakra-ui/react";
 import { Provider } from "./components/ui/provider";
 import { useState, useEffect, useRef, useCallback } from "react";
-// import Canvas from './components/canvas/canvas'; // Likely unused now
 import Sidebar from "./components/sidebar/sidebar";
 import Footer from "./components/footer/footer";
 import AIStateIndicator from "./components/footer/ai-state-indicator";
