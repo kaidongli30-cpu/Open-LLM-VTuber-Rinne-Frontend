@@ -16,6 +16,10 @@ const { downloadFile } = module.exports;
 const payload = Buffer.alloc(1024 * 128, 72);
 const hash = crypto.createHash('sha256').update(payload).digest('hex');
 const request = (url, headers, signal) => new Promise((resolve, reject) => { const req = http.get(url, { headers, signal }, resolve); req.on('error', reject); });
+/** On a free port, so that two runs at the same time do not get in each other's way. */
+const listen = (server) => new Promise((resolve) => {
+  server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
+});
 test('resumes, replaces bad content, skips 404 and slow sources', async (t) => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'rinne-download-'));
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
@@ -28,16 +32,16 @@ test('resumes, replaces bad content, skips 404 and slow sources', async (t) => {
     res.writeHead(offset ? 206 : 200, { 'Content-Length': payload.length - offset, ...(offset ? { 'Content-Range': `bytes ${offset}-${payload.length - 1}/${payload.length}` } : {}) });
     res.end(req.url === '/wrong' ? Buffer.alloc(payload.length - offset, 0) : payload.subarray(offset));
   });
-  await new Promise((resolve) => server.listen(23456, '127.0.0.1', resolve));
+  const origin = await listen(server);
   t.after(() => { server.closeAllConnections(); server.close(); });
   const destination = path.join(root, 'payload');
   const options = { destination, request, size: payload.length, sha256: hash, signal: new AbortController().signal };
   await fsp.writeFile(`${destination}.part`, payload.subarray(0, 8192));
-  await downloadFile({ ...options, sources: [{ url: 'http://127.0.0.1:23456/ok' }] });
+  await downloadFile({ ...options, sources: [{ url: `${origin}/ok` }] });
   assert.ok(ranges.includes(8192));
   assert.deepEqual(await fsp.readFile(destination), payload);
   await fsp.rm(destination);
-  await downloadFile({ ...options, sources: ['404', 'wrong', 'slow', 'ok'].map((p) => ({ url: `http://127.0.0.1:23456/${p}` })), idleMs: 150 });
+  await downloadFile({ ...options, sources: ['404', 'wrong', 'slow', 'ok'].map((p) => ({ url: `${origin}/${p}` })), idleMs: 150 });
   assert.deepEqual(await fsp.readFile(destination), payload);
   await fsp.rm(destination);
   await fsp.rmdir(root);
@@ -86,7 +90,7 @@ async function fakeHost(t) {
     if (req.url === '/ends-early' && times('/ends-early') === 1) { res.writeHead(200); res.end(payload.subarray(0, 40000)); return; }
     head(); res.end(rest);
   });
-  await new Promise((resolve) => server.listen(23456, '127.0.0.1', resolve));
+  const origin = await listen(server);
   t.after(async () => {
     timers.forEach(clearInterval); server.closeAllConnections(); server.close();
     await fsp.rm(root, { recursive: true, force: true });
@@ -94,7 +98,7 @@ async function fakeHost(t) {
   const destination = path.join(root, 'payload');
   const run = (names, extra = {}) => downloadFile({ destination, request, size: payload.length, sha256: hash,
     signal: new AbortController().signal, idleMs: 150, retryWaitMs: 20,
-    sources: names.map((name) => ({ url: `http://127.0.0.1:23456${name}` })), ...extra });
+    sources: names.map((name) => ({ url: `${origin}${name}` })), ...extra });
   const complete = async () => assert.deepEqual(await fsp.readFile(destination), payload);
   const part = () => fsp.stat(`${destination}.part`).then((s) => s.size, () => 0);
   return { destination, asked, times, run, complete, part };

@@ -15,7 +15,7 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const project = fileURLToPath(new URL('../', import.meta.url));
 const seven = path.join(project, 'resources', '7zip', '7z.exe');
-const real = process.platform === 'win32' && existsSync(seven);
+const windowsOnly = { skip: process.platform === 'win32' ? false : 'the bundled 7z.exe runs on Windows only' };
 
 function load(overrides = {}) {
   const module = { exports: {} };
@@ -63,8 +63,8 @@ test('what 7-Zip printed is turned into one cause', () => {
   assert.deepEqual(diagnose('ERROR: Cannot open output file : Access is denied.'), { problem: 'busy' });
 });
 
-test('a failed run carries the cause and the file on the error, and the decoder is told what 7-Zip prints', async (t) => {
-  assert.ok(real, 'the bundled 7z.exe is part of the project');
+test('a failed run carries the cause and the file on the error, and the decoder is told what 7-Zip prints', windowsOnly, async (t) => {
+  assert.ok(existsSync(seven), 'the bundled 7z.exe is part of the project');
   const seen = [];
   const spy = { spawn: (...args) => { seen.push(args[1]); return spawn(...args); }, spawnSync };
   const spied = load({ 'node:child_process': spy });
@@ -97,8 +97,8 @@ test('a failed run carries the cause and the file on the error, and the decoder 
   assert.equal(await fs.readFile(target, 'utf8'), 'new content '.repeat(200));
 });
 
-test('a damaged or cut-off package is named as such', async (t) => {
-  assert.ok(real, 'the bundled 7z.exe is part of the project');
+test('a damaged or cut-off package is named as such', windowsOnly, async (t) => {
+  assert.ok(existsSync(seven), 'the bundled 7z.exe is part of the project');
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'rinne-7z-'));
   t.after(() => fs.rm(base, { recursive: true, force: true }));
   const source = path.join(base, 'source');
@@ -122,8 +122,8 @@ test('a damaged or cut-off package is named as such', async (t) => {
   }
 });
 
-test('an unrecognised failure with room on the drive is the general one, and the original text stays on the error for the log', async (t) => {
-  assert.ok(real, 'the bundled 7z.exe is part of the project');
+test('an unrecognised failure with room on the drive is the general one, and the original text stays on the error for the log', windowsOnly, async (t) => {
+  assert.ok(existsSync(seven), 'the bundled 7z.exe is part of the project');
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'rinne-7z-'));
   t.after(() => fs.rm(base, { recursive: true, force: true }));
   const source = path.join(base, 'source');
