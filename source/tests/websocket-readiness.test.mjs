@@ -38,6 +38,11 @@ function fixture() {
     i18next: { default: { t: (key) => key } },
     rxjs: { BehaviorSubject, Subject },
     '@/components/ui/toaster': { toaster: { create() {} } },
+    '@/utils/friendly-error': {
+      ERROR_TOAST_DURATION: 6000,
+      ERROR_TOAST_META: { closable: true },
+      sanitizeErrorForLog: (e) => String(e ?? ''),
+    },
   }, { WebSocket: Socket, console: { error() {}, warn() {} } });
   service.onStateChange((state) => states.push(state));
   service.onMessage((message) => messages.push(message));
@@ -47,11 +52,13 @@ function fixture() {
 
 test('socket opening stays connecting until backend initialization has finished', () => {
   const f = fixture(), socket = f.sockets[0];
+  assert.equal(f.service.sendMessage({ type: 'fixture-message' }), false);
   socket.open();
+  assert.equal(f.service.sendMessage({ type: 'fixture-message' }), true);
   assert.equal(f.service.getCurrentState(), 'CONNECTING');
   assert.deepEqual(f.states, ['CLOSED', 'CONNECTING']);
   assert.deepEqual(socket.sent.map(({ type }) => type), [
-    'fetch-backgrounds', 'fetch-configs', 'fetch-history-list', 'create-new-history',
+    'fetch-backgrounds', 'fetch-configs', 'fetch-history-list', 'create-new-history', 'fixture-message',
   ]);
   for (const message of [
     { type: 'full-text', text: 'Connection established' },

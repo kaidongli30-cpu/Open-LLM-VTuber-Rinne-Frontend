@@ -6,6 +6,8 @@
 
 | 版本 | 发布日期 | 主要变化 |
 | --- | --- | --- |
+| [3.1.0](CHANGELOG.md#310---2026-12-24) | 2026-12-24 | 聊天可选 Google 官方通道；设置新增「视频陪看」一页；陪看话更少，会聊配乐，认得前几集的人物；报错改成能看懂的话。 |
+| [3.0.6](CHANGELOG.md#306---2026-12-20) | 2026-12-20 | 新增英文、日文界面和回复，语音始终是日语。英日支持页新增 Ko-fi，移除设置里的本地模型提示。 |
 | [3.0.5](CHANGELOG.md#305---2026-12-16) | 2026-12-16 | 修好第一次安装后语音识别起不来、卸载重装后填不了密钥、解压报错乱码；安装和启动时的报错改成能看懂的说明。 |
 | [3.0.4](CHANGELOG.md#304---2026-12-13) | 2026-12-13 | 设置和桌宠右键菜单新增「支持开发者」。Windows 智能应用控制开启时会提示。 |
 | [3.0.3](CHANGELOG.md#303---2026-12-12) | 2026-12-12 | 更新时补问是否导入旧资料，记忆页可发起导入。桌面和安装列表统一显示 Rinne's Eden。 |
@@ -17,7 +19,7 @@
 | [2.1.2](CHANGELOG.md#212---2026-10-20) | 2026-10-20 | 修正“关于”页版本显示；配套后端改进记忆、资料查找和对话处理。 |
 | [2.1.1](CHANGELOG.md#211---2026-09-30) | 2026-09-30 | 改善代理网络下的更新下载；配套后端修复旧版升级并改进记忆。 |
 
-[查看客户端更新日志](CHANGELOG.md) · [查看完整功能更新](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/blob/main/CHANGELOG.md) · [下载 3.0.5（魔搭）](https://www.modelscope.cn/models/MoneShizuka/rinne-desktop) · [下载 3.0.5（GitHub）](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.5)
+[查看客户端更新日志](CHANGELOG.md) · [查看完整功能更新](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/blob/main/CHANGELOG.md) · [下载 3.1.0（魔搭）](https://www.modelscope.cn/models/MoneShizuka/rinne-desktop) · [下载 3.1.0（GitHub）](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.1.0)
 
 ## 建议配置
 
@@ -33,7 +35,7 @@
 
 ## 安装和启动
 
-1. 打开魔搭或 GitHub 的下载页，下载 `open-llm-vtuber-3.0.5-setup.exe`（Windows 10/11 64 位，约 0.4 GB）。
+1. 打开魔搭或 GitHub 的下载页，下载 `open-llm-vtuber-3.1.0-setup.exe`（Windows 10/11 64 位，约 0.4 GB）。
 2. 双击安装，可以选择安装到其他磁盘。Windows 提示“已保护你的电脑”时，点“更多信息”，再点“仍要运行”。
 3. 第一次打开时选一个放凛祢文件的位置，程序自己下载运行文件；下好后在设置窗口填一把 DeepSeek 密钥就能聊天。
 

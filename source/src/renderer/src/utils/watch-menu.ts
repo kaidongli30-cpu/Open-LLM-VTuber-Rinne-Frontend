@@ -4,7 +4,7 @@ export interface WatchMenuState { enabled: boolean; watching: boolean }
 export interface WatchMenuItem extends WatchMenuState { label: string }
 export interface WatchMenuTransport {
   getCurrentState(): string;
-  sendMessage(message: any): void;
+  sendMessage(message: any): boolean | void;
   onMessage(callback: (message: any) => void): { unsubscribe(): void };
   onStateChange(callback: (state: string) => void): { unsubscribe(): void };
 }
@@ -20,7 +20,7 @@ interface WatchRequest {
 }
 
 const READ_TIMEOUT_MS = 800;
-const SET_TIMEOUT_MS = 5000;
+const SET_TIMEOUT_MS = 12000;
 
 /** The right-click "陪看" tick over the pet's own socket (MON-98).
  * It stays off the settings queue: a backend without the watch mode never
@@ -33,6 +33,7 @@ export class WatchMenuController {
   private unanswered = false;
   private sequence = 0;
   private stopped = false;
+  private selecting = false;
   private subscriptions: { unsubscribe(): void }[] = [];
   private unsubscribe: (() => void)[] = [];
   constructor(private transport: WatchMenuTransport, private bridge: WatchMenuBridge,
@@ -71,9 +72,9 @@ export class WatchMenuController {
   }
 
   private read() {
-    if (this.stopped || this.unanswered || !this.subscriptions.length
+    if (this.stopped || this.selecting || this.unanswered || !this.subscriptions.length
       || this.transport.getCurrentState() !== 'OPEN') return null;
-    return this.request({ type: 'watch-together-read' }, READ_TIMEOUT_MS, () => true,
+    return this.request({ type: 'watch-together-read', notice_v2: true }, READ_TIMEOUT_MS, () => true,
       () => { this.unanswered = true; });
   }
 
@@ -81,9 +82,14 @@ export class WatchMenuController {
     const shown = this.shown;
     if (this.stopped || !shown?.enabled || shown.watching === watching) return;
     this.shown = null;
-    const state = this.transport.getCurrentState() !== 'OPEN' ? null : await this.request(
-      { type: 'watch-together-set', watching }, SET_TIMEOUT_MS, (reply) => reply.watching === watching);
-    if (!state && !this.stopped) this.bridge.showWatchSwitchError?.();
+    this.selecting = true;
+    try {
+      const state = this.transport.getCurrentState() !== 'OPEN' ? null : await this.request(
+        { type: 'watch-together-set', watching, notice_v2: true }, SET_TIMEOUT_MS, (reply) => reply.watching === watching);
+      if (!state && !this.stopped) this.bridge.showWatchSwitchError?.();
+    } finally {
+      this.selecting = false;
+    }
   }
 
   private request(message: object, timeout: number, accept: WatchRequest['accept'], timedOut?: () => void) {
@@ -101,6 +107,11 @@ export class WatchMenuController {
 
   private receive(message: any) {
     if (message?.type === 'watch-together-error') { this.unanswered = false; this.finish(null); return; }
+    if (message?.type === 'watch-together-notice' && message.phase === 'start') {
+      this.unanswered = false;
+      this.finish({ enabled: true, watching: false });
+      return;
+    }
     if (message?.type !== 'watch-together-state') return;
     // A late answer still proves the backend knows the watch mode.
     this.unanswered = false;

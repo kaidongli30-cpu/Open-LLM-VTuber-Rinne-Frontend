@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
-  "version": "3.0.6",
-  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.0.6",
+  "version": "3.1.0",
+  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.1.0",
   "installer": {
-    "name": "open-llm-vtuber-3.0.6-setup.exe",
-    "size": 423648219,
-    "sha256": "5ff97c6ef7d0aca91a4b9b55353c3a1a1ef2bbb3766ef97d55e72ef0eaa3dc6e",
+    "name": "open-llm-vtuber-3.1.0-setup.exe",
+    "size": 352593070,
+    "sha256": "969c7f39e634651d93e7e869ea0f587829f9cce3227474edc4ce36d5da5d5d89",
     "sources": [
       {
         "host": "modelscope",
-        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.0.6-setup.exe"
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.1.0-setup.exe"
       },
       {
         "host": "github",
-        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.0.6/open-llm-vtuber-3.0.6-setup.exe"
+        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.1.0/open-llm-vtuber-3.1.0-setup.exe"
       }
     ]
   },
   "notes": {
-    "zh": "新增英文和日文界面及回复，日记和记忆随回复语言，语音仍为日语。英日支持页新增 Ko-fi，移除本地模型提示。",
-    "en": "Adds English and Japanese interfaces and replies. Diaries and memories follow the reply language, and the voice stays Japanese. Adds Ko-fi to English and Japanese support pages.",
-    "ja": "画面と返事が英語・日本語に対応。日記と記憶は返事の言語で書かれ、音声は日本語のままです。支援ページに Ko-fi を追加し、ローカルモデルの案内を削除しました。"
+    "zh": "聊天可选 Google 官方通道；陪看话更少，会聊配乐，认得前几集的人物；设置新增「视频陪看」一页；报错改成能看懂的话；去掉旧的放歌、唱歌工具。",
+    "en": "Chat can use the official Google API. Watching together is calmer, with talk about the music and memory of earlier episodes. New Watch together settings page and clearer error messages.",
+    "ja": "チャットで Google 公式 API を選べます。一緒に見るときの口数を減らし、音楽や前の話の登場人物の話もします。設定に「動画を見る」を追加し、エラーを分かりやすくしました。"
   }
 }

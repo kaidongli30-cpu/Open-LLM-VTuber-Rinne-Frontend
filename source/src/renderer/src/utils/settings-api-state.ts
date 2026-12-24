@@ -4,13 +4,14 @@ export interface SettingsModel { id: string; efforts: string[]; always_thinking?
 export const MEMORY_JOBS = ['diary', 'layer2', 'events'] as const;
 export type MemoryJob = typeof MEMORY_JOBS[number];
 export type MemoryTarget = `memory_${MemoryJob}`;
-export type KeyTestTarget = 'deepseek' | 'relay' | MemoryTarget;
+export type KeyTestTarget = 'deepseek' | 'relay' | 'gemini' | 'google' | MemoryTarget;
 /** Where a memory job's model comes from now: its own, DeepSeek, the original setup, or switched off. */
 export interface MemoryModelState { source: 'custom' | 'deepseek' | 'default' | 'off' | 'nokey'; model: string | null; official: boolean }
 export interface SettingsSnapshot {
   revision: string; pending_restart: boolean; official_route_enabled: boolean; use_mcpp: boolean; route: string;
   values: Record<string, unknown>; keys: Record<string, KeySummary>;
-  models: { anthropic: SettingsModel[]; openai: SettingsModel[] };
+  /** google is absent when the backend is older than its thinking levels. */
+  models: { anthropic: SettingsModel[]; openai: SettingsModel[]; google?: SettingsModel[] };
   /** null when the backend is older than the memory models. */
   memory_models: Record<MemoryJob, MemoryModelState> | null;
 }
@@ -38,26 +39,47 @@ export function relayReadiness(value: (name: string) => unknown, hasKey: boolean
 
 export function officialRouteOptions(snapshot: SettingsSnapshot | null,
   value = (name: string): unknown => snapshot?.values[name],
-  relayKey = snapshot?.keys.relay?.filled === true, current = snapshot?.route) {
+  relayKey = snapshot?.keys.relay?.filled === true, current = snapshot?.route,
+  googleKey = snapshot?.keys.google?.filled === true) {
   if (!snapshot?.official_route_enabled) return [];
   const relay = relayReadiness(value, relayKey).ready;
-  return ['anthropic', 'openai', 'apinebula'].filter((route) => route === current
-    || (route === 'apinebula' ? relay : snapshot.keys[route]?.filled === true))
+  // Google needs both its key and a model name (MON-346).
+  const model = value('google_model');
+  const google = googleKey && typeof model === 'string' && Boolean(model.trim());
+  return ['anthropic', 'openai', 'google', 'apinebula'].filter((route) => route === current
+    || (route === 'apinebula' ? relay : route === 'google' ? google : snapshot.keys[route]?.filled === true))
     .map((route) => ({ value: route, labelKey: `settings.models.providers.${route === 'apinebula' ? 'relay' : route}`, checked: route === current }));
 }
-export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'gemini_base_url', 'gemini_model', 'deepseek_key', 'relay_key', 'gemini_key', 'route', 'reply_language'] as const;
+export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'gemini_base_url', 'gemini_model', 'google_model', 'google_effort', 'deepseek_key', 'relay_key', 'gemini_key', 'google_key', 'route', 'reply_language'] as const;
 /** memory_<job>_base_url / _key / _model: the key is write-only, null clears it. */
 export const MEMORY_FIELDS = MEMORY_JOBS.flatMap((job) => [`memory_${job}_base_url`, `memory_${job}_key`, `memory_${job}_model`]);
 export const MEMORY_TARGETS = MEMORY_JOBS.map((job) => `memory_${job}` as MemoryTarget);
 const memoryTextFields = MEMORY_JOBS.flatMap((job) => [`memory_${job}_base_url`, `memory_${job}_model`]);
 const memoryKeyFields = new Set(MEMORY_JOBS.map((job) => `memory_${job}_key`));
 const fields = new Set<string>([...SETTINGS_FIELDS, ...MEMORY_FIELDS]);
-const secretFields = new Set(['deepseek_key', 'relay_key', 'gemini_key', ...memoryKeyFields]);
-const trimmedFields = new Set([...secretFields, 'relay_base_url', 'relay_model', 'gemini_base_url', 'gemini_model', ...memoryTextFields]);
-const errorCodes = new Set(['not_local', 'changed_on_disk', 'invalid_value', 'validation_failed', 'write_failed', 'official_route_off', 'save_timeout', 'disconnected', 'memory_incomplete']);
-const testTargets = new Set<string>(['deepseek', 'relay', ...MEMORY_TARGETS]);
+const secretFields = new Set(['deepseek_key', 'relay_key', 'gemini_key', 'google_key', ...memoryKeyFields]);
+const trimmedFields = new Set([...secretFields, 'relay_base_url', 'relay_model', 'gemini_base_url', 'gemini_model', 'google_model', ...memoryTextFields]);
+const errorCodes = new Set(['not_local', 'changed_on_disk', 'invalid_value', 'validation_failed', 'write_failed', 'official_route_off', 'save_timeout', 'disconnected', 'memory_incomplete', 'new_key_required', 'https_address_required']);
+const testTargets = new Set<string>(['deepseek', 'relay', 'gemini', 'google', ...MEMORY_TARGETS]);
 const testStatuses = new Set(['ok', 'invalid_key', 'unreachable', 'timeout', 'error', 'model_missing']);
-const defaults: Record<string, unknown> = { llm_provider: '', search_enabled: false, cny_line: null, usd_line: null, relay_base_url: '', relay_model: '', anthropic_model: '', anthropic_thinking: false, anthropic_effort: null, openai_model: '', openai_effort: null, media_enabled: false, gemini_base_url: '', gemini_model: '' };
+const geminiStatuses = new Set([
+  ...testStatuses, 'testing', 'invalid_url', 'missing_key', 'new_key_required', 'https_address_required', 'quota', 'rate_limit', 'proxy_failed',
+]);
+
+function geminiTestStatus(status: unknown) {
+  return typeof status === 'string' && (geminiStatuses.has(status) || /^http_[1-5][0-9]{2}$/.test(status))
+    ? status : 'error';
+}
+
+export function geminiCheckCopy(status: unknown) {
+  const safe = geminiTestStatus(status);
+  if (safe === 'https_address_required') return { key: 'settings.models.errors.https_address_required' };
+  return safe.startsWith('http_')
+    ? { key: 'settings.models.geminiCheck.http', code: safe.slice(5) }
+    : { key: `settings.models.geminiCheck.${safe}` };
+}
+
+const defaults: Record<string, unknown> = { llm_provider: '', search_enabled: false, cny_line: null, usd_line: null, relay_base_url: '', relay_model: '', anthropic_model: '', anthropic_thinking: false, anthropic_effort: null, openai_model: '', openai_effort: null, media_enabled: false, gemini_base_url: '', gemini_model: '', google_model: '', google_effort: null };
 const OFFICIAL_HOSTS = new Set(['api.anthropic.com', 'api.openai.com']);
 
 /** The same rule as the backend: an official host, or an Anthropic key. */
@@ -101,7 +123,7 @@ export function normalizeSettingsSnapshot(raw: any): SettingsSnapshot {
   // An absent memory address or model reads as empty, the way the form shows it.
   for (const key of memoryTextFields) values[key] = typeof raw?.values?.[key] === 'string' ? raw.values[key] : '';
   const keys: Record<string, KeySummary> = {};
-  for (const name of ['deepseek', 'relay', 'gemini', 'anthropic', 'openai', ...MEMORY_TARGETS]) {
+  for (const name of ['deepseek', 'relay', 'gemini', 'google', 'anthropic', 'openai', ...MEMORY_TARGETS]) {
     const input = raw?.keys?.[name];
     keys[name] = { filled: input?.filled === true };
     if (!['anthropic', 'openai'].includes(name) && keys[name].filled && typeof input.last4 === 'string' && input.last4.length === 4) keys[name].last4 = input.last4;
@@ -120,7 +142,10 @@ export function normalizeSettingsSnapshot(raw: any): SettingsSnapshot {
       };
     }
   }
-  return { revision: typeof raw?.revision === 'string' ? raw.revision : '', pending_restart: raw?.pending_restart === true, official_route_enabled: raw?.official_route_enabled === true, use_mcpp: raw?.use_mcpp === true, route: typeof raw?.route === 'string' ? raw.route : '', values, keys, models: { anthropic: models('anthropic'), openai: models('openai') }, memory_models: memoryModels };
+  // Only Google lists 'minimal', the level below 'low'.
+  const google = Array.isArray(raw?.models?.google) ? { google: models('google').map((model) => (model.efforts.includes('minimal')
+    ? { ...model, efforts: ['minimal', ...model.efforts.filter((effort) => effort !== 'minimal')] } : model)) } : {};
+  return { revision: typeof raw?.revision === 'string' ? raw.revision : '', pending_restart: raw?.pending_restart === true, official_route_enabled: raw?.official_route_enabled === true, use_mcpp: raw?.use_mcpp === true, route: typeof raw?.route === 'string' ? raw.route : '', values, keys, models: { anthropic: models('anthropic'), openai: models('openai'), ...google }, memory_models: memoryModels };
 }
 
 export interface SettingsTransport {
@@ -255,18 +280,23 @@ export class SettingsClient {
     const clearsKey = memoryKeyFields.has(name) && value === null && this.snapshot?.keys[name.slice(0, -'_key'.length)]?.filled === true;
     if (!clearsKey && ((secretFields.has(name) && !value) || value === original)) delete this.draft[name]; else this.draft[name] = value;
     this.error = null;
+    if (name.startsWith('gemini_') && !this.keyTests.has('gemini')) {
+      delete this.testResults.gemini;
+    }
+    if (name.startsWith('google_') && !this.keyTests.has('google')) delete this.testResults.google;
     this.changed();
   }
   testKey(target: KeyTestTarget) {
     if (!testTargets.has(target) || this.saving || this.transport.getCurrentState() !== 'OPEN' || this.phase !== 'ready' || this.keyTests.has(target)) return;
-    const memory = target.startsWith('memory_');
+    const hasModelField = target === 'gemini' || target.startsWith('memory_');
     this.keyTests.add(target);
     this.testResults = { ...this.testResults, [target]: 'testing' };
-    // A memory test sends the address and model in the form; a key left empty means the stored one.
+    // An empty key uses the stored one. The URL and model can be unsaved.
     this.send({
       type: 'settings-test-key', target, key: this.draft[`${target}_key`] || '',
       ...(target === 'relay' ? { base_url: this.value('relay_base_url') } : {}),
-      ...(memory ? { base_url: this.value(`${target}_base_url`) ?? '', model: this.value(`${target}_model`) ?? '' } : {}),
+      ...(hasModelField ? { base_url: this.value(`${target}_base_url`) ?? '', model: this.value(`${target}_model`) ?? '' } : {}),
+      ...(target === 'google' ? { model: this.value('google_model') ?? '' } : {}),
     }, 'settings-test-result', 16000);
     this.changed();
   }
@@ -315,8 +345,10 @@ export class SettingsClient {
       const target = message.target as KeyTestTarget;
       if (!this.keyTests.has(target)) return;
       this.keyTests.delete(target);
-      // model_missing only exists for a memory job's test.
-      const status = testStatuses.has(message.status) && (message.status !== 'model_missing' || target.startsWith('memory_')) ? message.status : 'error';
+      // model_missing only exists for a memory job's or Google's test.
+      const status = target === 'gemini'
+        ? (message.status === 'testing' ? 'error' : geminiTestStatus(message.status))
+        : (testStatuses.has(message.status) && (message.status !== 'model_missing' || target === 'google' || target.startsWith('memory_')) ? message.status : 'error');
       this.testResults = { ...this.testResults, [target]: status }; this.changed();
     } else if (message?.type === 'settings-error') {
       this.keyTests.clear();

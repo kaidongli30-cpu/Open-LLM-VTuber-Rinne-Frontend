@@ -44,8 +44,9 @@ function pagesFixture() {
   const general = { settings: { language: ['zh'], selectedBgUrl: [], customBgUrl: '', imageCompressionQuality: .8, imageMaxWidth: 0, selectedCharacterPreset: [] }, handleSettingChange: noop };
   return compile('components/settings-window/settings-pages.tsx', {
     // Keep exactly the legacy import boundary: the new stage module must not be required here.
-    react: { useEffect: noop }, 'react/jsx-runtime': { jsx, jsxs: jsx },
-    '@chakra-ui/react': Object.fromEntries(['Box', 'Button', 'Grid', 'Stack', 'Text'].map((name) => [name, name])),
+    react: { useEffect: noop, useRef: (value) => ({ current: value }), useState: (value) => [value, noop] }, 'react/jsx-runtime': { jsx, jsxs: jsx },
+    '@chakra-ui/react': Object.fromEntries(['Box', 'Button', 'Flex', 'Grid', 'Stack', 'Text'].map((name) => [name, name])),
+    'next-themes': { useTheme: () => ({ theme: 'system', setTheme: noop }) },
     'react-i18next': { useTranslation: () => ({ t: (key) => key, i18n: { language: 'zh' } }) },
     '@/context/bgurl-context': { useBgUrl: () => ({ backgroundFiles: [] }) },
     '@/context/character-config-context': { useConfig: () => ({ configFiles: [], confName: '' }) },
@@ -59,6 +60,7 @@ function pagesFixture() {
     './settings-fields': Object.fromEntries(['SettingsAdvancedLink', 'SettingsCard', 'SettingsInput', 'SettingsNumber', 'SettingsRow', 'SettingsSelect', 'SettingsSwitch'].map((name) => [name, name])),
     './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
     './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
+    './settings-window-state': { scrollSettingsToTop: noop },
   });
 }
 
@@ -116,6 +118,7 @@ function bridgeFixture(store) {
     '@/components/ui/toaster': { toaster: {} }, './settings-window': { SettingsWindow: 'SettingsWindow' },
     './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
+    './companion-settings-page': { CompanionSettingsPage: 'CompanionSettingsPage' },
     react: { useEffect: noop, useRef: (value) => ({ current: value }) },
     '@/components/canvas/restart-button': { RestartBannerButton: 'RestartBannerButton', useRestartAction: () => noop },
     '@/utils/rinne-restart': { noteRestartNeeded: async () => {}, getRestartState: () => ({ available: false }) },

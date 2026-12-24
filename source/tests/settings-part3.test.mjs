@@ -69,6 +69,7 @@ function connectedWindow(client, language = 'zh', toasts = []) {
     './settings-window': { SettingsWindow: 'SettingsWindow' },
     './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
+    './companion-settings-page': { CompanionSettingsPage: 'CompanionSettingsPage' },
     react: { useEffect() {}, useRef: (value) => ({ current: value }) },
     '@/components/canvas/restart-button': { RestartBannerButton: 'RestartBannerButton', useRestartAction: () => () => {} },
     '@/utils/rinne-restart': { noteRestartNeeded: async () => {}, getRestartState: () => ({ available: false }) },
@@ -111,6 +112,7 @@ test('part3: invalid_value names every known field using the existing localized 
     anthropic_model: 'anthropicModel', anthropic_thinking: 'thinking', anthropic_effort: 'anthropicEffort',
     openai_model: 'openaiModel', openai_effort: 'openaiEffort', media_enabled: 'media',
     gemini_base_url: 'geminiUrl', gemini_model: 'geminiModel',
+    google_key: 'googleKey', google_model: 'googleModel', google_effort: 'googleEffort',
     reply_language: 'replyLanguage',
   };
   const f = fixture();
@@ -202,6 +204,7 @@ test('part3: 「重启凛祢」 follows the backend; the reminder after 保存 o
     './settings-window': { SettingsWindow: 'SettingsWindow' },
     './settings-fields': { SettingsSelect: 'SettingsSelect' },
     './models-settings-page': { ModelsSettingsPage: 'ModelsSettingsPage' },
+    './companion-settings-page': { CompanionSettingsPage: 'CompanionSettingsPage' },
     '@/context/client-files-context': { ClientFilesScope: 'ClientFilesScope', useSettingsFiles: () => files },
     './memory-settings-page': { MemorySettingsPage: 'MemorySettingsPage' }, './library-settings-page': { LibrarySettingsPage: 'LibrarySettingsPage' },
   });

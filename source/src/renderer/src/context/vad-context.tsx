@@ -17,6 +17,12 @@ import { SubtitleContext } from "./subtitle-context";
 import { AiStateContext, AiState } from "./ai-state-context";
 import { useLocalStorage } from "@/hooks/utils/use-local-storage";
 import { toaster } from "@/components/ui/toaster";
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  formatDeviceError,
+  sanitizeErrorForLog,
+} from "@/utils/friendly-error";
 
 /**
  * VAD settings configuration interface
@@ -460,11 +466,13 @@ export function VADProvider({ children }: { children: React.ReactNode }) {
           if (micDesiredOnRef.current) {
             micDesiredOnRef.current = false;
             setMicOn(false);
-            console.error("Failed to start VAD:", error);
+            console.error("Failed to start VAD:", sanitizeErrorForLog(error));
+            const { message } = formatDeviceError("mic", error, t);
             toaster.create({
-              title: `${t("error.failedStartVAD")}: ${error}`,
+              title: message,
               type: "error",
-              duration: 2000,
+              duration: ERROR_TOAST_DURATION,
+              meta: ERROR_TOAST_META,
             });
           }
         }
