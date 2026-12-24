@@ -122,7 +122,7 @@ export class MenuManager {
     const { desktopMenu: text } = copy;
     const { providers } = copy.settings.models;
     const routeLabels = language === 'zh' ? undefined : {
-      anthropic: providers.anthropic, openai: providers.openai, apinebula: providers.relay,
+      anthropic: providers.anthropic, openai: providers.openai, google: providers.google, apinebula: providers.relay,
     };
     const routeItems = routeMenuItems(routes, (route) => event.sender.send('route-selected', route), routeLabels);
     const watchLabel = language === 'zh' ? undefined : copy.watchTogether.menuItem;

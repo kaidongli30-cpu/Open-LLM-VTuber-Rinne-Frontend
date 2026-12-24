@@ -86,7 +86,6 @@ function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
           },
         },
         "node:path": path,
-        "./manual-audio-shortcut": {},
         "./window-manager": {},
         "./menu-manager": {},
         "./ui-copy": {},

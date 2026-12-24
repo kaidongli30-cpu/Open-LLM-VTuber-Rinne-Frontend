@@ -5,11 +5,11 @@ import {
   globalShortcut,
   desktopCapturer,
   screen,
+  type BrowserWindow,
 } from "electron";
 import { electronApp, optimizer } from "@electron-toolkit/utils";
 import { mkdirSync, rmSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { setupManualAudioShortcut } from "./manual-audio-shortcut";
 import { WindowManager } from "./window-manager";
 import { MenuManager } from "./menu-manager";
 import { registerRinneLegacyIpc } from "./rinne-legacy-loader";
@@ -43,6 +43,8 @@ let stopReleaseChecks = () => {};
 const bundledRuntimeLibraries = (): string => (app.isPackaged
   ? join(process.resourcesPath, "vc-runtime") : join(app.getAppPath(), "resources", "vc-runtime"));
 
+const MANUAL_AUDIO_ACCELERATOR = "F8";
+const MANUAL_AUDIO_RETRY_INTERVAL_MS = 5_000;
 const isolatedUserDataDir = process.env.RINNE_CLIENT_USER_DATA_DIR?.trim();
 if (isolatedUserDataDir) {
   if (!isAbsolute(isolatedUserDataDir)) {
@@ -140,6 +142,108 @@ function setupIPC(): void {
       ),
     };
   });
+}
+
+function setupManualAudioShortcut(window: BrowserWindow): () => void {
+  let retryTimer: ReturnType<typeof setInterval> | null = null;
+  let registrationFailureWasReported = false;
+
+  const sendManualAudioToggle = (): void => {
+    const window = windowManager.getWindow();
+    if (!window || window.isDestroyed()) return;
+    window.webContents.send("manual-audio-toggle");
+  };
+
+  const stopRetryTimer = (): void => {
+    if (!retryTimer) return;
+    clearInterval(retryTimer);
+    retryTimer = null;
+  };
+
+  const ensureGlobalRegistration = (): boolean => {
+    if (isQuitting) return false;
+
+    if (globalShortcut.isRegistered(MANUAL_AUDIO_ACCELERATOR)) {
+      stopRetryTimer();
+      return true;
+    }
+
+    const registered = globalShortcut.register(
+      MANUAL_AUDIO_ACCELERATOR,
+      sendManualAudioToggle,
+    );
+
+    if (registered) {
+      stopRetryTimer();
+      if (registrationFailureWasReported) {
+        console.info("Global F8 manual audio shortcut registered after retry");
+      }
+      return true;
+    }
+
+    if (!registrationFailureWasReported) {
+      registrationFailureWasReported = true;
+      console.warn(
+        "Unable to register global F8 manual audio shortcut; retrying while Rinne is running",
+      );
+    }
+
+    if (!retryTimer) {
+      retryTimer = setInterval(
+        ensureGlobalRegistration,
+        MANUAL_AUDIO_RETRY_INTERVAL_MS,
+      );
+      retryTimer.unref();
+    }
+
+    return false;
+  };
+
+  const handleWindowFocus = (): void => {
+    ensureGlobalRegistration();
+  };
+
+  const handleForegroundInput = (
+    event: Electron.Event,
+    input: Electron.Input,
+  ): void => {
+    const isUnmodifiedF8 =
+      input.type === "keyDown" &&
+      (input.key === MANUAL_AUDIO_ACCELERATOR ||
+        input.code === MANUAL_AUDIO_ACCELERATOR) &&
+      !input.alt &&
+      !input.control &&
+      !input.meta &&
+      !input.shift;
+
+    if (
+      !isUnmodifiedF8 ||
+      input.isAutoRepeat ||
+      globalShortcut.isRegistered(MANUAL_AUDIO_ACCELERATOR)
+    ) {
+      return;
+    }
+
+    // This fallback is active only while the global shortcut is unavailable,
+    // so one F8 press cannot arrive through both paths.
+    event.preventDefault();
+    sendManualAudioToggle();
+  };
+
+  app.on("activate", handleWindowFocus);
+  window.on("focus", handleWindowFocus);
+  window.webContents.on("before-input-event", handleForegroundInput);
+  ensureGlobalRegistration();
+
+  return () => {
+    stopRetryTimer();
+    app.off("activate", handleWindowFocus);
+    window.off("focus", handleWindowFocus);
+    if (!window.webContents.isDestroyed()) {
+      window.webContents.off("before-input-event", handleForegroundInput);
+    }
+    globalShortcut.unregister(MANUAL_AUDIO_ACCELERATOR);
+  };
 }
 
 function showExistingWindow(): void {

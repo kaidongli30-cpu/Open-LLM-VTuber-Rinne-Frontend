@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Box, Button, Grid, Input, Stack, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, Grid, Input, Stack, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { useSettingsApi } from '@/context/settings-api-context';
 import { officialRouteOptions, relayReadiness } from '@/utils/settings-api-state';
@@ -18,14 +18,16 @@ export interface ModelsSettingsPageProps {
   preparation?: ReactNode;
 }
 
-const textValue = (value: unknown): string => typeof value === 'string' ? value : '';
-const numberValue = (value: unknown): string | number => typeof value === 'number' ? value : textValue(value);
+const textValue = (value: unknown): string => (typeof value === 'string' ? value : '');
+const numberValue = (value: unknown): string | number => (typeof value === 'number' ? value : textValue(value));
 const testStatusKeys: Record<string, string> = {
   testing: 'settings.models.testResults.testing', ok: 'settings.models.testResults.ok',
   invalid_key: 'settings.models.testResults.invalid_key', unreachable: 'settings.models.testResults.unreachable',
   timeout: 'settings.models.testResults.timeout', error: 'settings.models.testResults.error',
   model_missing: 'settings.models.testResults.model_missing',
 };
+
+type KeyName = 'deepseek' | 'relay' | 'google';
 
 function ModelSwitch({ labelKey, descriptionKey, checked, disabled, onChange }: {
   labelKey: string; descriptionKey: string; checked: boolean; disabled: boolean;
@@ -59,7 +61,7 @@ function ModelSwitch({ labelKey, descriptionKey, checked, disabled, onChange }: 
 }
 
 function KeyField({ name, draftValue, summary, disabled, onChange, testStatus, onTest, testDisabled, firstRun }: {
-  name: 'deepseek' | 'relay' | 'gemini'; draftValue: unknown;
+  name: KeyName; draftValue: unknown;
   summary?: { filled: boolean; last4?: string }; disabled: boolean;
   onChange: (value: string) => void; testStatus?: string; onTest?: () => void; testDisabled?: boolean;
   firstRun?: boolean;
@@ -136,46 +138,48 @@ export function ModelsSettingsPage({ page, onNavigate, firstRun = false, control
   const { t } = useTranslation();
   const api = useSettingsApi();
   const { snapshot, phase, draft, saving, value, setField, testResults, testKey, reload } = api;
-  const [geminiExpanded, setGeminiExpanded] = useState(false);
   const disabled = phase !== 'ready' || !snapshot || saving || controlsLocked;
   const official = snapshot?.official_route_enabled === true;
   const provider = textValue(value('llm_provider'));
   const route = textValue(value('route'));
-  const hasKey = (name: 'deepseek' | 'relay' | 'gemini') => Boolean(textValue(draft[`${name}_key`]).trim()) || snapshot?.keys?.[name]?.filled === true;
+  const hasKey = (name: KeyName) => Boolean(textValue(draft[`${name}_key`]).trim()) || snapshot?.keys?.[name]?.filled === true;
   const relayUrl = textValue(value('relay_base_url'));
   const relayModel = textValue(value('relay_model'));
   const { host: relayHost, urlValid: relayUrlValid, ready: relayReady } = relayReadiness(value, hasKey('relay'));
+  // Follow loaded snapshot once ready until the user explicitly toggles the relay card.
+  const [relayOverride, setRelayOverride] = useState<boolean | null>(null);
+  const relayDefaultOpen = Boolean(snapshot)
+    && ((official ? route === 'apinebula' : provider === 'openai_compatible_llm') || Boolean(relayUrl || relayModel));
+  const relayExpanded = relayOverride ?? relayDefaultOpen;
   const routeNames: Record<string, string> = {
     anthropic: t('settings.models.providers.anthropic'), openai: t('settings.models.providers.openai'),
-    apinebula: t('settings.models.providers.relay'), deepseek_llm: t('settings.models.providers.deepseek'),
+    google: t('settings.models.providers.google'),
+    apinebula: t('settings.models.providers.relay'),
+    deepseek_llm: t('settings.models.providers.deepseek'),
     openai_compatible_llm: t('settings.models.providers.relay'),
   };
   const chat = official ? route : provider;
   const chatName = routeNames[chat] || (chat ? t('settings.models.otherProvider', { name: chat }) : t('settings.models.notConfigured'));
-  const mediaEnabled = value('media_enabled') === true;
-  const canUseMedia = hasKey('gemini');
   const description = !official && provider === 'deepseek_llm'
     ? t('settings.models.deepseekDescription') : t('settings.models.otherDescription', { name: chatName });
   const routeOptions = official
-    ? officialRouteOptions(snapshot, value, hasKey('relay'), route).map((item) => ({ value: item.value, label: t(item.labelKey), disabled: false })) : [
+    ? officialRouteOptions(snapshot, value, hasKey('relay'), route, hasKey('google')).map((item) => ({ value: item.value, label: t(item.labelKey), disabled: false })) : [
       { value: 'deepseek_llm', label: routeNames.deepseek_llm, disabled: !hasKey('deepseek') },
       { value: 'openai_compatible_llm', label: routeNames.openai_compatible_llm, disabled: !relayReady },
       ...(!['', 'deepseek_llm', 'openai_compatible_llm'].includes(provider)
         ? [{ value: provider, label: t('settings.models.otherProvider', { name: provider }), disabled: true }] : []),
     ];
-  const keyField = (name: 'deepseek' | 'relay' | 'gemini') => (
+  const keyField = (name: KeyName) => (
     <KeyField
       name={name} draftValue={draft[`${name}_key`]} summary={snapshot?.keys?.[name]} disabled={disabled} firstRun={firstRun}
       onChange={(next) => { if (!disabled) setField(`${name}_key`, next); }}
-      {...(name !== 'gemini' ? {
-        testStatus: testResults[name], onTest: () => testKey(name),
-        testDisabled: !hasKey(name) || (name === 'relay' && !relayUrlValid),
-      } : {})}
+      testStatus={testResults[name]} onTest={() => testKey(name)}
+      testDisabled={!hasKey(name) || (name === 'relay' && !relayUrlValid)}
     />
   );
   const back = (target: string) => (
     <Button
-      type="button" variant="plain" color="rinne.accent" onClick={() => onNavigate(target)}
+      type="button" variant="plain" color="rinne.accent" onClick={() => { onNavigate(target); scrollSettingsToTop(); }}
       fontFamily="inherit" fontSize="13px" p="0" h="28px" minW="0" alignSelf="start"
       _hover={{ color: 'rinne.accentHover' }}
     >{t('settings.window.back')}</Button>
@@ -223,6 +227,37 @@ export function ModelsSettingsPage({ page, onNavigate, firstRun = false, control
     );
   };
 
+  // '*' is the backend's entry for a model name it does not know.
+  const googleModels = snapshot?.models?.google;
+  const googleModel = textValue(value('google_model')).trim().replace(/^models\//, '');
+  const googleEfforts = (googleModels?.find((model) => model.id === googleModel)
+    || googleModels?.find((model) => model.id === '*'))?.efforts || [];
+  const googleEffort = textValue(value('google_effort'));
+  // Checked on leaving the field: a half-typed name must not reset the level.
+  const dropUnsupportedEffort = () => {
+    if (!disabled && googleModels && googleModel && googleEffort && !googleEfforts.includes(googleEffort)) setField('google_effort', null);
+  };
+  const googleCard = (
+    <ModelFields disabled={disabled}>
+      <SettingsCard>
+        <SettingsRow labelKey="settings.models.providers.google" descriptionKey="settings.models.googleKeyHelp">
+          <Text fontSize="13px" color="rinne.muted">{t(snapshot?.keys?.google?.filled ? 'settings.models.keyFilled' : 'settings.models.keyMissing')}</Text>
+        </SettingsRow>
+        <SettingsInput labelKey="settings.models.googleModel" value={textValue(value('google_model'))} onChange={(next) => { if (!disabled) setField('google_model', next); }} onBlur={dropUnsupportedEffort} />
+        {googleModels && (
+          <SettingsSelect
+            labelKey="settings.models.googleEffort" descriptionKey="settings.models.effortHelp"
+            value={!googleEffort || googleEfforts.includes(googleEffort) ? [googleEffort || '__default__'] : []}
+            disabled={disabled || !googleModel} placeholder={t('settings.models.chooseEffort')}
+            options={[{ label: t('settings.models.defaultEffort'), value: '__default__' }, ...googleEfforts.map((item) => ({ label: t(`settings.models.efforts.${item}`, { defaultValue: item }), value: item }))]}
+            onChange={([next]) => { if (!disabled && (next === '__default__' || googleEfforts.includes(next))) setField('google_effort', next === '__default__' ? null : next); }}
+          />
+        )}
+        {keyField('google')}
+      </SettingsCard>
+    </ModelFields>
+  );
+
   if (phase === 'legacy') {
     return (
       <Stack gap="10px" data-models-phase="legacy">
@@ -235,23 +270,7 @@ export function ModelsSettingsPage({ page, onNavigate, firstRun = false, control
   // Error details, including not_local, are shown once by ConnectedWindow.
   if (!snapshot) return null;
 
-  if (page === 'models-relay') {
-    return (
-      <Stack gap="16px" data-models-page="models-relay">
-        {back('models-chat')}
-        <Box><Text as="h3" fontSize="22px" color="rinne.ink">{t('settings.models.relayTitle')}</Text><Text mt="4px" fontSize="13px" color="rinne.muted">{t('settings.models.relayDescription')}</Text></Box>
-        <ModelFields disabled={disabled}>
-          <SettingsCard>
-            <SettingsInput labelKey="settings.models.relayUrl" descriptionKey="settings.models.relayUrlHelp" value={relayUrl} onChange={(next) => { if (!disabled) setField('relay_base_url', next); }} />
-            <SettingsInput labelKey="settings.models.relayModel" value={relayModel} onChange={(next) => { if (!disabled) setField('relay_model', next); }} />
-            {keyField('relay')}
-          </SettingsCard>
-        </ModelFields>
-      </Stack>
-    );
-  }
-
-  // MON-134 round 2: 高级 has two parts, each on its own page (models-chat, models-memory).
+  // Flat 2-level hierarchy: models-chat holds chat model selection, inline expandable relay, and official routes.
   if (page === 'models-chat') {
     return (
       <Stack gap="16px" data-models-page="models-chat">
@@ -268,26 +287,36 @@ export function ModelsSettingsPage({ page, onNavigate, firstRun = false, control
           />
           {!relayReady && <Text fontSize="13px" color="rinne.muted" pb="14px">{t('settings.models.relayIncomplete')}</Text>}
         </SettingsCard>
-        <ModelPageLink titleKey="settings.models.relayTitle" description={relayReady ? `${relayHost} · ${relayModel}` : t('settings.models.relayDescription')} onClick={() => onNavigate('models-relay')} />
-        {official ? <ModelColumns>{officialCard('anthropic')}{officialCard('openai')}</ModelColumns> : (
-          <SettingsCard><Text fontSize="13px" color="rinne.muted" py="14px">{t('settings.models.officialDisabled')}</Text></SettingsCard>
-        )}
-        <ModelFields disabled={disabled}>
-          <SettingsCard>
-            <SettingsNumber labelKey="settings.models.usdLine" descriptionKey="settings.models.usdLineHelp" placeholderKey="settings.models.noReminder" value={numberValue(value('usd_line'))} onChange={(next) => { if (!disabled) setField('usd_line', next); }} min={0} max={100000} step={0.1} />
-          </SettingsCard>
-        </ModelFields>
         <SettingsCard>
-          <ModelSwitch labelKey="settings.models.media" descriptionKey={canUseMedia ? 'settings.models.mediaHelp' : 'settings.models.mediaNeedsKey'} checked={mediaEnabled && canUseMedia} disabled={disabled || !canUseMedia} onChange={(next) => { if (!next || canUseMedia) setField('media_enabled', next); }} />
-          <Button type="button" variant="plain" fontFamily="inherit" color="rinne.accent" px="0" mb="8px" h="36px" aria-expanded={geminiExpanded || mediaEnabled} onClick={() => setGeminiExpanded((open) => !open)} _hover={{ color: 'rinne.accentHover' }}>{t('settings.models.geminiSettings')}</Button>
-          {(geminiExpanded || mediaEnabled) && (
-            <ModelFields disabled={disabled}>
-              {keyField('gemini')}
-              <SettingsInput labelKey="settings.models.geminiUrl" value={textValue(value('gemini_base_url'))} onChange={(next) => { if (!disabled) setField('gemini_base_url', next); }} />
-              <SettingsInput labelKey="settings.models.geminiModel" value={textValue(value('gemini_model'))} onChange={(next) => { if (!disabled) setField('gemini_model', next); }} />
-            </ModelFields>
+          <Flex align="center" gap="16px" py="14px">
+            <Box flex="1" minW="0">
+              <Text fontSize="15px" lineHeight="1.5" color="rinne.ink">{t('settings.models.relayTitle')}</Text>
+              <Text fontSize="13px" lineHeight="1.6" color="rinne.muted" mt="3px" overflowWrap="anywhere">
+                {relayReady ? `${relayHost} · ${relayModel}` : t('settings.models.relayDescription')}
+              </Text>
+            </Box>
+            <Button
+              type="button" variant="plain" fontFamily="inherit" color="rinne.accent" px="12px" h="36px" flexShrink={0}
+              borderRadius="rinne.control" bg="rinne.panel" _hover={{ bg: 'rinne.blush', color: 'rinne.accentHover' }}
+              aria-expanded={relayExpanded} data-models-relay-toggle="true"
+              onClick={() => setRelayOverride(!relayExpanded)}
+            >
+              {t(relayExpanded ? 'settings.general.collapseSection' : 'settings.general.expandSection')}
+            </Button>
+          </Flex>
+          {relayExpanded && (
+            <Box borderTop="1px solid" borderColor="rinne.line" data-models-relay-fields="true">
+              <ModelFields disabled={disabled}>
+                <SettingsInput labelKey="settings.models.relayUrl" descriptionKey="settings.models.relayUrlHelp" value={relayUrl} onChange={(next) => { if (!disabled) setField('relay_base_url', next); }} />
+                <SettingsInput labelKey="settings.models.relayModel" value={relayModel} onChange={(next) => { if (!disabled) setField('relay_model', next); }} />
+                {keyField('relay')}
+              </ModelFields>
+            </Box>
           )}
         </SettingsCard>
+        {official ? <ModelColumns>{officialCard('anthropic')}{officialCard('openai')}{googleCard}</ModelColumns> : (
+          <SettingsCard><Text fontSize="13px" color="rinne.muted" py="14px">{t('settings.models.officialDisabled')}</Text></SettingsCard>
+        )}
       </Stack>
     );
   }
@@ -312,10 +341,14 @@ export function ModelsSettingsPage({ page, onNavigate, firstRun = false, control
           <ModelSwitch labelKey="settings.models.search" descriptionKey={snapshot.use_mcpp ? 'settings.models.searchHelp' : 'settings.models.toolsDisabled'} checked={value('search_enabled') === true} disabled={disabled || firstRun || !snapshot.use_mcpp} onChange={(next) => setField('search_enabled', next)} />
         </SettingsCard>
         <ModelFields disabled={disabled || firstRun}>
-          <SettingsCard><SettingsNumber labelKey="settings.models.cnyLine" descriptionKey="settings.models.cnyLineHelp" placeholderKey="settings.models.noReminder" value={numberValue(value('cny_line'))} onChange={(next) => { if (!disabled && !firstRun) setField('cny_line', next); }} min={0} max={100000} step={0.1} /></SettingsCard>
+          <SettingsCard>
+            <SettingsNumber labelKey="settings.models.cnyLine" descriptionKey="settings.models.cnyLineHelp" placeholderKey="settings.models.noReminder" value={numberValue(value('cny_line'))} onChange={(next) => { if (!disabled && !firstRun) setField('cny_line', next); }} min={0} max={100000} step={0.1} />
+            {!firstRun && official && (
+              <SettingsNumber labelKey="settings.models.usdLine" descriptionKey="settings.models.usdLineHelp" placeholderKey="settings.models.noReminder" value={numberValue(value('usd_line'))} onChange={(next) => { if (!disabled) setField('usd_line', next); }} min={0} max={100000} step={0.1} />
+            )}
+          </SettingsCard>
         </ModelFields>
       </ModelColumns>
-      {/* 2026-11-11: 高级 shows its two parts right here; each one opens its own page. */}
       <Box as="section" aria-labelledby="settings-models-advanced-title" data-models-advanced="true" pt="4px">
         <Text as="h4" id="settings-models-advanced-title" fontSize="17px" color="rinne.ink">{t('settings.models.advancedTitle')}</Text>
         {firstRun && <Text fontSize="13px" color="rinne.muted" mt="4px">{t('firstRun.locked')}</Text>}

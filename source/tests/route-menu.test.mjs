@@ -256,3 +256,21 @@ test('settings-window and menu saves wait for their own acknowledgements', async
   assert.equal(f.errors(), 1);
   client.dispose();
 });
+
+test('Google is offered only with both its key and a model, and the menu takes four routes', async () => {
+  const keys = { anthropic: { filled: true }, openai: { filled: true }, relay: { filled: true } };
+  const values = { relay_base_url: 'https://relay.example/v1', relay_model: 'fixture-model' };
+  for (const [google, model] of [[false, 'fixture-google'], [true, ''], [true, '  ']]) {
+    const items = await open(fixture(), snapshot({ keys: { ...keys, google: { filled: google } }, values: { ...values, google_model: model } }));
+    assert.equal(items.some((item) => item.value === 'google'), false);
+  }
+  const f = fixture();
+  const items = await open(f, snapshot({ keys: { ...keys, google: { filled: true, last4: '1234' } }, values: { ...values, google_model: 'fixture-google' } }));
+  assert.deepEqual(plain(items.map((item) => item.value)), ['anthropic', 'openai', 'google', 'apinebula']);
+  assert.equal(items[2].label, 'Google 官方');
+  assert.equal(main.routeMenuItems(items, () => {}).length, 4);
+  const pending = f.controller.select('google');
+  assert.deepEqual(plain(f.sent.at(-1)), { type: 'settings-save', revision: 'fixture-revision', changes: { route: 'google' } });
+  f.receive({ type: 'settings-saved', route: 'google' });
+  await pending;
+});

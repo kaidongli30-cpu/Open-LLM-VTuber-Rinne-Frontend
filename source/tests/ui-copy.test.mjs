@@ -24,7 +24,8 @@ const chineseTerms = /来源|事件類型|中轉站|繁體|請選擇|遊戲原�
 // For mixed Japanese copy, check for simplified glyphs and recognizable Chinese phrases.
 // Shared kanji in a natural Japanese sentence still require language review.
 const japaneseWithoutKana = new Set([
-  'Anthropic 公式', 'Bocha 検索', 'Gemini 設定', 'OpenAI 公式', 'Python 環境', 'QQ受信箱',
+  '確認中…',
+  'Anthropic 公式', 'Bocha 検索', 'Gemini 設定', 'Google 公式', 'OpenAI 公式', 'Python 環境', 'QQ受信箱',
   '{{count}} 分', '{{count}} 文字', '{{label}} {{calls}} 回', '{{month}}月{{day}}日',
   '{{month}}月{{day}}日（{{weekday}}）', '{{size}} · 「{{folder}}」内', '{{time}} 更新',
   '{{title}} {{line}} 行目', '{{total}} 件中 {{index}} 件目', '一般 · 詳細設定',

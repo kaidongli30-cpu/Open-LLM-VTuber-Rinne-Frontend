@@ -12,12 +12,14 @@ import { SettingsWindow, type SettingsSave } from './settings-window';
 import type { SettingsPage } from './settings-pages';
 import { SettingsSelect } from './settings-fields';
 import { ModelsSettingsPage } from './models-settings-page';
+import { CompanionSettingsPage } from './companion-settings-page';
 import { MemorySettingsPage } from './memory-settings-page';
 import { LibrarySettingsPage } from './library-settings-page';
 
 const fieldLabelKeys: Record<string, string> = {
   deepseek_key: 'settings.models.deepseekKey', relay_key: 'settings.models.relayKey',
-  gemini_key: 'settings.models.geminiKey', llm_provider: 'settings.models.chatModel',
+  gemini_key: 'settings.models.geminiKey', google_key: 'settings.models.googleKey',
+  google_model: 'settings.models.googleModel', google_effort: 'settings.models.googleEffort', llm_provider: 'settings.models.chatModel',
   route: 'settings.models.chatModel', search_enabled: 'settings.models.search',
   cny_line: 'settings.models.cnyLine', usd_line: 'settings.models.usdLine',
   relay_base_url: 'settings.models.relayUrl', relay_model: 'settings.models.relayModel',
@@ -99,6 +101,7 @@ function ConnectedBody({ onClose, request }: { onClose: () => void; request?: Se
       return true;
     }}
     renderModels={(page, onNavigate) => <ModelsSettingsPage page={page} onNavigate={onNavigate} />}
+    renderCompanion={() => <CompanionSettingsPage />}
     renderMemory={(active, onNavigate) => <ClientFilesScope files={files}><MemorySettingsPage active={active} onNavigate={onNavigate} /></ClientFilesScope>}
     renderLibrary={(active) => <ClientFilesScope files={files}><LibrarySettingsPage active={active} /></ClientFilesScope>} />;
 }

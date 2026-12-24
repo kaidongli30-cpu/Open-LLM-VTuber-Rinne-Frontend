@@ -7,8 +7,16 @@ import {
   useRef,
   useState,
 } from "react";
+import i18next from "i18next";
 import { defaultBaseUrl } from "./websocket-context";
 import { toaster } from "@/components/ui/toaster";
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  UploadError,
+  formatUploadError,
+  sanitizeErrorForLog,
+} from "@/utils/friendly-error";
 
 export interface AttachmentRef {
   file_id: string;
@@ -67,7 +75,12 @@ function readFileAsDataUrl(file: File): Promise<string> {
       () => {
         if (typeof reader.result === "string") resolve(reader.result);
         else
-          reject(new Error(`Failed to read ${file.name} from the clipboard`));
+          reject(
+            new UploadError(`Failed to read ${file.name} from the clipboard`, {
+              kind: "clipboard_read",
+              filename: file.name,
+            }),
+          );
       },
       { once: true },
     );
@@ -75,8 +88,14 @@ function readFileAsDataUrl(file: File): Promise<string> {
       "error",
       () => {
         reject(
-          reader.error ??
-            new Error(`Failed to read ${file.name} from the clipboard`),
+          new UploadError(
+            reader.error?.message ||
+              `Failed to read ${file.name} from the clipboard`,
+            {
+              kind: "clipboard_read",
+              filename: file.name,
+            },
+          ),
         );
       },
       { once: true },
@@ -89,8 +108,12 @@ function normalizeClipboardImageFile(file: File, index: number): File {
   const mimeType = file.type.toLowerCase();
   const extension = CLIPBOARD_IMAGE_EXTENSIONS[mimeType];
   if (!extension) {
-    throw new Error(
+    throw new UploadError(
       `Unsupported clipboard image format: ${file.type || "unknown"}`,
+      {
+        kind: "clipboard_format",
+        filename: file.name,
+      },
     );
   }
 
@@ -114,7 +137,7 @@ function getBaseUrl() {
       : defaultBaseUrl;
     return typeof parsedBaseUrl === "string" ? parsedBaseUrl : defaultBaseUrl;
   } catch (error) {
-    console.error("Error reading baseUrl from localStorage:", error);
+    console.error("Error reading baseUrl from localStorage:", sanitizeErrorForLog(error));
     return defaultBaseUrl;
   }
 }
@@ -161,7 +184,7 @@ export function AttachmentProvider({
       setLibraryFolders(folders);
       return folders;
     } catch (error) {
-      console.warn("Unable to load library folders:", error);
+      console.warn("Unable to load library folders:", sanitizeErrorForLog(error));
       return libraryFoldersRef.current;
     }
   }, []);
@@ -173,6 +196,7 @@ export function AttachmentProvider({
   const uploadFiles = useCallback(
     async (files: FileList | File[], subdir = DEFAULT_LIBRARY_SUBDIR) => {
       const uploaded: AttachmentRef[] = [];
+      const failures: UploadError[] = [];
       const normalizedSubdir = subdir.trim() || DEFAULT_LIBRARY_SUBDIR;
       for (const file of Array.from(files)) {
         const formData = new FormData();
@@ -185,28 +209,62 @@ export function AttachmentProvider({
           formData.append("video_mode", videoUploadMode);
         }
         const baseUrl = getBaseUrl();
-        const response = await fetch(
-          `${baseUrl.replace(/\/$/, "")}/library/upload`,
-          {
-            method: "POST",
-            body: formData,
-          },
-        );
+        let response: Response;
+        try {
+          response = await fetch(
+            `${baseUrl.replace(/\/$/, "")}/library/upload`,
+            {
+              method: "POST",
+              body: formData,
+            },
+          );
+        } catch (error) {
+          failures.push(
+            new UploadError(sanitizeErrorForLog(error), {
+              kind: "network",
+              filename: file.name,
+            }),
+          );
+          continue;
+        }
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || !payload.file) {
-          throw new Error(payload.error || `Failed to upload ${file.name}`);
+          const serverMessage =
+            typeof payload.error === "string" ? payload.error : undefined;
+          failures.push(
+            new UploadError(serverMessage || `Failed to upload ${file.name}`, {
+              kind: "server",
+              status: response.status,
+              serverMessage,
+              filename: file.name,
+            }),
+          );
+          continue;
         }
         uploaded.push(payload.file as AttachmentRef);
       }
-      setAttachments((previous) => {
-        const next = [...previous];
-        for (const item of uploaded) {
-          if (!next.some((existing) => existing.file_id === item.file_id))
-            next.push(item);
-        }
-        return next;
-      });
-      void refreshLibraryFolders();
+      if (uploaded.length > 0) {
+        setAttachments((previous) => {
+          const next = [...previous];
+          for (const item of uploaded) {
+            if (!next.some((existing) => existing.file_id === item.file_id))
+              next.push(item);
+          }
+          return next;
+        });
+        void refreshLibraryFolders();
+      }
+      if (failures.length > 0) {
+        const first = failures[0];
+        const summary = new UploadError(first.message, {
+          ...first.details,
+          uploadedCount: uploaded.length,
+          failedCount: failures.length,
+        });
+        (summary as UploadError & { uploaded?: AttachmentRef[] }).uploaded =
+          uploaded;
+        throw summary;
+      }
       return uploaded;
     },
     [refreshLibraryFolders, videoUploadMode],
@@ -215,6 +273,8 @@ export function AttachmentProvider({
   const addClipboardImages = useCallback(
     async (files: File[]) => {
       const added: ClipboardImageRef[] = [];
+      let firstError: unknown = null;
+      let failedCount = 0;
       for (const [index, originalFile] of files.entries()) {
         if (!originalFile.type.toLowerCase().startsWith("image/")) continue;
         try {
@@ -233,27 +293,60 @@ export function AttachmentProvider({
             mime_type: file.type || attachment.mime_type,
           });
         } catch (error) {
-          toaster.create({
-            title:
-              error instanceof Error
-                ? error.message
-                : "Clipboard image upload failed",
-            type: "error",
-            duration: 3000,
-          });
+          console.error(
+            "Clipboard image upload failed:",
+            sanitizeErrorForLog(error),
+          );
+          if (!firstError) firstError = error;
+          failedCount += 1;
         }
       }
-      setClipboardImages((previous) => {
-        const next = [...previous];
-        for (const item of added) {
-          const existingIndex = next.findIndex(
-            (existing) => existing.file_id === item.file_id,
-          );
-          if (existingIndex >= 0) next[existingIndex] = item;
-          else next.push(item);
+      if (added.length > 0) {
+        setClipboardImages((previous) => {
+          const next = [...previous];
+          for (const item of added) {
+            const existingIndex = next.findIndex(
+              (existing) => existing.file_id === item.file_id,
+            );
+            if (existingIndex >= 0) next[existingIndex] = item;
+            else next.push(item);
+          }
+          return next;
+        });
+      }
+      if (failedCount > 0) {
+        let displayError: unknown = firstError;
+        if (added.length > 0) {
+          if (firstError instanceof UploadError) {
+            displayError = new UploadError(firstError.message, {
+              ...firstError.details,
+              uploadedCount: added.length,
+              failedCount,
+            });
+          } else {
+            const msg =
+              firstError &&
+              typeof firstError === "object" &&
+              "message" in firstError &&
+              typeof (firstError as { message?: unknown }).message === "string"
+                ? (firstError as { message: string }).message
+                : String(firstError ?? "Clipboard image upload failed");
+            displayError = new UploadError(msg, {
+              kind: "unknown",
+              uploadedCount: added.length,
+              failedCount,
+            });
+          }
         }
-        return next;
-      });
+        toaster.create({
+          title: formatUploadError(displayError, i18next.t.bind(i18next), {
+            clipboard: true,
+          }),
+          type: "error",
+          duration: ERROR_TOAST_DURATION,
+          meta: ERROR_TOAST_META,
+        });
+      }
       return added;
     },
     [uploadFiles],
@@ -335,11 +428,15 @@ export async function uploadWithNotice(
   try {
     return await uploadFiles(files, subdir);
   } catch (error) {
+    console.error("File upload failed:", sanitizeErrorForLog(error));
     toaster.create({
-      title: error instanceof Error ? error.message : "File upload failed",
+      title: formatUploadError(error, i18next.t.bind(i18next)),
       type: "error",
-      duration: 3000,
+      duration: ERROR_TOAST_DURATION,
+      meta: ERROR_TOAST_META,
     });
-    return [];
+    const partial = (error as UploadError & { uploaded?: AttachmentRef[] })
+      ?.uploaded;
+    return Array.isArray(partial) ? partial : [];
   }
 }

@@ -7,6 +7,11 @@ import { useScreenCaptureContext } from "@/context/screen-capture-context";
 import { useAttachments } from "@/context/attachment-context";
 import { toaster } from "@/components/ui/toaster";
 import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  sanitizeErrorForLog,
+} from "@/utils/friendly-error";
+import {
   IMAGE_COMPRESSION_QUALITY_KEY,
   DEFAULT_IMAGE_COMPRESSION_QUALITY,
   IMAGE_MAX_WIDTH_KEY,
@@ -107,11 +112,15 @@ export function useMediaCapture() {
         const quality = getCompressionQuality();
         return canvas.toDataURL("image/jpeg", quality);
       } catch (error) {
-        console.error(`Error capturing ${source} frame:`, error);
+        console.error(`Error capturing ${source} frame:`, sanitizeErrorForLog(error));
+        const sourceLabel = t(
+          source === "camera" ? "error.captureSourceCamera" : "error.captureSourceScreen",
+        );
         toaster.create({
-          title: `${t("error.failedCapture", { source: source })}: ${error}`,
+          title: t("error.failedCapture", { source: sourceLabel }),
           type: "error",
-          duration: 2000,
+          duration: ERROR_TOAST_DURATION,
+          meta: ERROR_TOAST_META,
         });
         return null;
       }

@@ -8,6 +8,12 @@ import { useAiState } from '@/context/ai-state-context';
 import { audioTaskQueue } from '@/utils/task-queue';
 import { getLastSelectedRinneEmotion } from '@/services/rinne-legacy-renderer-bridge';
 import { outfitReady } from '@/utils/outfit-ready';
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  formatOutfitError,
+  sanitizeErrorForLog,
+} from '@/utils/friendly-error';
 
 export interface RinneOutfitProfile {
   ready?: boolean;
@@ -114,10 +120,14 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
       if (!message.success) {
         activeRequestRef.current = null;
         setIsSwitching(false);
+        if (message.error) {
+          console.error('Outfit switch failed');
+        }
         toaster.create({
-          title: message.error || i18next.t('outfit.toastFailed'),
+          title: formatOutfitError(message.error, i18next.t('outfit.toastFailed')),
           type: 'error',
-          duration: 3500,
+          duration: ERROR_TOAST_DURATION,
+          meta: ERROR_TOAST_META,
         });
         return;
       }
@@ -141,11 +151,16 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
           });
         }
       } catch (error) {
+        console.error('Outfit renderer refresh failed:', sanitizeErrorForLog(error));
+        const reason = error instanceof Error && error.message === i18next.t('outfit.toastAssetCheckFailed')
+          ? error.message
+          : i18next.t('outfit.toastAssetCheckFailed');
         if (!request.rollback && request.previousProfileId) {
           toaster.create({
-            title: i18next.t('outfit.toastLoadFailedRestoring', { error: String(error) }),
+            title: i18next.t('outfit.toastLoadFailedRestoring', { error: reason }),
             type: 'error',
-            duration: 4000,
+            duration: ERROR_TOAST_DURATION,
+            meta: ERROR_TOAST_META,
           });
           activeRequestRef.current = {
             targetProfileId: request.previousProfileId,
@@ -160,9 +175,10 @@ export function RinneOutfitProvider({ children }: { children: React.ReactNode })
           activeRequestRef.current = null;
           setIsSwitching(false);
           toaster.create({
-            title: i18next.t('outfit.toastRestoreFailed', { error: String(error) }),
+            title: i18next.t('outfit.toastRestoreFailed', { error: reason }),
             type: 'error',
-            duration: 4000,
+            duration: ERROR_TOAST_DURATION,
+            meta: ERROR_TOAST_META,
           });
         }
       }

@@ -9,6 +9,12 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toaster } from '@/components/ui/toaster';
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  formatDeviceError,
+  sanitizeErrorForLog,
+} from '@/utils/friendly-error';
 
 /**
  * Camera configuration interface
@@ -93,11 +99,13 @@ export function CameraProvider({ children }: { children: ReactNode }) {
       }
       setIsStreaming(true);
     } catch (err) {
-      console.error('Failed to start camera:', err);
+      console.error('Failed to start camera:', sanitizeErrorForLog(err));
+      const { message } = formatDeviceError('camera', err, t);
       toaster.create({
-        title: `${t('error.failedStartCamera')}: ${err}`,
+        title: message,
         type: 'error',
-        duration: 2000,
+        duration: ERROR_TOAST_DURATION,
+        meta: ERROR_TOAST_META,
       });
       throw err;
     }
@@ -135,11 +143,13 @@ export function CameraProvider({ children }: { children: ReactNode }) {
       backgroundStreamRef.current = stream;
       setIsBackgroundStreaming(true);
     } catch (err) {
-      console.error('Failed to start background camera:', err);
+      console.error('Failed to start background camera:', sanitizeErrorForLog(err));
+      const { message } = formatDeviceError('backgroundCamera', err, t);
       toaster.create({
-        title: `${t('error.failedStartBackgroundCamera')}: ${err}`,
+        title: message,
         type: 'error',
-        duration: 2000,
+        duration: ERROR_TOAST_DURATION,
+        meta: ERROR_TOAST_META,
       });
       throw err;
     }

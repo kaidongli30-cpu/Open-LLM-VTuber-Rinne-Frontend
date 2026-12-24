@@ -23,7 +23,7 @@ const tick = async () => { for (let i = 0; i < 4; i += 1) await Promise.resolve(
 function fixture({ watchBridge = true } = {}) {
   let status = 'OPEN', requestMenu, selectWatch, errors = 0, nextTimer = 0, routeRequests = 0;
   const messages = new Set(), states = new Set(), timers = new Map(), sent = [], menus = [];
-  const transport = { getCurrentState: () => status, sendMessage: (m) => sent.push(m),
+  const transport = { getCurrentState: () => status, sendMessage: (m) => { sent.push(m); return true; },
     onMessage: (callback) => { messages.add(callback); return { unsubscribe: () => messages.delete(callback) }; },
     onStateChange: (callback) => { states.add(callback); callback(status); return { unsubscribe: () => states.delete(callback) }; } };
   const bridge = { onContextMenuRequested: (callback) => { requestMenu = callback; return () => { requestMenu = undefined; }; },
@@ -56,6 +56,20 @@ async function open(f, reply = { type: 'watch-together-state', enabled: true, wa
   await tick();
   return f.menus.at(-1);
 }
+
+test('failed connection check cancels the tick without a second switch dialog', async () => {
+  const f = fixture();
+  await open(f);
+  f.select(true);
+  assert.equal(f.sent.at(-1).watching, true);
+  f.receive({ type: 'watch-together-notice', phase: 'start', status: 'invalid_key' });
+  await tick();
+  assert.equal(f.errors(), 0);
+  assert.equal(f.timers.size, 0);
+  const menu = await open(f);
+  assert.equal(menu[1].watching, false);
+  f.controller.dispose();
+});
 
 test('main shows a tick only for a well-formed state and sends the opposite on click', () => {
   const selected = [];
@@ -141,7 +155,7 @@ test('the menu waits for the tick the backend reports', async () => {
   const f = fixture();
   f.requestMenu();
   assert.equal(f.routeRequests(), 1);
-  assert.deepEqual(plain(f.sent), [{ type: 'watch-together-read' }]);
+  assert.deepEqual(plain(f.sent), [{ type: 'watch-together-read', notice_v2: true }]);
   assert.equal([...f.timers.values()][0].delay, 800);
   f.routeBridge.showContextMenuWithRoutes(routes); await tick();
   assert.equal(f.menus.length, 0, 'not shown before the answer');
@@ -191,8 +205,8 @@ test('ticking sets the state and reports a failure once', async () => {
   const f = fixture();
   await open(f);
   f.select(true);
-  assert.deepEqual(plain(f.sent.at(-1)), { type: 'watch-together-set', watching: true });
-  assert.equal([...f.timers.values()][0].delay, 5000);
+  assert.deepEqual(plain(f.sent.at(-1)), { type: 'watch-together-set', watching: true, notice_v2: true });
+  assert.equal([...f.timers.values()][0].delay, 12000);
   // A late answer to an older read does not count as the answer to the set.
   f.receive({ type: 'watch-together-state', enabled: true, watching: false }); await tick();
   assert.equal(f.timers.size, 1);

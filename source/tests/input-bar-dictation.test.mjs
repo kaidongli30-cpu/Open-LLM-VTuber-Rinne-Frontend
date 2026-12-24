@@ -112,6 +112,12 @@ function fixture(
       },
     },
     "@/components/ui/toaster": { toaster: { create() {} } },
+    "@/utils/friendly-error": {
+      ERROR_TOAST_DURATION: 6000,
+      ERROR_TOAST_META: { closable: true },
+      formatDeviceError: (_kind, _error, t) => ({ message: t("error.failedStartVAD") }),
+      sanitizeErrorForLog: (e) => String(e ?? ""),
+    },
   };
   const exports = {};
   vm.runInNewContext(providerCode, {

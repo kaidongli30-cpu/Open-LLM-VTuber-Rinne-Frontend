@@ -96,10 +96,21 @@ test('pages: every category and advanced page stays mounted when another page is
   const jsx = (type, props) => ({ type, props });
   const noop = () => {};
   const general = { settings: { language: ['zh'], useCameraBackground: false, selectedBgUrl: [], customBgUrl: '', wsUrl: '', baseUrl: '', imageCompressionQuality: 0.8, imageMaxWidth: 0, selectedCharacterPreset: [] }, handleSettingChange: noop, setShowSubtitle: noop, handleCameraToggle: noop, handleCharacterPresetChange: noop, showSubtitle: true };
-  const { SettingsPages } = compile(base + 'settings-pages.tsx', {
-    react: { useEffect: noop },
+  let theme = 'light';
+  const themeHistory = [];
+  const callbacks = state.createSettingsCallbacks();
+  let connectionOpen = false;
+  const compilePages = () => compile(base + 'settings-pages.tsx', {
+    react: {
+      useEffect: (fn) => { fn(); },
+      useRef: (initial) => ({ current: initial }),
+      useState: (initial) => [typeof initial === 'boolean' ? connectionOpen : initial, (next) => {
+        connectionOpen = typeof next === 'function' ? next(connectionOpen) : next;
+      }],
+    },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    '@chakra-ui/react': Object.fromEntries(['Box','Button','Grid','Link','Stack','Text'].map((n) => [n,n])),
+    '@chakra-ui/react': Object.fromEntries(['Box','Button','Flex','Grid','Link','Stack','Text'].map((n) => [n,n])),
+    'next-themes': { useTheme: () => ({ theme, setTheme: (next) => { theme = next; themeHistory.push(next); } }) },
     'react-i18next': { useTranslation: () => ({ t: (key) => key, i18n: { language: 'zh' } }) },
     '@/context/bgurl-context': { useBgUrl: () => ({ backgroundFiles: [] }) },
     '@/context/character-config-context': { useConfig: () => ({ configFiles: [], confName: '', setConfName: noop }) },
@@ -113,8 +124,10 @@ test('pages: every category and advanced page stays mounted when another page is
     './settings-fields': Object.fromEntries(['SettingsAdvancedLink','SettingsCard','SettingsInput','SettingsNumber','SettingsRow','SettingsSelect','SettingsSwitch'].map((n) => [n,n])),
     './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
     './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
-  });
-  const pages = ['general','general-advanced','appearance','sound','sound-advanced','models','memory','library','about'];
+    './settings-window-state': { scrollSettingsToTop: noop },
+  }, { window: {} }).SettingsPages;
+  const SettingsPages = compilePages();
+  const pages = ['general','general-advanced','appearance','models','companion','memory','library','about'];
   for (const activePage of pages) {
     const tree = SettingsPages({ activePage, onNavigate: noop, onSave: () => noop, onCancel: () => noop });
     const mountedPages = Array.from(tree.props.children).filter(Boolean);
@@ -123,8 +136,194 @@ test('pages: every category and advanced page stays mounted when another page is
     assert.equal(sections.filter((n) => !n.props.hidden).length, 1);
     assert.equal(sections.find((n) => !n.props.hidden).props['data-settings-page'], activePage);
   }
-  const support = SettingsPages({ activePage: 'support', onNavigate: noop, onSave: () => noop, onCancel: () => noop });
-  assert.equal(support.props.children.at(-1).type, 'SupportDeveloperPage');
+  const walk = (n, out = []) => {
+    if (!n || typeof n !== 'object') return out;
+    if (Array.isArray(n)) { n.forEach((c) => walk(c, out)); return out; }
+    out.push(n);
+    if (typeof n.type === 'function') walk(n.type(n.props), out);
+    else walk(n.props?.children, out);
+    return out;
+  };
+  // Opening support maps into the merged About & Support page and renders SupportDeveloperPage.
+  const supportNodes = walk(SettingsPages({ activePage: 'support', onNavigate: noop, onSave: () => noop, onCancel: () => noop }));
+  const visibleSections = supportNodes.filter((n) => n.props?.['data-settings-page'] && n.props.hidden === false);
+  assert.equal(visibleSections[0].props['data-settings-page'], 'about');
+  assert.ok(supportNodes.some((n) => n.type === 'SupportDeveloperPage'));
+
+  // Connection and image fields start collapsed in general-advanced and expand independently of developer mode.
+  const collapsedNodes = walk(SettingsPages({ activePage: 'general-advanced', onNavigate: noop, onSave: () => noop, onCancel: () => noop }));
+  assert.equal(collapsedNodes.some((n) => n.props?.['data-general-connection-fields']), false);
+  const toggleBtn = collapsedNodes.find((n) => n.props?.['data-general-connection-toggle']);
+  assert.ok(toggleBtn);
+  toggleBtn.props.onClick();
+  const expandedNodes = walk(SettingsPages({ activePage: 'general-advanced', onNavigate: noop, onSave: () => noop, onCancel: () => noop }));
+  assert.equal(expandedNodes.some((n) => n.props?.['data-general-connection-fields']), true);
+  assert.ok(expandedNodes.some((n) => n.props?.labelKey === 'settings.general.wsUrl'));
+  assert.ok(expandedNodes.some((n) => n.props?.labelKey === 'settings.general.imageCompressionQuality'));
+
+  // Theme select: disabled when theme is not ready, follows external changes until edited,
+  // restores the pre-edit theme on Cancel, and commits on Save.
+  const refs = [];
+  let refCursor = 0;
+  let themeCallbacks = state.createSettingsCallbacks();
+  let registered = false;
+  const statefulPages = compile(base + 'settings-pages.tsx', {
+    react: {
+      useEffect: (fn) => { if (!registered) { fn(); } },
+      useRef: (initial) => (refs[refCursor++] ??= { current: initial }),
+      useState: (initial) => [initial, noop],
+    },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    '@chakra-ui/react': Object.fromEntries(['Box','Button','Flex','Grid','Link','Stack','Text'].map((n) => [n,n])),
+    'next-themes': { useTheme: () => ({ theme, setTheme: (next) => { theme = next; themeHistory.push(next); } }) },
+    'react-i18next': { useTranslation: () => ({ t: (key) => key, i18n: { language: 'zh' } }) },
+    '@/context/bgurl-context': { useBgUrl: () => ({ backgroundFiles: [] }) },
+    '@/context/character-config-context': { useConfig: () => ({ configFiles: [], confName: '', setConfName: noop }) },
+    '@/context/websocket-context': { useWebSocket: () => ({ wsUrl: '', baseUrl: '', setWsUrl: noop, setBaseUrl: noop }) },
+    '@/utils/outfit-label': compile('src/renderer/src/utils/outfit-label.ts'),
+    '@/utils/outfit-ready': compile('src/renderer/src/utils/outfit-ready.ts'), '@/context/rinne-outfit-context': { useRinneOutfits: () => ({ profiles: [], available: false }) },
+    '@/hooks/sidebar/setting/use-general-settings': { useGeneralSettings: () => general },
+    '@/hooks/sidebar/setting/use-agent-settings': { useAgentSettings: () => ({ settings: { allowProactiveSpeak: true, idleSecondsToSpeak: 30, allowButtonTrigger: true }, handleAllowProactiveSpeakChange: noop, handleIdleSecondsChange: noop, handleAllowButtonTriggerChange: noop }) },
+    '@/hooks/sidebar/setting/use-live2d-settings': { useLive2dSettings: () => ({ modelInfo: {}, handleInputChange: noop, handleSave: () => themeHistory.push('live2d-save'), handleCancel: () => themeHistory.push('live2d-cancel') }) },
+    '@/hooks/sidebar/setting/use-asr-settings': { useASRSettings: () => ({ localSettings: {positiveSpeechThreshold: 50,negativeSpeechThreshold: 35,redemptionFrames: 8}, handleInputChange: noop, handleSave: () => themeHistory.push('asr-save'), handleCancel: () => themeHistory.push('asr-cancel') }) },
+    './settings-fields': Object.fromEntries(['SettingsAdvancedLink','SettingsCard','SettingsInput','SettingsNumber','SettingsRow','SettingsSelect','SettingsSwitch'].map((n) => [n,n])),
+    './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
+    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
+    './settings-window-state': { scrollSettingsToTop: noop },
+  }, { window: {} }).SettingsPages;
+  const renderStateful = () => {
+    refCursor = 0;
+    const out = walk(statefulPages({ activePage: 'general', onNavigate: noop, onSave: themeCallbacks.onSave, onCancel: themeCallbacks.onCancel }));
+    registered = true;
+    return out;
+  };
+  // 1) Unready theme disables the selector and never assumes system.
+  theme = undefined;
+  let nodes = renderStateful();
+  let themeSelect = nodes.find((n) => n.type === 'SettingsSelect' && n.props?.labelKey === 'common.theme');
+  assert.equal(themeSelect.props.disabled, true);
+  assert.deepEqual(Array.from(themeSelect.props.value), []);
+  themeSelect.props.onChange(['dark']);
+  assert.equal(theme, undefined);
+
+  // 2) External switch from light -> dark while window is open is preserved on Cancel if unedited here.
+  theme = 'light';
+  renderStateful();
+  theme = 'dark';
+  renderStateful();
+  themeCallbacks.cancel();
+  assert.equal(theme, 'dark');
+
+  // 3) Previewing system after external switch to dark restores dark (not old light) on Cancel.
+  nodes = renderStateful();
+  themeSelect = nodes.find((n) => n.type === 'SettingsSelect' && n.props?.labelKey === 'common.theme');
+  assert.equal(themeSelect.props.disabled, false);
+  assert.deepEqual(Array.from(themeSelect.props.value), ['dark']);
+  themeSelect.props.onChange(['system']);
+  assert.equal(theme, 'system');
+  renderStateful();
+  themeCallbacks.cancel();
+  assert.equal(theme, 'dark');
+  assert.ok(themeHistory.includes('live2d-cancel'));
+  assert.ok(themeHistory.includes('asr-cancel'));
+
+  // 4) Saving commits the new theme and invokes cross-page save hooks; a later cancel does not revert.
+  nodes = renderStateful();
+  nodes.find((n) => n.type === 'SettingsSelect' && n.props?.labelKey === 'common.theme').props.onChange(['light']);
+  renderStateful();
+  themeCallbacks.save();
+  assert.ok(themeHistory.includes('live2d-save'));
+  assert.ok(themeHistory.includes('asr-save'));
+  themeCallbacks.cancel();
+  assert.equal(theme, 'light');
+});
+
+test('window: sidebar shows 7 sections, dynamic companion label, and handles support -> memory -> repeated support nonces', () => {
+  const scrolled = [];
+  const jsx = (type, props) => ({ type, props });
+  const listeners = new Map();
+  const document = {
+    activeElement: null, querySelector: () => null,
+    addEventListener: (name, cb) => listeners.set(name, cb),
+    removeEventListener: (name) => listeners.delete(name),
+  };
+  const stateStub = { ...state, scrollToWhenShown: (selector) => scrolled.push(selector), scrollSettingsToTop: () => {} };
+  let activePageState;
+  const effectDeps = [];
+  let effectIdx = 0;
+  const refs = [];
+  let refIdx = 0;
+  const { SettingsWindow } = compile(base + 'settings-window.tsx', {
+    '@chakra-ui/react': Object.fromEntries(['Box', 'Button', 'Flex', 'Text'].map((n) => [n, n])),
+    react: {
+      useState: (initial) => {
+        if (activePageState === undefined) activePageState = initial;
+        return [activePageState, (next) => { activePageState = typeof next === 'function' ? next(activePageState) : next; }];
+      },
+      useRef: (initial) => (refs[refIdx++] ??= { current: initial }),
+      useCallback: (fn) => fn,
+      useEffect: (fn, deps) => {
+        const i = effectIdx++;
+        const prev = effectDeps[i];
+        const changed = !deps || !prev || deps.length !== prev.length || deps.some((v, idx) => !Object.is(v, prev[idx]));
+        if (changed) { effectDeps[i] = deps; fn(); }
+      },
+    },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    'react-icons/fi': { FiX: 'FiX' },
+    'lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css': {},
+    './settings-pages': { SettingsPages: 'SettingsPages' },
+    './settings-window-state': stateStub,
+  }, { document, window: {}, HTMLElement: class {} });
+  const collect = (n, out = []) => {
+    if (!n || typeof n !== 'object') return out;
+    if (Array.isArray(n)) { n.forEach((c) => collect(c, out)); return out; }
+    out.push(n); collect(n.props?.children, out); return out;
+  };
+  const renderWin = (props) => {
+    effectIdx = 0; refIdx = 0;
+    return collect(SettingsWindow({ onClose() {}, ...props }));
+  };
+
+  const companionWin = renderWin();
+  const cats = companionWin.filter((n) => n.props?.['data-settings-category']);
+  assert.deepEqual(cats.map((n) => n.props['data-settings-category']), ['general', 'appearance', 'models', 'companion', 'memory', 'library', 'about']);
+  assert.equal(cats.find((n) => n.props['data-settings-category'] === 'companion').props.children, 'settings.window.tabs.companion');
+
+  // support (nonce 1) -> memory (nonce 2) -> support (nonce 3) -> repeated support (nonce 4)
+  renderWin({ request: { page: 'support', nonce: 1 } });
+  let afterReq = renderWin({ request: { page: 'support', nonce: 1 } });
+  assert.equal(afterReq.find((n) => n.props?.['data-settings-category'] === 'about').props['aria-current'], 'page');
+  assert.equal(afterReq.find((n) => n.type === 'SettingsPages').props.activePage, 'about');
+
+  renderWin({ request: { page: 'memory', nonce: 2 } });
+  afterReq = renderWin({ request: { page: 'memory', nonce: 2 } });
+  assert.equal(afterReq.find((n) => n.props?.['data-settings-category'] === 'memory').props['aria-current'], 'page');
+  assert.equal(afterReq.find((n) => n.type === 'SettingsPages').props.activePage, 'memory');
+
+  renderWin({ request: { page: 'support', nonce: 3 } });
+  afterReq = renderWin({ request: { page: 'support', nonce: 3 } });
+  assert.equal(afterReq.find((n) => n.props?.['data-settings-category'] === 'about').props['aria-current'], 'page');
+
+  renderWin({ request: { page: 'support', nonce: 4 } });
+  assert.deepEqual(scrolled, [
+    '[data-settings-page="support"]',
+    '[data-settings-page="support"]',
+    '[data-settings-page="support"]',
+  ]);
+});
+
+test('VAD redemptionFrames copy describes pause tolerance before speech end across all three locales', () => {
+  const zh = JSON.parse(read('src/renderer/src/locales/zh/translation.json')).settings.asr.redemptionFramesDesc;
+  const en = JSON.parse(read('src/renderer/src/locales/en/translation.json')).settings.asr.redemptionFramesDesc;
+  const ja = JSON.parse(read('src/renderer/src/locales/ja/translation.json')).settings.asr.redemptionFramesDesc;
+  assert.match(zh, /停顿/);
+  assert.doesNotMatch(zh, /杂音|噪音|键盘/);
+  assert.match(en, /pause/i);
+  assert.doesNotMatch(en, /noise|cough/i);
+  assert.match(ja, /無音|待機|間/);
+  assert.doesNotMatch(ja, /雑音|ノイズ|キーボード/);
 });
 
 test('About shows the program\'s own version, not a written-in number', () => {
@@ -149,7 +348,7 @@ test('translations: shared settings keys pair in Chinese and English; Ko-fi is E
     for (const key of Object.keys(oldUsage)) assert.equal(nowUsage[key], oldUsage[key], lang + ' usage text changed: ' + key);
     assert.deepEqual(
       Object.keys(nowUsage).filter((key) => !(key in oldUsage)).sort(),
-      ['busy', 'noBalance', 'noQuery', 'notYet', 'other', 'queryTimeout', 'unexpectedStatus', 'unreadable'].map((name) => 'errors.' + name).sort(),
+      ['busy', 'noBalance', 'noQuery', 'notYet', 'other', 'queryTimeout', 'unexpectedStatus', 'unreadable'].map((name) => 'errors.' + name).concat('sources.google').sort(),
       lang + ' usage keys added',
     );
     const before = Object.fromEntries(leaves(old.settings)), current = Object.fromEntries(leaves(now.settings));
