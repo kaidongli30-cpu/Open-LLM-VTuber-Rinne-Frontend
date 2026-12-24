@@ -167,7 +167,7 @@ test('font license: opens an internal page with the full text and returns to Abo
   '@/hooks/sidebar/setting/use-agent-settings':{useAgentSettings:()=>({settings:{}})},'@/hooks/sidebar/setting/use-live2d-settings':{useLive2dSettings:()=>({modelInfo:{}})},
   '@/hooks/sidebar/setting/use-asr-settings':{useASRSettings:()=>({localSettings:{positiveSpeechThreshold:50,negativeSpeechThreshold:35,redemptionFrames:35}})},
   './settings-fields':Object.fromEntries(['SettingsAdvancedLink','SettingsCard','SettingsInput','SettingsNumber','SettingsRow','SettingsSelect','SettingsSwitch'].map(n=>[n,n])),
-  './developer-card':{DeveloperSettingsCard:'DeveloperSettingsCard'},'./support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card':{LegacyImportCard:'LegacyImportCard'},
+  './developer-card':{DeveloperSettingsCard:'DeveloperSettingsCard'},'./support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card':{LegacyImportCard:'LegacyImportCard'}, './move-location-card':{MoveLocationCard:'MoveLocationCard'},
   './settings-window-state':{scrollSettingsToTop:noop}
  });
  const license=fs.readFileSync('node_modules/lxgw-wenkai-screen-webfont/OFL.txt','utf8');let navigated;

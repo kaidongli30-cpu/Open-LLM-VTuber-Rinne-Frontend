@@ -151,6 +151,9 @@ export class FirstRunSettings {
   };
   // Only brings a window forward: nothing to wait for and nothing to report.
   showDiary = () => { if (this.active) void this.bridge.showDiary().catch(() => {}); };
+  // Giving up a move, or carrying on after one that did not work out: main knows what each means.
+  moveCancel = () => { if (this.active) void this.bridge.moveCancel().catch(() => {}); };
+  moveContinue = () => { if (this.active) void this.bridge.moveContinue().catch(() => {}); };
   meet = () => this.state?.phase === 'ready' ? this.run('meet', () => this.bridge.meet()) : Promise.resolve({ ok: false });
 
   dispose() {

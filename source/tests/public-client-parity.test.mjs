@@ -94,6 +94,8 @@ function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
         "./first-run/entry-state": {},
         "./first-run/storage": {},
         "./first-run/legacy": {},
+        "./first-run/move": {},
+        "./first-run/test-options": {},
         "./test-quiet-windows": { installQuietWindows() {} },
         "./smart-app-control": {},
         "./smart-app-control-startup": {},

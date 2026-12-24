@@ -19,6 +19,7 @@ import {
 } from './settings-fields';
 import { DeveloperSettingsCard } from './developer-card';
 import { LegacyImportCard } from './legacy-import-card';
+import { MoveLocationCard } from './move-location-card';
 import { SupportDeveloperPage } from './support-developer-page';
 import { scrollSettingsToTop } from './settings-window-state';
 
@@ -277,6 +278,7 @@ export function SettingsPages({
           )}
         </SettingsCard>
         <LegacyImportCard />
+        <MoveLocationCard />
         <DeveloperSettingsCard />
       </Page>
 

@@ -1,6 +1,7 @@
 /* eslint-disable no-shadow */
 import {
   app,
+  dialog,
   ipcMain,
   globalShortcut,
   desktopCapturer,
@@ -20,6 +21,9 @@ import { FirstRunController } from './first-run/controller';
 import { selectEntryState } from './first-run/entry-state';
 import { loadState } from './first-run/storage';
 import { writeImportRequest } from './first-run/legacy';
+import { asMoveError, clearMoveNote, planMove, readLastMove, writeMoveNote } from './first-run/move';
+import { readTestOptions } from './first-run/test-options';
+import type { MoveChoice } from '../shared/first-run';
 import { installQuietWindows } from './test-quiet-windows';
 import { readSmartAppControlState } from './smart-app-control';
 import { createSmartAppControlStartupNotice } from './smart-app-control-startup';
@@ -368,6 +372,48 @@ function registerOldVersionImportIpc(): void {
 }
 
 /**
+ * Settings → "move to another folder" (MON-283).  Choosing and checking the folder happens here, before
+ * anything restarts; the copy itself runs on the next start, on the preparation page.
+ */
+function registerMoveLocationIpc(): void {
+  const userData = (): string => app.getPath("userData");
+  ipcMain.handle("rinne-move:available", (event) => canImportOlderVersion(event.sender));
+  // Where the old data was left by the last move, while that folder is still there.
+  ipcMain.handle("rinne-move:last", (event) => (canImportOlderVersion(event.sender) ? readLastMove(userData()) : null));
+  ipcMain.handle("rinne-move:choose", async (event): Promise<MoveChoice> => {
+    const state = loadState(userData());
+    if (!state || !canImportOlderVersion(event.sender)) return { ok: false };
+    const window = windowManager?.getWindow();
+    const picked = readTestOptions(process.env).pickFolder
+      ?? (await (window ? dialog.showOpenDialog(window, { properties: ["openDirectory"] }) : dialog.showOpenDialog({ properties: ["openDirectory"] }))).filePaths[0];
+    if (!picked) return { ok: false, cancelled: true };
+    try {
+      const plan = await planMove(state.root, picked);
+      return { ok: true, from: plan.from, to: plan.to, bytes: plan.bytes };
+    } catch (error) {
+      const failure = asMoveError(error);
+      return { ok: false, reason: failure.reason, need: failure.detail.need, free: failure.detail.free };
+    }
+  });
+  ipcMain.handle("rinne-move:start", async (event, to: unknown) => {
+    const state = loadState(userData());
+    if (!state || typeof to !== "string" || !canImportOlderVersion(event.sender)) return { ok: false };
+    try {
+      // The same checks again: the folder may have changed since it was chosen.
+      const plan = await planMove(state.root, to, { exact: true });
+      writeMoveNote(userData(), { from: plan.from, to: plan.to, stage: "requested", toCreated: plan.toCreated, fromOwned: false, keptAt: null });
+      try { rmSync(join(userData(), "rinne-launch.json"), { force: true }); }
+      catch (error) { clearMoveNote(userData()); throw error; }
+      setImmediate(() => {
+        app.relaunch();
+        app.quit();
+      });
+      return { ok: true };
+    } catch { return { ok: false }; }
+  });
+}
+
+/**
  * With a launch file (`rinne-launch.json`) the client starts Rinne's voice and
  * backend itself and opens the main window once she is online. Without one,
  * the main window opens right away, exactly as before.
@@ -375,6 +421,7 @@ function registerOldVersionImportIpc(): void {
 async function startPrimaryApplication(): Promise<void> {
   registerLauncherIpc(() => launcher);
   registerOldVersionImportIpc();
+  registerMoveLocationIpc();
   registerUiLanguageIpc();
   const userDataDir = app.getPath("userData");
   const notice = createSmartAppControlStartupNotice(readSmartAppControlState(), userDataDir);

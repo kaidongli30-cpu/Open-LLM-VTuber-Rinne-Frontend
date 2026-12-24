@@ -48,6 +48,7 @@ interface Window {
       }>;
     };
     rinneImport?: { available: () => Promise<boolean>; start: () => Promise<{ ok: boolean }> };
+    rinneMove?: { available: () => Promise<boolean>; choose: () => Promise<import('../../shared/first-run').MoveChoice>; start: (to: string) => Promise<{ ok: boolean }>; last: () => Promise<string | null> };
     rinneLauncher?: RinneLauncherApi;
   };
 }

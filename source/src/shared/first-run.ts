@@ -38,6 +38,30 @@ export interface FirstRunLegacy {
   keptAt?: string | null;
 }
 export type LegacyAction = 'choose' | 'check' | 'import' | 'import-recent' | 'restart-import' | 'skip';
+/** Why moving the installation to another folder was refused or stopped (MON-283). */
+export type MoveFailure = 'same_place' | 'inside_old' | 'old_inside_new' | 'target_has_rinne' | 'no_space'
+  | 'not_writable' | 'bad_location' | 'busy' | 'not_found' | 'links' | 'copy_failed' | 'verify_failed'
+  | 'config_failed' | 'interrupted';
+/** The "move Rinne to another folder" step shown on the preparation page. */
+export interface FirstRunMove {
+  step: 'checking' | 'copying' | 'finishing' | 'failed' | 'done';
+  from: string;
+  to: string;
+  /** Bytes, while step is 'copying'. */
+  copied: { done: number; total: number } | null;
+  reason?: MoveFailure;
+  /** Bytes needed / available, for reason 'no_space'. */
+  need?: number;
+  free?: number;
+  /** Where the old data was kept after a finished move. */
+  keptAt?: string | null;
+  /** The copy can still be given up; false once the new place is in use. */
+  canCancel: boolean;
+}
+/** Settings → "Move to another folder": what a chosen folder came to. */
+export type MoveChoice =
+  | { ok: true; from: string; to: string; bytes: number }
+  | { ok: false; cancelled?: boolean; reason?: MoveFailure; need?: number; free?: number };
 /** Rinne waits until a diary is checked in the small window (MON-276). */
 export interface FirstRunDiary { index: number | null; total: number | null }
 /** Piece ids come from the validated manifest; app/bge also name grouped activities. */
@@ -85,6 +109,8 @@ export interface FirstRunState {
   diary: FirstRunDiary | null;
   /** Settings asked to import: the data is replaced where it is, so the location stays. */
   importRequested: boolean;
+  /** Moving the installation to another folder (MON-283); null when no move is going on. */
+  move?: FirstRunMove | null;
   /** A key typed during an import that was given up could not be written into the settings. */
   keyNotSaved?: boolean;
   /** Absent while no settings file can be read. */
@@ -112,6 +138,10 @@ export interface RinneFirstRunApi {
   legacy: (action: LegacyAction) => Promise<FirstRunActionResult>;
   /** Bring the diary window forward, opening it again if it was closed. */
   showDiary: () => Promise<FirstRunActionResult>;
+  /** Give up a move that is being copied; the old place stays in use. */
+  moveCancel: () => Promise<FirstRunActionResult>;
+  /** Carry on after a move that did not work out. */
+  moveContinue: () => Promise<FirstRunActionResult>;
   /** Main clears first-run mode and reloads only after the backend is ready. */
   meet: () => Promise<FirstRunActionResult>;
 }

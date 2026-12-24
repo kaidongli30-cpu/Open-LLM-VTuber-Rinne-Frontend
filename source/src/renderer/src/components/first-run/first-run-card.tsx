@@ -7,6 +7,7 @@ import { firstRunPickerLocked, firstRunScrollKey } from './first-run-settings';
 import { bytes, remainingMinutes, showDownloadRate } from './first-run-progress';
 import { actionStyle } from './first-run-styles';
 import { FirstRunLegacyStep } from './first-run-legacy';
+import { FirstRunMoveStep, moveDoneText } from './first-run-move';
 import { firstRunReasonKey } from './first-run-errors';
 import { FirstRunLanguagePicker } from './first-run-language';
 
@@ -14,10 +15,10 @@ export function firstRunPercent(done: number, total: number) {
   return total > 0 ? Math.min(100, Math.max(0, Math.floor((done / total) * 100))) : 0;
 }
 
-export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMeet, onLegacy, onShowDiary }: {
+export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMeet, onLegacy, onShowDiary, onMoveCancel, onMoveContinue }: {
   state: FirstRunState | null; busy: boolean; failed: boolean;
   onPickFolder: () => void; onRetry: () => void; onMeet: () => void; onLegacy: (action: LegacyAction) => void;
-  onShowDiary: () => void;
+  onShowDiary: () => void; onMoveCancel?: () => void; onMoveContinue?: () => void;
 }) {
   const { t } = useTranslation();
   const percent = state ? firstRunPercent(state.progress.done, state.progress.total) : 0;
@@ -42,10 +43,22 @@ export function FirstRunCard({ state, busy, failed, onPickFolder, onRetry, onMee
   else if (error?.kind === 'download') errorText = t('firstRun.downloadError', { reason: why() });
   else if (error?.kind === 'operation' && error.reason) errorText = t('firstRun.operationErrorReason', { reason: why() });
   else if (error || state?.phase === 'error' || failed) errorText = t('firstRun.operationError');
+  // Moving Rinne to another folder (MON-283) is all the page shows until it is over.
+  if (state?.move && state.move.step !== 'done') {
+    return (
+      <SettingsCard>
+        <Stack ref={card} gap="12px" py="16px" data-first-run-card="true" data-first-run-phase="move">
+          <Text as="h3" fontSize="18px" color="rinne.ink">{t('firstRun.title')}</Text>
+          <FirstRunMoveStep move={state.move} busy={busy} onCancel={() => onMoveCancel?.()} onContinue={() => onMoveContinue?.()} />
+        </Stack>
+      </SettingsCard>
+    );
+  }
   return (
     <SettingsCard>
       <Stack ref={card} scrollMarginBottom="24px" gap="12px" py="16px" data-first-run-card="true" data-first-run-phase={state?.phase ?? 'loading'}>
         <Text as="h3" fontSize="18px" color="rinne.ink">{t(ready ? 'firstRun.ready' : 'firstRun.title')}</Text>
+        {state?.move?.step === 'done' && <Text fontSize="13px" color="rinne.muted" overflowWrap="anywhere" role="status" data-move-done="true">{moveDoneText(t as never, state.move)}</Text>}
         {state && !state.existingConfig && !state.initStarted && !state.updating && !state.repairing && <FirstRunLanguagePicker />}
         <Flex align="center" gap="12px" wrap="wrap">
           <Text flex="1" minW="0" overflowWrap="anywhere" fontSize="13px" color="rinne.muted" data-first-run-root="true">

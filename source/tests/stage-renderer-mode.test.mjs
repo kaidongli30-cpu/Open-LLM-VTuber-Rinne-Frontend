@@ -59,7 +59,7 @@ function pagesFixture() {
     '@/hooks/sidebar/setting/use-asr-settings': { useASRSettings: () => ({ localSettings: {} }) },
     './settings-fields': Object.fromEntries(['SettingsAdvancedLink', 'SettingsCard', 'SettingsInput', 'SettingsNumber', 'SettingsRow', 'SettingsSelect', 'SettingsSwitch'].map((name) => [name, name])),
     './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
-    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
+    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' }, './move-location-card': { MoveLocationCard: 'MoveLocationCard' },
     './settings-window-state': { scrollSettingsToTop: noop },
   });
 }

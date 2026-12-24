@@ -667,6 +667,7 @@ function memoryRenderer(f, { i18n = { language: 'zh', t: (key) => key }, showFul
   };
   modules['./files-settings-shared'] = compile(components + 'files-settings-shared.tsx', modules);
   modules['./legacy-import-card'] = { LegacyImportCard: 'legacy-import' };
+  modules['./move-location-card'] = { MoveLocationCard: 'move-location' };
   modules['./layer2-section'] = compile(components + 'layer2-section.tsx', modules);
   const memoryPage = () => compile(components + 'memory-settings-page.tsx', modules).MemorySettingsPage;
   function* walk(node) {

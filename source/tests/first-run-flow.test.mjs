@@ -355,6 +355,8 @@ function controllerFixture({ replyLanguage = 'zh', existingConfig = false, confi
     'node:fs/promises': { rm: async (file) => disk.rmSync(file) },
     'node:child_process': { spawn },
     './legacy': legacy,
+    // No move was asked for in these runs; the move itself has its own tests (first-run-move.test.mjs).
+    './move': { recoverMove: async () => h.recovery ?? { kind: 'none' } },
     '../ui-language': { currentUiLanguage: () => replyLanguage },
     './reply-language': compile('src/main/first-run/reply-language.ts', {
       yaml,
@@ -680,6 +682,33 @@ test('an update that only puts a new program in stays marked until chat opens', 
   await until(() => h.children.length === 2);
   h.children[1].emit('close', 0);
   await until(() => h.controller.job === null);
+});
+
+const moveNote = { from: 'G:\\Old\\RinneEden', to: root, stage: 'switched', toCreated: false, fromOwned: false, keptAt: null };
+
+test('after a finished move Rinne opens the chat by herself, and the page says where the old data stays (MON-283)', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
+  h.recovery = { kind: 'finished', note: moveNote, keptAt: 'G:\\Old\\RinneEden\\data-old' };
+  await h.controller.start(false);
+  assert.equal(h.state().move.step, 'done');
+  assert.equal(h.state().move.keptAt, 'G:\\Old\\RinneEden\\data-old');
+  await finishStart(h);
+  await until(() => h.meetCalls === 1);
+});
+
+test('a move that was cut off shows the reason, waits for Continue, then Rinne wakes by herself (MON-283)', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
+  h.recovery = { kind: 'rolled-back', note: { ...moveNote, stage: 'copying' } };
+  await h.controller.start(false);
+  assert.equal(h.state().move.step, 'failed');
+  assert.equal(h.state().move.reason, 'interrupted');
+  assert.equal(h.children.length, 0, 'nothing starts behind the message');
+  assert.equal((await h.invoke('retry')).ok, false, 'Retry does not skip the message');
+  assert.equal((await h.invoke('move-continue')).ok, true);
+  assert.equal(h.state().move, null);
+  await finishStart(h);
+  await until(() => h.meetCalls === 1);
+  assert.equal((await h.invoke('move-continue')).ok, false, 'only a failed move can be continued');
 });
 
 test('a repair for lost files, and any new installation, is not an update', async (t) => {

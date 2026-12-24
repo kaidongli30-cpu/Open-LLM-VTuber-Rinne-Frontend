@@ -1,5 +1,5 @@
 import { ElectronAPI } from "@electron-toolkit/preload";
-import type { RinneFirstRunApi } from "../shared/first-run";
+import type { MoveChoice, RinneFirstRunApi } from "../shared/first-run";
 
 declare global {
   interface Window {
@@ -65,6 +65,12 @@ declare global {
       rinneImport: {
         available: () => Promise<boolean>;
         start: () => Promise<{ ok: boolean }>;
+      };
+      rinneMove: {
+        available: () => Promise<boolean>;
+        choose: () => Promise<MoveChoice>;
+        start: (to: string) => Promise<{ ok: boolean }>;
+        last: () => Promise<string | null>;
       };
       rinneLauncher: {
         getState: () => Promise<unknown>;

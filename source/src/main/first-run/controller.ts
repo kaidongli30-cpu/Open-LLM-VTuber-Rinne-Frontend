@@ -18,6 +18,7 @@ import { describeFailure } from './failure';
 import { selectDefaultRoot, listDrives, inspectLocation, ensureOwnedDirectory, cleanupOwnedPaths, removeOwnedPath, LocationSpaceError, type Ownership } from './location';
 import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
+import * as move from './move';
 import { currentUiLanguage } from '../ui-language';
 import { withReplyLanguageTemplate } from './reply-language';
 
@@ -28,7 +29,7 @@ const INSPECT_TIMEOUT_MS = 5 * 60 * 1000;
 
 export class FirstRunController {
   active = true;
-  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null, diary: null, importRequested: false };
+  private state: FirstRunState = { revision: 0, phase: 'preparing', root: '', existingConfig: false, initStarted: false, key: { filled: false }, model: null, progress: { done: 0, total: 0, speed: 0, eta: null }, item: null, activity: null, background: null, repairing: false, error: null, legacy: null, diary: null, importRequested: false, move: null };
   private ownership: Ownership = { root: '', createdPaths: [] };
   /** Settings asked to replace this installation's data with an older one's. */
   private legacyReplacing = false;
@@ -43,6 +44,10 @@ export class FirstRunController {
   /** What the settings held when a typed key could not be written into them. */
   private keyAtFailedSave: string | null = null;
   private abort = new AbortController();
+  /** A move was part of this start: Rinne opens the chat by herself once she is awake, as after an update. */
+  private wakeAfterMove = false;
+  /** Set while the installation is being copied to another folder (MON-283). */
+  private moveAbort: AbortController | null = null;
   private job: Promise<void> | null = null;
   private changingLocation = false;
   private meeting = false;
@@ -171,28 +176,80 @@ export class FirstRunController {
   async start(repairing = false): Promise<void> {
     this.repairRequested = repairing;
     try {
-      const previous = loadState(this.userData);
-      const root = previous?.root ?? selectDefaultRoot(this.options.defaultRoot ? [] : await listDrives(), this.options.defaultRoot);
-      const request = legacy.readImportRequest(this.userData);
-      const importing = !this.backgroundOnly && previous !== null && request !== null && samePath(request.root, root);
-      // Said before the check can fail: the location stays, and giving up is offered.
-      if (importing) { this.legacyReplacing = true; this.update({ root }); }
-      // An import left running by a client that was killed is stopped before anything else.
-      if (previous) await legacy.cleanupImport(root, (line) => this.log(line));
-      const info = await inspectLocation(root, { resume: Boolean(previous), needBytes: previous ? (checked) => this.spaceStillNeeded(checked, importing) : undefined });
-      const sameRoot = previous && samePath(previous.root, info.root);
-      this.ownership = { root: info.root, createdPaths: sameRoot ? previous.createdPaths : [] };
-      this.installed = sameRoot ? previous.pieces : {};
-      if (sameRoot && previous.legacySettled === true) this.legacySettled = true;
-      this.readImportRequest(info.root, info.existingConfig);
-      // The setup got as far as starting the settings once, but their file is gone and no key is waiting to be
-      // used: the data folder was deleted, as before a reinstall. The mark no longer matches anything, and
-      // keeping it would lock the key box. A key that is still stored means a setup cut short, which carries on.
-      const staleInit = previous?.initStarted === true && !info.existingConfig && !this.keys.summary().filled && !this.legacyReplacing;
-      if (staleInit) this.log('the settings file is gone and no key is waiting: the setup asks for the key again');
-      this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true && !staleInit, repairing, updating: Boolean(sameRoot && previous.updatePending === true) || (repairing && info.existingConfig && this.isUpdate(info.root)), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
-      this.persist(); this.run();
+      // A move to another folder comes first: nothing runs, downloads or asks questions while it goes on.
+      if (!this.backgroundOnly && await this.handleMove()) return;
+      await this.begin(repairing);
     } catch (error) { this.fail(error, 'location'); }
+  }
+  /**
+   * What a start does with a move note (MON-283).  True: a move that did not work out is on screen, and the
+   * page waits for "continue".
+   */
+  private async handleMove(): Promise<boolean> {
+    const previous = loadState(this.userData);
+    const log = (line: string): void => this.log(line);
+    const recovery = await move.recoverMove(this.userData, previous, { log,
+      onFinishing: (note) => this.update({ phase: 'preparing', root: note.to, move: { step: 'finishing', from: note.from, to: note.to, copied: null, canCancel: false } }) });
+    if (recovery.kind === 'none') return false;
+    const { note } = recovery;
+    const shown = { from: note.from, to: note.to, copied: null, canCancel: false } as const;
+    if (recovery.kind === 'finished') {
+      this.update({ move: { ...shown, step: 'done', keptAt: recovery.keptAt } });
+      this.wakeAfterMove = true;
+      return false;
+    }
+    if (recovery.kind === 'rolled-back') {
+      this.update({ phase: 'preparing', root: note.from, move: { ...shown, step: 'failed', reason: 'interrupted' } });
+      return true;
+    }
+    this.moveAbort = new AbortController();
+    const running = { ...shown, canCancel: true };
+    this.update({ phase: 'preparing', root: note.from, move: { ...running, step: 'checking' } });
+    let lastShown = 0;
+    const result = await move.runMove({ userData: this.userData, from: note.from, to: note.to, previous: previous!,
+      signal: this.moveAbort.signal, log, commit: (next) => writeJson(join(this.userData, 'rinne-first-run.json'), next),
+      onStage: (step) => this.update({ move: { ...running, step, canCancel: step !== 'finishing' } }),
+      onProgress: (done, total) => {
+        // Bytes arrive by the megabyte: the page is told a few times a second.
+        const now = Date.now();
+        if (done < total && now - lastShown < 250) return;
+        lastShown = now;
+        this.update({ move: { ...running, step: 'copying', copied: { done, total } } });
+      } });
+    this.moveAbort = null;
+    if (result.ok) {
+      this.update({ move: { ...shown, step: 'done', keptAt: result.keptAt } });
+      this.wakeAfterMove = true;
+      return false;
+    }
+    // Giving it up is not a failure: the old place carries on as if nothing had been asked.
+    const stopped = result as Extract<move.MoveResult, { ok: false }>;
+    if (stopped.cancelled) { this.update({ move: null }); this.wakeAfterMove = true; return false; }
+    this.update({ move: { ...shown, step: 'failed', reason: stopped.reason, need: stopped.need, free: stopped.free } });
+    return true;
+  }
+  private async begin(repairing: boolean): Promise<void> {
+    const previous = loadState(this.userData);
+    const root = previous?.root ?? selectDefaultRoot(this.options.defaultRoot ? [] : await listDrives(), this.options.defaultRoot);
+    const request = legacy.readImportRequest(this.userData);
+    const importing = !this.backgroundOnly && previous !== null && request !== null && samePath(request.root, root);
+    // Said before the check can fail: the location stays, and giving up is offered.
+    if (importing) { this.legacyReplacing = true; this.update({ root }); }
+    // An import left running by a client that was killed is stopped before anything else.
+    if (previous) await legacy.cleanupImport(root, (line) => this.log(line));
+    const info = await inspectLocation(root, { resume: Boolean(previous), needBytes: previous ? (checked) => this.spaceStillNeeded(checked, importing) : undefined });
+    const sameRoot = previous && samePath(previous.root, info.root);
+    this.ownership = { root: info.root, createdPaths: sameRoot ? previous.createdPaths : [] };
+    this.installed = sameRoot ? previous.pieces : {};
+    if (sameRoot && previous.legacySettled === true) this.legacySettled = true;
+    this.readImportRequest(info.root, info.existingConfig);
+    // The setup got as far as starting the settings once, but their file is gone and no key is waiting to be
+    // used: the data folder was deleted, as before a reinstall. The mark no longer matches anything, and
+    // keeping it would lock the key box. A key that is still stored means a setup cut short, which carries on.
+    const staleInit = previous?.initStarted === true && !info.existingConfig && !this.keys.summary().filled && !this.legacyReplacing;
+    if (staleInit) this.log('the settings file is gone and no key is waiting: the setup asks for the key again');
+    this.update({ root: info.root, existingConfig: info.existingConfig, initStarted: previous?.initStarted === true && !staleInit, repairing, updating: Boolean(sameRoot && previous.updatePending === true) || (repairing && info.existingConfig && this.isUpdate(info.root)), progress: previous?.progress ?? this.state.progress, key: this.keySummary(info.root, info.existingConfig) });
+    this.persist(); this.run();
   }
   /** Read only. What is missing counts as the backend's default; search counts under its current and its old name. */
   private shownSettings(root: string, existingConfig: boolean): FirstRunState['shown'] {
@@ -290,7 +347,7 @@ export class FirstRunController {
       this.backendReady();
       this.update({ phase: 'ready', repairing: false, diary: null });
       this.persist();
-      if (this.state.updating) void this.finishMeeting();
+      if (this.state.updating || this.wakeAfterMove) { this.wakeAfterMove = false; void this.finishMeeting(); }
     }, (piece) => { void this.repair(piece); }, (waiting) => {
       if (JSON.stringify(waiting) !== JSON.stringify(this.state.diary)) this.update({ diary: waiting });
     });
@@ -580,7 +637,7 @@ export class FirstRunController {
     await rm(join(root, 'runtime', definition.target, installer.PIECE_MARKER), { force: true });
     this.update({ repairing: true, phase: 'preparing', existingConfig, key }); this.persist(); this.run();
   }
-  stop(): void { this.abort.abort(); this.initChild?.kill(); this.legacyChild?.kill(); }
+  stop(): void { this.abort.abort(); this.moveAbort?.abort(); this.initChild?.kill(); this.legacyChild?.kill(); }
   private async actOnLegacy(action: unknown): Promise<{ ok: boolean }> {
     this.legacyBusy = true;
     try {
@@ -655,8 +712,20 @@ export class FirstRunController {
     });
     ipcMain.handle('rinne-first-run:show-diary', (event) => (
       { ok: authorized(event) && this.state.diary !== null && this.showDiary() }));
+    ipcMain.handle('rinne-first-run:move-cancel', (event) => {
+      if (!authorized(event) || !this.moveAbort || this.state.move?.canCancel !== true) return { ok: false };
+      this.moveAbort.abort();
+      return { ok: true };
+    });
+    ipcMain.handle('rinne-first-run:move-continue', (event) => {
+      if (!authorized(event) || this.state.move?.step !== 'failed') return { ok: false };
+      this.update({ move: null });
+      this.wakeAfterMove = true;
+      void this.begin(this.repairRequested).catch((error) => this.fail(error, 'location'));
+      return { ok: true };
+    });
     ipcMain.handle('rinne-first-run:retry', (event) => {
-      if (!authorized(event) || this.state.error?.kind === 'repairLimit') return { ok: false };
+      if (!authorized(event) || this.state.error?.kind === 'repairLimit' || this.state.move?.step === 'failed') return { ok: false };
       // The location or space check failed before anything started: run the check again.
       if (!this.ownership.root) { void this.start(this.repairRequested); return { ok: true }; }
       if (this.state.phase === 'ready' || this.state.phase === 'launching') this.backgroundOnly = true;

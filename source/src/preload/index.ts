@@ -23,6 +23,8 @@ const rinneFirstRun: RinneFirstRunApi = {
   legacy: (action) => ipcRenderer.invoke("rinne-first-run:legacy", action),
   showDiary: () => ipcRenderer.invoke("rinne-first-run:show-diary"),
   meet: () => ipcRenderer.invoke("rinne-first-run:meet"),
+  moveCancel: () => ipcRenderer.invoke("rinne-first-run:move-cancel"),
+  moveContinue: () => ipcRenderer.invoke("rinne-first-run:move-continue"),
 };
 
 declare global {
@@ -159,6 +161,12 @@ const api = {
   rinneImport: {
     available: () => ipcRenderer.invoke("rinne-legacy-import:available"),
     start: () => ipcRenderer.invoke("rinne-legacy-import:start"),
+  },
+  rinneMove: {
+    available: () => ipcRenderer.invoke("rinne-move:available"),
+    choose: () => ipcRenderer.invoke("rinne-move:choose"),
+    start: (to: string) => ipcRenderer.invoke("rinne-move:start", to),
+    last: () => ipcRenderer.invoke("rinne-move:last"),
   },
   rinneLauncher: {
     getState: () => ipcRenderer.invoke("rinne-launcher:get-state"),

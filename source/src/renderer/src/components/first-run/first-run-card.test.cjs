@@ -29,6 +29,7 @@ const fakes = {
   './first-run-styles': { actionStyle: {} },
   './first-run-language': { FirstRunLanguagePicker: 'FirstRunLanguagePicker' },
   './first-run-legacy': { FirstRunLegacyStep: 'FirstRunLegacyStep' },
+  './first-run-move': { FirstRunMoveStep: 'FirstRunMoveStep', moveDoneText: () => '' },
 };
 function load(file) {
   const module = { exports: {} };
@@ -123,6 +124,18 @@ test('a held file has its own sentence; other errors read as before', () => {
   assert.ok(error({ kind: 'operation', reason: 'something' }).includes('firstRun.operationErrorReason'));
   assert.ok(error({ kind: 'location', reason: 'something' }).includes('firstRun.locationError'));
   assert.ok(error({ kind: 'download', reason: 'file_in_use' }).includes('firstRun.retry'), 'Retry is offered');
+});
+
+test('while Rinne is being moved to another folder the page shows only the move (MON-283)', () => {
+  const moving = { step: 'copying', from: 'G:\\A', to: 'H:\\B', copied: { done: 1, total: 4 }, canCancel: true };
+  for (const move of [moving, { ...moving, step: 'checking', copied: null }, { ...moving, step: 'failed', reason: 'no_space', canCancel: false }]) {
+    const card = mount();
+    const shown = card.show(state({ move }));
+    assert.ok(!shown.includes('firstRun.pickFolder') && !shown.includes('firstRun.retry') && !shown.includes('firstRun.resumeHint'), JSON.stringify(shown));
+  }
+  // once the move is over the usual page comes back, with one line about where the old data is
+  const done = mount().show(state({ move: { ...moving, step: 'done', copied: null, canCancel: false, keptAt: 'G:\\A\\data-old' } }));
+  assert.ok(done.includes('firstRun.pickFolder'));
 });
 
 test('the two new sentences are in both languages as written', () => {

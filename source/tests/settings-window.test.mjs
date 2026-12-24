@@ -123,7 +123,7 @@ test('pages: every category and advanced page stays mounted when another page is
     '@/hooks/sidebar/setting/use-asr-settings': { useASRSettings: () => ({ localSettings: {positiveSpeechThreshold: 50,negativeSpeechThreshold: 35,redemptionFrames: 8}, handleInputChange: noop, handleSave: noop, handleCancel: noop }) },
     './settings-fields': Object.fromEntries(['SettingsAdvancedLink','SettingsCard','SettingsInput','SettingsNumber','SettingsRow','SettingsSelect','SettingsSwitch'].map((n) => [n,n])),
     './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
-    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
+    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' }, './move-location-card': { MoveLocationCard: 'MoveLocationCard' },
     './settings-window-state': { scrollSettingsToTop: noop },
   }, { window: {} }).SettingsPages;
   const SettingsPages = compilePages();
@@ -188,7 +188,7 @@ test('pages: every category and advanced page stays mounted when another page is
     '@/hooks/sidebar/setting/use-asr-settings': { useASRSettings: () => ({ localSettings: {positiveSpeechThreshold: 50,negativeSpeechThreshold: 35,redemptionFrames: 8}, handleInputChange: noop, handleSave: () => themeHistory.push('asr-save'), handleCancel: () => themeHistory.push('asr-cancel') }) },
     './settings-fields': Object.fromEntries(['SettingsAdvancedLink','SettingsCard','SettingsInput','SettingsNumber','SettingsRow','SettingsSelect','SettingsSwitch'].map((n) => [n,n])),
     './developer-card': { DeveloperSettingsCard: 'DeveloperSettingsCard' },
-    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' },
+    './support-developer-page': { SupportDeveloperPage: 'SupportDeveloperPage' }, './legacy-import-card': { LegacyImportCard: 'LegacyImportCard' }, './move-location-card': { MoveLocationCard: 'MoveLocationCard' },
     './settings-window-state': { scrollSettingsToTop: noop },
   }, { window: {} }).SettingsPages;
   const renderStateful = () => {

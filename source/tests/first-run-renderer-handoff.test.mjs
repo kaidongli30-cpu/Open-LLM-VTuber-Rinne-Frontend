@@ -61,7 +61,7 @@ function fixture(t) {
     './manifest': { parseManifest: () => ({}), validateTestManifestSources() {} },
     './test-options': { readTestOptions: () => ({}), validateTestManifestSources() {} }, './downloader': {},
     './transport': { createRequestFile: () => ({}) }, './storage': { KeyStore: class {} },
-    './launch-file': {}, '../launcher/launch-config': {}, './location': {}, './installer': {}, './space': {}, './legacy': {},
+    './launch-file': {}, '../launcher/launch-config': {}, './location': {}, './installer': {}, './space': {}, './legacy': {}, './move': {},
     './failure': {}, '../launcher/runtime-libs': {},
     '../ui-language': {},
     './reply-language': {},
