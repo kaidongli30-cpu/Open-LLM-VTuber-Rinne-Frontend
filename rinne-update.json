@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
-  "version": "3.1.0",
-  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.1.0",
+  "version": "3.1.1",
+  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.1.1",
   "installer": {
-    "name": "open-llm-vtuber-3.1.0-setup.exe",
-    "size": 352593070,
-    "sha256": "969c7f39e634651d93e7e869ea0f587829f9cce3227474edc4ce36d5da5d5d89",
+    "name": "open-llm-vtuber-3.1.1-setup.exe",
+    "size": 352561928,
+    "sha256": "4511339043b3165307b568127ece88c9c0bff562a18a3bbfb44875e48a759edf",
     "sources": [
       {
         "host": "modelscope",
-        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.1.0-setup.exe"
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.1.1-setup.exe"
       },
       {
         "host": "github",
-        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.1.0/open-llm-vtuber-3.1.0-setup.exe"
+        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.1.1/open-llm-vtuber-3.1.1-setup.exe"
       }
     ]
   },
   "notes": {
-    "zh": "聊天可选 Google 官方通道；陪看话更少，会聊配乐，认得前几集的人物；设置新增「视频陪看」一页；报错改成能看懂的话；去掉旧的放歌、唱歌工具。",
-    "en": "Chat can use the official Google API. Watching together is calmer, with talk about the music and memory of earlier episodes. New Watch together settings page and clearer error messages.",
-    "ja": "チャットで Google 公式 API を選べます。一緒に見るときの口数を減らし、音楽や前の話の登場人物の話もします。設定に「動画を見る」を追加し、エラーを分かりやすくしました。"
+    "zh": "修复一个安全问题：桌宠开着时，恶意网页可能读到电脑里的文件，包括密钥和聊天记录。建议尽快更新。从 3.0.x 更新的，还会一起换上 3.1.0 的新功能。",
+    "en": "Fixes a security issue that could let a malicious web page read files on your computer, including API keys and chat history. Please update soon. Coming from 3.0.x, you also get the 3.1.0 features.",
+    "ja": "セキュリティの問題を修正しました。悪意のあるウェブページから、API キーやチャット履歴などを読み取られるおそれがありました。早めに更新してください。3.0.x からの更新では、3.1.0 の新機能も入ります。"
   }
 }
