@@ -9,6 +9,11 @@ import { useChatHistory } from '@/context/chat-history-context';
 import { audioTaskQueue } from '@/utils/task-queue';
 import { audioManager } from '@/utils/audio-manager';
 import { toaster } from '@/components/ui/toaster';
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  sanitizeErrorForLog,
+} from '@/utils/friendly-error';
 import { useWebSocket } from '@/context/websocket-context';
 import { DisplayText } from '@/services/websocket-service';
 import { useLive2DExpression } from '@/hooks/canvas/use-live2d-expression';
@@ -273,11 +278,12 @@ export const useAudioTask = () => {
           });
       }
     } catch (error) {
-      console.error('Audio playback setup error:', error);
+      console.error('Audio playback setup error:', sanitizeErrorForLog(error));
       toaster.create({
-        title: `${t('error.audioPlayback')}: ${error}`,
+        title: t('error.audioPlayback'),
         type: "error",
-        duration: 2000,
+        duration: ERROR_TOAST_DURATION,
+        meta: ERROR_TOAST_META,
       });
       resolve();
     }

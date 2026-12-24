@@ -72,15 +72,15 @@ export function SettingsSwitch({
 }
 
 export function SettingsInput({
-  labelKey, descriptionKey, value, onChange, placeholderKey,
-}: FieldText & { value: string; onChange: (value: string) => void; placeholderKey?: string }) {
+  labelKey, descriptionKey, value, onChange, onBlur, placeholderKey,
+}: FieldText & { value: string; onChange: (value: string) => void; onBlur?: () => void; placeholderKey?: string }) {
   const { t } = useTranslation();
   const descriptionId = useId();
   return (
     <SettingsRow labelKey={labelKey} descriptionKey={descriptionKey} descriptionId={descriptionId}>
       <Input
         aria-label={t(labelKey)} aria-describedby={descriptionKey ? descriptionId : undefined}
-        value={value} onChange={(event) => onChange(event.target.value)}
+        value={value} onChange={(event) => onChange(event.target.value)} onBlur={onBlur}
         placeholder={placeholderKey ? t(placeholderKey) : undefined}
         w="46%" minW="100px" maxW="260px" h="44px" fontFamily="inherit" fontSize="14px"
         bg="rinne.panel" color="rinne.ink" borderColor="rinne.line" borderRadius="rinne.control"

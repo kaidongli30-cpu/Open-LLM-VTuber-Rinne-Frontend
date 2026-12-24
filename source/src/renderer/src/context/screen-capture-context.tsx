@@ -1,6 +1,12 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toaster } from "@/components/ui/toaster";
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  formatDeviceError,
+  sanitizeErrorForLog,
+} from '@/utils/friendly-error';
 
 interface ScreenCaptureContextType {
   stream: MediaStream | null;
@@ -66,13 +72,19 @@ export function ScreenCaptureProvider({ children }: { children: ReactNode }) {
       setIsStreaming(true);
       setError('');
     } catch (err) {
-      setError(t('error.failedStartScreenCapture'));
+      const { message, silent } = formatDeviceError('screen', err, t);
+      if (silent) {
+        setError('');
+        return;
+      }
+      setError(message);
       toaster.create({
-        title: `${t('error.failedStartScreenCapture')}: ${err}`,
+        title: message,
         type: 'error',
-        duration: 2000,
+        duration: ERROR_TOAST_DURATION,
+        meta: ERROR_TOAST_META,
       });
-      console.error(err);
+      console.error('Failed to start screen capture:', sanitizeErrorForLog(err));
     }
   };
 

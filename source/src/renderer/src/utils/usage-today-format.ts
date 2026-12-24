@@ -92,6 +92,7 @@ const sourceKeys: Record<string, string> = {
   deepseek: "usage.sources.deepseek",
   anthropic: "usage.sources.anthropic",
   openai: "usage.sources.openai",
+  google: "usage.sources.google",
   openai_chat: "usage.sources.openai_chat",
   openai_diary_edit: "usage.sources.openai_diary_edit",
   bocha: "usage.sources.bocha",

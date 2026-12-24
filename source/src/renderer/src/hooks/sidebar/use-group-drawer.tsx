@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWebSocket } from '@/context/websocket-context';
 import { toaster } from '@/components/ui/toaster';
+import { ERROR_TOAST_DURATION, ERROR_TOAST_META } from '@/utils/friendly-error';
 
 export const useGroupDrawer = () => {
   const { t } = useTranslation();
@@ -21,7 +22,8 @@ export const useGroupDrawer = () => {
       toaster.create({
         title: t('error.enterValidUuid'),
         type: 'error',
-        duration: 2000,
+        duration: ERROR_TOAST_DURATION,
+        meta: ERROR_TOAST_META,
       });
       return;
     }

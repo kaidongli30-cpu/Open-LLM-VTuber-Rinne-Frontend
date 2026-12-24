@@ -7,6 +7,11 @@ import { ModelInfo } from "@/context/live2d-config-context";
 import { HistoryInfo } from "@/context/websocket-context";
 import { ConfigFile } from "@/context/character-config-context";
 import { toaster } from "@/components/ui/toaster";
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  sanitizeErrorForLog,
+} from "@/utils/friendly-error";
 
 export interface DisplayText {
   text: string;
@@ -68,6 +73,7 @@ export interface MessageEvent {
   content: string;
   timestamp: string;
   type: string;
+  phase?: 'start' | 'watching';
   audio?: string;
   volumes?: number[];
   slice_length?: number;
@@ -197,11 +203,12 @@ class WebSocketService {
           }
           this.messageSubject.next(message);
         } catch (error) {
-          console.error("Failed to parse WebSocket message:", error);
+          console.error("Failed to parse WebSocket message:", sanitizeErrorForLog(error));
           toaster.create({
-            title: `${i18next.t("error.failedParseWebSocket")}: ${error}`,
+            title: i18next.t("error.failedParseWebSocket"),
             type: "error",
-            duration: 2000,
+            duration: ERROR_TOAST_DURATION,
+            meta: ERROR_TOAST_META,
           });
         }
       };
@@ -218,25 +225,31 @@ class WebSocketService {
         this.stateSubject.next("CLOSED");
       };
     } catch (error) {
-      console.error("Failed to connect to WebSocket:", error);
+      console.error("Failed to connect to WebSocket:", sanitizeErrorForLog(error));
       this.currentState = "CLOSED";
       this.stateSubject.next("CLOSED");
     }
   }
 
-  sendMessage(message: object) {
+  sendMessage(message: object): boolean {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(message));
-    } else {
-      if ('type' in message && typeof message.type === 'string' && message.type.startsWith('settings-')) {
-        console.warn('WebSocket is not open. Settings request was not sent.');
-      } else console.warn("WebSocket is not open. Unable to send message:", message);
-      toaster.create({
-        title: i18next.t("error.websocketNotOpen"),
-        type: "error",
-        duration: 2000,
-      });
+      return true;
     }
+    const type = "type" in message && typeof (message as { type?: unknown }).type === "string"
+      ? (message as { type: string }).type : "";
+    if (type.startsWith("settings-")) {
+      console.warn("WebSocket is not open. Settings request was not sent.");
+    } else {
+      console.warn("WebSocket is not open. Unable to send message:", type || "unknown");
+    }
+    toaster.create({
+      title: i18next.t("error.websocketNotOpen"),
+      type: "error",
+      duration: ERROR_TOAST_DURATION,
+      meta: ERROR_TOAST_META,
+    });
+    return false;
   }
 
   onMessage(callback: (message: MessageEvent) => void) {

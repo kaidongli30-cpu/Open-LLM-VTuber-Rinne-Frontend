@@ -22,7 +22,15 @@ import { useGroup } from '@/context/group-context';
 import { useInterrupt } from '@/hooks/utils/use-interrupt';
 import { useBrowser } from '@/context/browser-context';
 import { requestOpenSettings } from '@/utils/open-settings-event';
+import { geminiCheckCopy } from '@/utils/settings-api-state';
 import { isDiaryMissingNotice, memoryNoticeDate } from '@/utils/memory-notice';
+import {
+  ERROR_TOAST_DURATION,
+  ERROR_TOAST_META,
+  classifyBackendErrorCategory,
+  formatBackendError,
+  formatGroupError,
+} from '@/utils/friendly-error';
 
 function WebSocketHandler({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
@@ -215,7 +223,8 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
             ? t('notification.historyDeleteSuccess')
             : t('notification.historyDeleteFail'),
           type: message.success ? 'success' : 'error',
-          duration: 2000,
+          duration: message.success ? 2000 : ERROR_TOAST_DURATION,
+          ...(message.success ? {} : { meta: ERROR_TOAST_META }),
         });
         break;
       case 'history-list':
@@ -238,10 +247,14 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         }
         break;
       case 'error':
+        console.error(
+          `Backend error [${classifyBackendErrorCategory(message.message, message.request)}]`,
+        );
         toaster.create({
-          title: message.message,
+          title: formatBackendError(message.message, t, message.request),
           type: 'error',
-          duration: 2000,
+          duration: ERROR_TOAST_DURATION,
+          meta: ERROR_TOAST_META,
         });
         if (message.request === 'switch-config') {
           // The switch cleared the figure and set "loading": put both back from the
@@ -250,6 +263,18 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
           window.dispatchEvent(new CustomEvent('rinne:config-switch-failed'));
         }
         break;
+      case 'watch-together-notice': {
+        if (message.phase !== 'start' && message.phase !== 'watching') break;
+        const copy = geminiCheckCopy(message.status);
+        toaster.create({
+          title: t(`settings.models.geminiCheck.${message.phase}`),
+          description: t(copy.key, { code: copy.code }),
+          type: 'error',
+          duration: 12000,
+          meta: { petClickable: true, closable: true },
+        });
+        break;
+      }
       case 'memory-notification': {
         if (isDiaryMissingNotice(message)) {
           // Stays on the home screen until it is closed: Rinne has no memory of that day.
@@ -295,10 +320,16 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
         }
         break;
       case 'group-operation-result':
+        if (!message.success) {
+          console.error('Group operation failed');
+        }
         toaster.create({
-          title: message.message,
+          title: message.success
+            ? message.message
+            : formatGroupError(message.message, t),
           type: message.success ? 'success' : 'error',
-          duration: 2000,
+          duration: message.success ? 2000 : ERROR_TOAST_DURATION,
+          ...(message.success ? {} : { meta: ERROR_TOAST_META }),
         });
         break;
       case 'backend-synth-complete':

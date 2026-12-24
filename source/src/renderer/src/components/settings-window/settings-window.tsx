@@ -4,10 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { FiX } from 'react-icons/fi';
 import 'lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css';
 import { SettingsPages, type SettingsPage } from './settings-pages';
-import { createSettingsCallbacks, escapeCancelsSettings, OPEN_SETTINGS_DROPDOWN } from './settings-window-state';
+import {
+  createSettingsCallbacks, escapeCancelsSettings, OPEN_SETTINGS_DROPDOWN,
+  scrollSettingsToTop, scrollToWhenShown,
+} from './settings-window-state';
 import type { StageRendererMode } from '@/utils/stage-renderer-mode';
 
-const sections = ['general', 'appearance', 'sound', 'models', 'memory', 'library', 'about', 'support'] as const;
+const sections = ['general', 'appearance', 'models', 'companion', 'memory', 'library', 'about'] as const;
 
 /** The window's own save; `after` runs once it has saved and closed (MON-135). */
 export type SettingsSave = (after?: () => void) => void;
@@ -23,6 +26,7 @@ export interface SettingsWindowProps {
   licenseText?: string;
   replyLanguageControl?: ReactNode;
   renderModels?: (page: SettingsPage, onNavigate: (page: SettingsPage) => void) => ReactNode;
+  renderCompanion?: () => ReactNode;
   renderMemory?: (active: boolean, onNavigate: (page: SettingsPage) => void) => ReactNode;
   renderLibrary?: (active: boolean) => ReactNode;
   /** Opens a page from outside, e.g. the memory reminder; a new nonce opens it again. */
@@ -32,12 +36,21 @@ export interface SettingsWindowProps {
   /** First-run content bypasses SettingsPages, including every hidden page hook. */
   firstRunContent?: ReactNode;
 }
-export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled = false, rendererMode = 'checking', statusBanner, licenseText, replyLanguageControl, renderModels, renderMemory, renderLibrary, request, saveHandle, firstRunContent }: SettingsWindowProps) {
+export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled = false, rendererMode = 'checking', statusBanner, licenseText, replyLanguageControl, renderModels, renderCompanion, renderMemory, renderLibrary, request, saveHandle, firstRunContent }: SettingsWindowProps) {
   const { t, i18n } = useTranslation();
   const wrapNavigationLabels = /^(en|ja)(?:$|-)/i.test(i18n?.language ?? "");
   const firstRun = firstRunContent !== undefined;
-  const [activePage, setActivePage] = useState<SettingsPage>(request?.page ?? 'general');
-  useEffect(() => { if (request) setActivePage(request.page); }, [request?.nonce]);
+  const initialPage: SettingsPage = request?.page === 'support' ? 'about' : (request?.page ?? 'general');
+  const [activePage, setActivePage] = useState<SettingsPage>(initialPage);
+  useEffect(() => {
+    if (!request) return;
+    if (request.page === 'support') {
+      setActivePage('about');
+      scrollToWhenShown('[data-settings-page="support"]', 30);
+    } else {
+      setActivePage(request.page);
+    }
+  }, [request?.nonce, request?.page]);
   const callbacks = useRef(createSettingsCallbacks());
   const root = useRef<HTMLDivElement>(null);
   const registerSave = useCallback(callbacks.current.onSave, []);
@@ -61,7 +74,7 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
     saveHandle.current = runSave;
     return () => { if (saveHandle.current === runSave) saveHandle.current = null; };
   }, [saveHandle, runSave]);
-  const category = firstRun ? 'models' : activePage.split('-')[0];
+  const category = firstRun ? 'models' : activePage === 'support' ? 'about' : activePage.split('-')[0];
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -109,7 +122,7 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
         <Text id="settings-window-title" fontSize="22px" mb="6" px="3">{t('settings.window.title')}</Text>
         <Flex direction="column" gap="2">
           {sections.map((section) => (
-            <Button key={section} type="button" onClick={() => setActivePage(section)}
+            <Button key={section} type="button" onClick={() => { setActivePage(section); scrollSettingsToTop(); }}
               disabled={firstRun && section !== 'models'} title={firstRun && section !== 'models' ? t('firstRun.locked') : undefined}
               data-settings-category={section} aria-current={category === section ? 'page' : undefined}
               width="100%" justifyContent="flex-start" height={wrapNavigationLabels ? 'auto' : '44px'} minH="44px"
@@ -137,7 +150,7 @@ export function SettingsWindow({ onClose, beforeSave, busy = false, saveDisabled
           {firstRun ? <Box minW="0" css={{ containerType: 'inline-size', containerName: 'rinne-settings-pages' }}>{firstRunContent}</Box> : <SettingsPages activePage={activePage} onNavigate={setActivePage} onSave={registerSave} onCancel={registerCancel}
             licenseText={licenseText}
             replyLanguageControl={replyLanguageControl}
-            renderModels={renderModels} renderMemory={renderMemory} renderLibrary={renderLibrary}
+            renderModels={renderModels} renderCompanion={renderCompanion} renderMemory={renderMemory} renderLibrary={renderLibrary}
             rendererMode={rendererMode} />}
         </Box>
         <Flex justify="flex-end" gap="3" px="8" py="5" flexShrink={0} bg="rinne.bg">

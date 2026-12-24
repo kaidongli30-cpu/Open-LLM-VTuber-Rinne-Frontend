@@ -31,10 +31,15 @@ function anything() {
   });
 }
 
-test('a refused switch asks for the running character and tells the picker', () => {
+function handlerFixture() {
   const sent = [], toasts = [], events = [], effects = [];
   let receive;
   const jsx = (type, props) => ({ type, props });
+  const chinese = JSON.parse(fs.readFileSync('src/renderer/src/locales/zh/translation.json', 'utf8'));
+  const translate = (key, options) => {
+    const value = key.split('.').reduce((result, part) => result?.[part], chinese);
+    return typeof value === 'string' ? value.replace(/{{(\w+)}}/g, (_, field) => options?.[field] ?? '') : key;
+  };
   const modules = {
     react: {
       useEffect: (effect) => effects.push(effect),
@@ -44,7 +49,9 @@ test('a refused switch asks for the running character and tells the picker', () 
       useRef: (value) => ({ current: value }),
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    'react-i18next': { useTranslation: () => ({ t: translate }) },
+    '@/utils/settings-api-state': compile('src/renderer/src/utils/settings-api-state.ts', () => {}),
+    '@/utils/friendly-error': compile('src/renderer/src/utils/friendly-error.ts', () => {}),
     '@/services/websocket-service': {
       wsService: {
         sendMessage: (message) => sent.push(message),
@@ -63,6 +70,28 @@ test('a refused switch asks for the running character and tells the picker', () 
   }).default;
   handler({ children: null });
   effects.forEach((effect) => effect());
+  return { sent, toasts, events, receive };
+}
+
+test('watch notices show a system toast with the reason and do not send a chat request', () => {
+  const { sent, toasts, events, receive } = handlerFixture();
+  const before = sent.length;
+  receive({ type: 'watch-together-notice', phase: 'start', status: 'invalid_key' });
+  receive({ type: 'watch-together-notice', phase: 'watching', status: 'http_503' });
+  assert.deepEqual(toasts.map(({ title, description, type }) => [title, description, type]), [
+    ['陪看还没开始', '密钥不对，或没有使用权限。请检查设置里的钥匙。', 'error'],
+    ['陪看暂时看不到画面', '服务返回 HTTP 503，请稍后再试。', 'error'],
+  ]);
+  for (const status of ['rate_limit', 'timeout', 'proxy_failed']) {
+    receive({ type: 'watch-together-notice', phase: 'watching', status });
+    assert.doesNotMatch(toasts.at(-1).description, /钥匙|型号/);
+  }
+  assert.equal(sent.length, before);
+  assert.deepEqual(events, []);
+});
+
+test('a refused switch asks for the running character and tells the picker', () => {
+  const { sent, toasts, events, receive } = handlerFixture();
 
   receive({ type: 'error', message: 'Something else failed' });
   assert.equal(sent.some((message) => message.type === 'request-init-config'), false);
@@ -72,6 +101,13 @@ test('a refused switch asks for the running character and tells the picker', () 
   assert.deepEqual(plain(sent.filter((message) => message.type === 'request-init-config')), [{ type: 'request-init-config' }]);
   assert.deepEqual(events, ['rinne:config-switch-failed']);
   assert.equal(toasts.length, 2, 'the error is still shown');
+  assert.equal(toasts[1].title, '切换角色没成功，已恢复原来的角色');
+  assert.equal(toasts[1].duration, 6000);
+  assert.deepEqual(plain(toasts[1].meta), { closable: true });
+
+  receive({ type: 'error', message: 'Conversation error: Error code: 401 - invalid_api_key' });
+  assert.match(toasts[2].title, /密钥可能不对/);
+  assert.equal(toasts[2].duration, 6000);
 });
 
 test('the line on screen comes back after a refused switch', () => {
