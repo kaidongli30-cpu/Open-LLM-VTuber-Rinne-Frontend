@@ -16,8 +16,6 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
-  # Load the Windows F8 helper in place instead of extracting it at every launch.
-  - node_modules/@koromix/koffi-win32-*/**/*.node
 extraResources:
   - from: resources/7zip/7z.exe
     to: 7zip/7z.exe
