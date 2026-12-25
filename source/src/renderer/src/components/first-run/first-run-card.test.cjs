@@ -99,6 +99,23 @@ test('during an update the card is scrolled to when it appears and at each new s
   assert.equal(card.scrolls.length, 2, 'the button is brought on screen');
 });
 
+test('while Rinne is moved to another folder the card is scrolled to at each new step, also when the move fails', () => {
+  const card = mount();
+  const move = (step, extra = {}) => state({ move: { step, from: 'G:/old', to: 'G:/new', copied: null, canCancel: false, ...extra } });
+  card.show(null);
+  assert.equal(card.scrolls.length, 0);
+  card.show(move('checking'));
+  assert.deepEqual(card.scrolls, [{ block: 'end' }]);
+  card.show(move('copying', { copied: { done: 1, total: 10 } }));
+  assert.equal(card.scrolls.length, 2, 'the progress bar is brought on screen');
+  card.show(move('copying', { copied: { done: 5, total: 10 } }));
+  assert.equal(card.scrolls.length, 2, 'progress alone leaves the page where the user put it');
+  card.show(move('failed', { reason: 'busy' }));
+  assert.equal(card.scrolls.length, 3, 'the reason and the button are brought on screen');
+  card.show(state({ phase: 'launching' }));
+  assert.equal(card.scrolls.length, 3);
+});
+
 test('a new installation and a repair of lost files leave the page where it is', () => {
   for (const kind of [{ existingConfig: false, initStarted: false, key: { filled: false } }, { repairing: true, updating: false }]) {
     const card = mount();
