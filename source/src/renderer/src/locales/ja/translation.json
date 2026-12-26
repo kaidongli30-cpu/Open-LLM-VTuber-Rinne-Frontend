@@ -868,6 +868,15 @@
     "since": "{{time}} から記録",
     "count": "{{label}} {{calls}} 回",
     "note": "中継サービスと DeepSeek の数値はそれぞれの照会 API から、公式の数値は凜祢自身の記録から取っています。約 1 分ごとに更新されます。",
+    "functions": {
+      "chat": "おしゃべり",
+      "watch": "一緒に視聴",
+      "listen": "一緒に聴く",
+      "memory": "記憶の整理",
+      "qq": "QQ",
+      "search": "調べもの",
+      "outside": "凜祢以外の分"
+    },
     "currencies": {
       "cny": "人民元",
       "usd": "米ドル"

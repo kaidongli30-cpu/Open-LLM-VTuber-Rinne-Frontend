@@ -869,6 +869,15 @@
     "since": "Tracked since {{time}}",
     "count": "{{label}}: {{calls}} calls",
     "note": "Relay and DeepSeek figures come from their query APIs; official figures come from Rinne's own ledger. Updated about once a minute.",
+    "functions": {
+      "chat": "Chat",
+      "watch": "Watching",
+      "listen": "Listening",
+      "memory": "Memory upkeep",
+      "qq": "QQ",
+      "search": "Search",
+      "outside": "Outside Rinne"
+    },
     "currencies": {
       "cny": "CNY",
       "usd": "USD"

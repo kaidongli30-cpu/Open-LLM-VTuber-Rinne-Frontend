@@ -348,7 +348,8 @@ test('translations: shared settings keys pair in Chinese and English; Ko-fi is E
     for (const key of Object.keys(oldUsage)) assert.equal(nowUsage[key], oldUsage[key], lang + ' usage text changed: ' + key);
     assert.deepEqual(
       Object.keys(nowUsage).filter((key) => !(key in oldUsage)).sort(),
-      ['busy', 'noBalance', 'noQuery', 'notYet', 'other', 'queryTimeout', 'unexpectedStatus', 'unreadable'].map((name) => 'errors.' + name).concat('sources.google').sort(),
+      ['busy', 'noBalance', 'noQuery', 'notYet', 'other', 'queryTimeout', 'unexpectedStatus', 'unreadable'].map((name) => 'errors.' + name).concat('sources.google')
+        .concat(['chat', 'watch', 'listen', 'memory', 'qq', 'search', 'outside'].map((name) => 'functions.' + name)).sort(),
       lang + ' usage keys added',
     );
     const before = Object.fromEntries(leaves(old.settings)), current = Object.fromEntries(leaves(now.settings));

@@ -1,11 +1,15 @@
-import { Box, Button, Flex, Text } from '@chakra-ui/react';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  Box, Button, Flex, Portal, Text, Tooltip,
+} from '@chakra-ui/react';
+import {
+  useCallback, useEffect, useId, useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   PopoverBody, PopoverContent, PopoverRoot, PopoverTrigger,
 } from '@/components/ui/popover';
 import { useUsageToday } from '@/context/usage-today-context';
-import { formatUsageCard, formatUsagePill } from '@/utils/usage-today-format';
+import { formatUsageBreakdown, formatUsageCard, formatUsagePill } from '@/utils/usage-today-format';
 
 const PET_USAGE_POPOVER = 'usage-today-popover';
 
@@ -16,6 +20,10 @@ export function UsageTodayButton({ mode = 'window' }: { mode?: 'window' | 'pet' 
   const [open, setOpen] = useState(false);
   const translate = (key: string, values?: Record<string, string | number>) => String(t(key, values));
   const pill = formatUsagePill(data, translate, mode === 'pet', language);
+  // Window mode only: resting on the button lists what today's money went to.
+  const breakdown = mode === 'window' ? formatUsageBreakdown(data, translate) : [];
+  // The button opens the card on click and the list on hover: one id for both.
+  const triggerId = useId();
   const updatePetPopoverInteraction = useCallback((hovering: boolean) => {
     if (mode === 'pet') {
       (window.api as any)?.updateComponentHover(PET_USAGE_POPOVER, hovering);
@@ -32,14 +40,18 @@ export function UsageTodayButton({ mode = 'window' }: { mode?: 'window' | 'pet' 
   const card = formatUsageCard(data, translate, language);
 
   return (
-    <PopoverRoot open={open} positioning={{ placement: mode === 'pet' ? 'top-end' : 'bottom-start' }}
+    <PopoverRoot ids={{ trigger: triggerId }} open={open} positioning={{ placement: mode === 'pet' ? 'top-end' : 'bottom-start' }}
       onOpenChange={(details) => {
         setOpen(details.open);
         if (!details.open) updatePetPopoverInteraction(false);
       }}>
+      <Tooltip.Root ids={{ trigger: triggerId }} disabled={open || breakdown.length === 0}
+        openDelay={150} closeDelay={80} positioning={{ placement: 'bottom-start' }}>
+      <Tooltip.Trigger asChild>
       <PopoverTrigger asChild>
         <Button type="button" data-usage-today={mode} data-no-drag="true"
-          aria-label={pill.text} title={pill.error ? t('usage.partialError') : undefined}
+          aria-label={pill.text}
+          title={pill.error && breakdown.length === 0 ? t('usage.partialError') : undefined}
           height={mode === 'window' ? '38px' : '30px'}
           px={mode === 'window' ? '4' : '2'} py={mode === 'window' ? '2' : '1'}
           display="inline-flex" alignItems="center" justifyContent="center" gap="1"
@@ -54,6 +66,30 @@ export function UsageTodayButton({ mode = 'window' }: { mode?: 'window' | 'pet' 
           {pill.error && <Text as="span" color="rinne.muted" aria-hidden="true">*</Text>}
         </Button>
       </PopoverTrigger>
+      </Tooltip.Trigger>
+      {breakdown.length > 0 && (
+        <Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Content data-usage-today-functions="true" minW="190px" px="4" py="3"
+              bg="rinne.surface" color="rinne.ink" border="1px solid" borderColor="rinne.line"
+              borderRadius="rinne.card" boxShadow="md" fontFamily="body" zIndex={1500}>
+              {breakdown.map((section, index) => (
+                <Box key={section.currency} mt={index ? '3' : '0'} data-usage-currency={section.currency}>
+                  <Flex justify="space-between" gap="6" fontSize="13px" fontWeight="600" mb="1">
+                    <Text>{section.title}</Text><Text whiteSpace="nowrap">{section.total}</Text>
+                  </Flex>
+                  {section.rows.map((row) => (
+                    <Flex key={row.id} justify="space-between" gap="6" pl="2" fontSize="13px" fontWeight="400" lineHeight="22px">
+                      <Text>{row.label}</Text><Text whiteSpace="nowrap">{row.amount}</Text>
+                    </Flex>
+                  ))}
+                </Box>
+              ))}
+            </Tooltip.Content>
+          </Tooltip.Positioner>
+        </Portal>
+      )}
+      </Tooltip.Root>
       <PopoverContent portalled data-no-drag="true" data-usage-today-card="true"
         aria-label={card.title} onPointerEnter={() => updatePetPopoverInteraction(true)}
         onPointerLeave={() => updatePetPopoverInteraction(false)}

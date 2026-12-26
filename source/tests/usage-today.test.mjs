@@ -22,6 +22,7 @@ vm.runInNewContext(
 const {
   formatUsagePill,
   formatUsageCard,
+  formatUsageBreakdown,
   formatUsageReminder,
   reminderKey,
   claimUsageReminder,
@@ -948,4 +949,40 @@ test("CNY uses the interface language for every amount", () => {
     assert.ok(formatUsageReminder(reminder(), t, language).includes(symbol));
     assert.ok(formatUsageReminder(reminder("usd"), t, language).includes("$"));
   });
+});
+
+test("the hover list shows dollars then yuan by what they went to", () => {
+  const section = (total, parts) => ({
+    total,
+    line: null,
+    over_line: false,
+    items: [],
+    by_function: parts.map(([id, spent]) => ({ id, label: `后端-${id}`, spent })),
+  });
+  const payload = {
+    cny: section(3.2, [["memory", 0.6], ["qq", 1.1], ["outside", 1.5]]),
+    usd: section(4.5, [["chat", 2.4], ["watch", 2.1], ["new_one", 0]]),
+  };
+  const list = plain(formatUsageBreakdown(payload, zh));
+  assert.deepEqual(
+    list.map((s) => [s.title, s.total]),
+    [["美元", "4.50"], ["人民币", "3.20"]],
+  );
+  assert.deepEqual(
+    list[0].rows.map((r) => [r.label, r.amount]),
+    [["聊天", "2.40"], ["陪看", "2.10"], ["后端-new_one", "0.00"]],
+  );
+  assert.deepEqual(
+    list[1].rows.map((r) => r.label),
+    ["记忆整理", "QQ", "凛祢以外"],
+  );
+  assert.equal(plain(formatUsageBreakdown(payload, en))[1].rows[2].label, "Outside Rinne");
+});
+
+test("an older backend, or a day with nothing spent, gets no hover list", () => {
+  const old = { total: 1, line: null, over_line: false, items: [] };
+  assert.deepEqual(plain(formatUsageBreakdown({ cny: old, usd: null }, zh)), []);
+  const idle = { ...old, total: 0, by_function: [] };
+  assert.deepEqual(plain(formatUsageBreakdown({ cny: idle, usd: idle }, zh)), []);
+  assert.deepEqual(plain(formatUsageBreakdown(null, zh)), []);
 });

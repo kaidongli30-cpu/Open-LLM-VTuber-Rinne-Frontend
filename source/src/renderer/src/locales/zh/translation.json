@@ -862,6 +862,15 @@
     "since": "从 {{time}} 起记",
     "count": "{{label}} {{calls}} 次",
     "note": "中转站和 DeepSeek 的数来自它们的查询接口，官方的数来自凛祢自己的账本；大约每分钟更新。",
+    "functions": {
+      "chat": "聊天",
+      "watch": "陪看",
+      "listen": "陪听",
+      "memory": "记忆整理",
+      "qq": "QQ",
+      "search": "搜索",
+      "outside": "凛祢以外"
+    },
     "currencies": {
       "cny": "人民币",
       "usd": "美元"

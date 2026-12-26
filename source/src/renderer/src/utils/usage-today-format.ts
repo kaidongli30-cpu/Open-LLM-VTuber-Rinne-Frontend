@@ -24,6 +24,8 @@ export interface UsageCurrencyPayload {
   line: number | null;
   over_line: boolean;
   items: UsageItem[];
+  // What the money was for; older backends do not send it.
+  by_function?: UsagePart[];
 }
 
 export interface UsageCount {
@@ -76,6 +78,13 @@ export interface UsageCardSection {
   line?: string;
 }
 
+export interface UsageBreakdownSection {
+  currency: UsageCurrency;
+  title: string;
+  total: string;
+  rows: UsageCardPart[];
+}
+
 export interface UsageCard {
   title: string;
   updated: string;
@@ -96,6 +105,15 @@ const sourceKeys: Record<string, string> = {
   openai_chat: "usage.sources.openai_chat",
   openai_diary_edit: "usage.sources.openai_diary_edit",
   bocha: "usage.sources.bocha",
+};
+const functionKeys: Record<string, string> = {
+  chat: "usage.functions.chat",
+  watch: "usage.functions.watch",
+  listen: "usage.functions.listen",
+  memory: "usage.functions.memory",
+  qq: "usage.functions.qq",
+  search: "usage.functions.search",
+  outside: "usage.functions.outside",
 };
 // The four short words that older backends give as the reason for a failed reading.
 const errorKeys: Record<string, string> = {
@@ -248,6 +266,32 @@ export function formatUsageCard(
     ),
     note: t("usage.note"),
   };
+}
+
+// The list shown on hover: dollars first, then yuan, each with what it went to.
+export function formatUsageBreakdown(
+  payload: UsageTodayPayload | null | undefined,
+  t: UsageTranslator,
+): UsageBreakdownSection[] {
+  const order: UsageCurrency[] = ["usd", "cny"];
+  return order.flatMap((currency) => {
+    const section = payload?.[currency];
+    if (!section?.by_function?.length) return [];
+    return [
+      {
+        currency,
+        title: t(`usage.currencies.${currency}`),
+        total: section.total.toFixed(2),
+        rows: section.by_function.map((part) => ({
+          id: part.id,
+          label: Object.prototype.hasOwnProperty.call(functionKeys, part.id)
+            ? t(functionKeys[part.id])
+            : part.label,
+          amount: part.spent.toFixed(2),
+        })),
+      },
+    ];
+  });
 }
 
 export function formatUsageReminder(
