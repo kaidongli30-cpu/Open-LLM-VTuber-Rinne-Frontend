@@ -11,8 +11,28 @@
   !endif
 !macroend
 
+; 陪听's recording helper runs by itself: ask it to close (it saves the song in hand first), wait up to ten
+; seconds, and take away its startup entry. The names are those of the backend's listen_together folder.
+!macro rinneRemoveListenHelper
+  StrCpy $R1 0
+  ${Do}
+    FindWindow $R0 "RinneListenTogetherManaged"
+    ${If} $R0 == 0
+      ${ExitDo}
+    ${EndIf}
+    ${If} $R1 == 0
+      SendMessage $R0 0x0010 0 0 /TIMEOUT=5000
+    ${EndIf}
+    Sleep 500
+    IntOp $R1 $R1 + 1
+  ${LoopUntil} $R1 >= 20
+  SetShellVarContext current
+  Delete "$SMSTARTUP\Rinne Listen Together.lnk"
+!macroend
+
 !macro customUnInstall
   ${IfNot} ${isUpdated}
+    !insertmacro rinneRemoveListenHelper
     ; NSIS cannot remove the process's current directory.
     SetOutPath "$TEMP"
     RMDir "$INSTDIR"

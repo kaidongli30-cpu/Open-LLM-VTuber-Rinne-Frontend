@@ -5,6 +5,7 @@ import { electronAPI } from "@electron-toolkit/preload";
 import { ConfigFile } from "../main/menu-manager";
 import type { FirstRunState, RinneFirstRunApi } from "../shared/first-run";
 import type { SmartAppControlState } from "../shared/smart-app-control";
+import type { WhatsNew } from "../shared/whats-new";
 
 // This must be known before either exposing the API or touching backend URLs.
 const firstRunInitialMode = ipcRenderer.sendSync("rinne-first-run:mode-sync") === true;
@@ -63,6 +64,8 @@ const api = {
   },
   getSmartAppControlNotice: (): Promise<SmartAppControlState> => ipcRenderer.invoke('smart-app-control:startup-notice'),
   dismissSmartAppControlNotice: () => ipcRenderer.send('smart-app-control:dismiss'),
+  getWhatsNew: (): Promise<WhatsNew | null> => ipcRenderer.invoke('rinne-whats-new:get'),
+  dismissWhatsNew: () => ipcRenderer.send('rinne-whats-new:dismiss'),
   rinneFirstRun,
   uiLanguage: {
     initial: uiLanguageInitial,
@@ -92,7 +95,7 @@ const api = {
   },
   showContextMenuWithRoutes: (
     items: { value: string; label: string; checked: boolean }[],
-    watch: { label: string; enabled: boolean; watching: boolean } | null = null,
+    watch: { label: string; enabled: boolean; watching: boolean; listening?: boolean } | null = null,
   ) => {
     ipcRenderer.send("show-context-menu", items, watch, settingsLanguage());
   },
@@ -102,6 +105,12 @@ const api = {
     return () => ipcRenderer.removeListener("watch-selected", handler);
   },
   showWatchSwitchError: () => ipcRenderer.send("watch-switch-error"),
+  onListenSelected: (callback: (listening: boolean) => void) => {
+    const handler = (_event: unknown, listening: boolean) => callback(listening);
+    ipcRenderer.on("listen-selected", handler);
+    return () => ipcRenderer.removeListener("listen-selected", handler);
+  },
+  showListenSwitchError: () => ipcRenderer.send("listen-switch-error"),
   onRouteSelected: (callback: (route: string) => void) => {
     const handler = (_event: unknown, route: string) => callback(route);
     ipcRenderer.on("route-selected", handler);

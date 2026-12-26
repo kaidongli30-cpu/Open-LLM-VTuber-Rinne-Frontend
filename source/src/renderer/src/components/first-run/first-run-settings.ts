@@ -123,6 +123,9 @@ export class FirstRunSettings {
     });
   };
 
+  // 陪听 is not offered during first-run setup.
+  allowListening = () => {};
+
   testKey = (target: KeyTestTarget) => {
     if (!this.active || this.locked || this.saving || target !== 'deepseek') return;
     let key = typeof this.draft.deepseek_key === 'string' ? this.draft.deepseek_key.trim() : '';

@@ -11,3 +11,10 @@ export function watchMenuItems(raw: unknown, select: (watching: boolean) => void
   const checked = enabled && watching;
   return [{ label: localizedLabel ?? label, type: 'checkbox', checked, enabled, click: () => select(!checked) }];
 }
+
+/** "陪听"; its tick comes with the "陪看" answer, only when the backend can listen. */
+export function listenMenuItems(raw: unknown, select: (listening: boolean) => void, label: string): MenuItemConstructorOptions[] {
+  const listening = (raw as { listening?: unknown } | null | undefined)?.listening;
+  if (typeof listening !== 'boolean') return [];
+  return [{ label, type: 'checkbox', checked: listening, click: () => select(!listening) }];
+}

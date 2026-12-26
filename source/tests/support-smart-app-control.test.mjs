@@ -68,7 +68,7 @@ test('the last context-menu entry in both modes dispatches to the support settin
       app: { getLocale: () => 'zh-CN' },
     },
     './route-menu': { routeMenuItems: () => [] },
-    './watch-menu': { watchMenuItems: () => [] },
+    './watch-menu': { watchMenuItems: () => [], listenMenuItems: () => [] },
     '../shared/ui-language': load('src/shared/ui-language.ts'),
     './ui-language': { currentUiLanguage: () => 'zh' },
     './ui-copy': { uiCopy: Object.fromEntries(['zh', 'en', 'ja'].map((language) => [language,

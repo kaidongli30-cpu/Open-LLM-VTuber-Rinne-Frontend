@@ -243,12 +243,15 @@ class WebSocketService {
     } else {
       console.warn("WebSocket is not open. Unable to send message:", type || "unknown");
     }
-    toaster.create({
-      title: i18next.t("error.websocketNotOpen"),
-      type: "error",
-      duration: ERROR_TOAST_DURATION,
-      meta: ERROR_TOAST_META,
-    });
+    // The right-click 陪听 tick says so itself.
+    if (type !== "listen-together-set") {
+      toaster.create({
+        title: i18next.t("error.websocketNotOpen"),
+        type: "error",
+        duration: ERROR_TOAST_DURATION,
+        meta: ERROR_TOAST_META,
+      });
+    }
     return false;
   }
 

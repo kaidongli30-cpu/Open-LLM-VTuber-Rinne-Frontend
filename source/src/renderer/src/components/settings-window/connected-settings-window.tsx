@@ -27,6 +27,7 @@ const fieldLabelKeys: Record<string, string> = {
   anthropic_effort: 'settings.models.anthropicEffort', openai_model: 'settings.models.openaiModel',
   openai_effort: 'settings.models.openaiEffort', media_enabled: 'settings.models.media',
   reply_language: 'settings.general.replyLanguage',
+  listen_enabled: 'settings.models.listen',
   gemini_base_url: 'settings.models.geminiUrl', gemini_model: 'settings.models.geminiModel',
 };
 
@@ -89,10 +90,12 @@ function ConnectedBody({ onClose, request }: { onClose: () => void; request?: Se
       const result = await api.save();
       if (!result.ok) return false;
       await noteRestartNeeded(result.restart_needed);
+      if (result.listen_started === false) toaster.create({ title: t('settings.companion.listenStartFailed'), type: 'warning', duration: 15000 });
       // From 「重启凛祢」 the restart follows at once, so no reminder (MON-135).
       if (result.restart_needed && !options?.restart) {
         toaster.create({
-          title: t(replyLanguageChanged ? 'settings.general.replyLanguageSaved' : 'settings.models.savedRestart'), type: 'info', duration: 8000,
+          title: t(result.listen_started ? 'settings.companion.listenTurnedOn'
+            : replyLanguageChanged ? 'settings.general.replyLanguageSaved' : 'settings.models.savedRestart'), type: 'info', duration: 8000,
           ...(getRestartState().available
             ? { action: { label: t('restart.button'), onClick: startRestart }, meta: { petClickable: true } } : {}),
         });
@@ -101,7 +104,7 @@ function ConnectedBody({ onClose, request }: { onClose: () => void; request?: Se
       return true;
     }}
     renderModels={(page, onNavigate) => <ModelsSettingsPage page={page} onNavigate={onNavigate} />}
-    renderCompanion={() => <CompanionSettingsPage />}
+    renderCompanion={() => <CompanionSettingsPage onListenAccepted={() => saveHandle.current?.()} />}
     renderMemory={(active, onNavigate) => <ClientFilesScope files={files}><MemorySettingsPage active={active} onNavigate={onNavigate} /></ClientFilesScope>}
     renderLibrary={(active) => <ClientFilesScope files={files}><LibrarySettingsPage active={active} /></ClientFilesScope>} />;
 }

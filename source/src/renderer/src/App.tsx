@@ -45,6 +45,7 @@ import { watchRestartNeeded } from './utils/rinne-restart';
 import { wsService } from './services/websocket-service';
 import { FirstRunWindow } from './components/first-run/first-run-window';
 import { SmartAppControlNotice } from './components/electron/smart-app-control-notice';
+import { WhatsNewPopup } from './components/electron/whats-new-popup';
 
 function AppContent(): JSX.Element {
   useRouteMenu();
@@ -213,6 +214,7 @@ function AppContent(): JSX.Element {
 
       {/* Conditional Rendering of Pet Mode UI */}
       {mode === "pet" && <InputSubtitle />}
+      {mode === "window" && <WhatsNewPopup blocked={settingsOpen} />}
       {mode === "window" && settingsOpen && <SettingsWindow onClose={closeSettings} request={settingsRequest} />}
     </>
   );

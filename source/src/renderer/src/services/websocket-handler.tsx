@@ -263,6 +263,9 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
           window.dispatchEvent(new CustomEvent('rinne:config-switch-failed'));
         }
         break;
+      // 陪听: only a Live2D portrait sways to a song; this one stays as she is.
+      case 'listen-together-sway':
+        break;
       case 'watch-together-notice': {
         if (message.phase !== 'start' && message.phase !== 'watching') break;
         const copy = geminiCheckCopy(message.status);

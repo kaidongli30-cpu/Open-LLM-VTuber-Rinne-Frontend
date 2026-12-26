@@ -28,6 +28,7 @@ import { installQuietWindows } from './test-quiet-windows';
 import { readSmartAppControlState } from './smart-app-control';
 import { createSmartAppControlStartupNotice } from './smart-app-control-startup';
 import { startReleaseChecks } from "./release-update";
+import { createWhatsNew, registerWhatsNewIpc } from "./whats-new";
 import { currentUiLanguage, registerUiLanguageIpc } from "./ui-language";
 import { uiCopy } from "./ui-copy";
 
@@ -424,6 +425,9 @@ async function startPrimaryApplication(): Promise<void> {
   registerMoveLocationIpc();
   registerUiLanguageIpc();
   const userDataDir = app.getPath("userData");
+  // First: what is already in userData tells an update from a new installation.
+  registerWhatsNewIpc(ipcMain, createWhatsNew(userDataDir, app.getVersion()),
+    (sender) => firstRun?.active !== true && windowManager?.getWindow()?.webContents === sender);
   const notice = createSmartAppControlStartupNotice(readSmartAppControlState(), userDataDir);
   ipcMain.handle('smart-app-control:startup-notice', (event) => {
     return windowManager?.getWindow()?.webContents === event.sender ? notice.state() : 0;

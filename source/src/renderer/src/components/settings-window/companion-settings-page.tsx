@@ -1,23 +1,26 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Box, Button, Grid, Input, Stack, Text } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { useSettingsApi } from '@/context/settings-api-context';
 import { geminiCheckCopy } from '@/utils/settings-api-state';
 import { Switch } from '@/components/ui/switch';
 import { SettingsCard, SettingsInput, SettingsRow } from './settings-fields';
+import { ListenConsentPopup } from './listen-consent-popup';
 
 const textValue = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-function CompanionSwitch({ labelKey, descriptionKey, checked, disabled, onChange }: {
+function CompanionSwitch({ labelKey, descriptionKey, checked, disabled, onChange, resetKey }: {
   labelKey: string; descriptionKey: string; checked: boolean; disabled: boolean;
   onChange: (checked: boolean) => void;
+  /** Changes when a click was refused: a fresh switch, whose hidden box is unticked again. */
+  resetKey?: number;
 }) {
   const { t } = useTranslation();
   const descriptionId = useId();
   return (
     <SettingsRow labelKey={labelKey} descriptionKey={descriptionKey} descriptionId={descriptionId}>
       <Switch
-        checked={checked} disabled={disabled} flexShrink="0"
+        key={resetKey} checked={checked} disabled={disabled} flexShrink="0"
         onCheckedChange={({ checked: next }) => { if (!disabled) onChange(next); }}
         inputProps={{ 'aria-label': t(labelKey), 'aria-describedby': descriptionId }}
         css={{
@@ -61,9 +64,16 @@ function GuideBox({ titleKey, stepKeys, testId }: { titleKey: string; stepKeys: 
  * Dedicated page for video understanding and watch-together, sharing the same
  * SettingsApiProvider as Models.
  */
-export function CompanionSettingsPage() {
-  const { t } = useTranslation();
-  const { snapshot, phase, draft, saving, value, setField, testResults, testKey, reload } = useSettingsApi();
+export function CompanionSettingsPage({ onListenAccepted }: {
+  /** 「接受并打开」 saves at once, so that the helper starts right away. */
+  onListenAccepted?: () => void;
+} = {}) {
+  const { t, i18n } = useTranslation();
+  const { snapshot, phase, draft, saving, value, setField, testResults, testKey, reload, allowListening } = useSettingsApi();
+  const [asking, setAsking] = useState(false);
+  const [triedWithoutGemini, setTriedWithoutGemini] = useState(false);
+  const [refused, setRefused] = useState(0);
+  const refuse = () => setRefused((count) => count + 1);
   const disabled = phase !== 'ready' || !snapshot || saving;
   const descriptionId = useId();
 
@@ -83,6 +93,18 @@ export function CompanionSettingsPage() {
   if (!snapshot) return null;
 
   const mediaEnabled = value('media_enabled') === true;
+  const listen = value('listen_enabled');
+  // The backend only offers 陪听 where it can run.
+  const supportsListen = typeof listen === 'boolean' && Boolean(snapshot.listen);
+  const geminiForListen = Boolean(textValue(draft.gemini_key).trim()) || snapshot.listen?.gemini_ready === true;
+  const toggleListen = (next: boolean) => {
+    setTriedWithoutGemini(false);
+    // Turning off, or back to what is saved, needs no questions.
+    if (!next || snapshot.values.listen_enabled === true) { setField('listen_enabled', next); return; }
+    if (!geminiForListen) { setTriedWithoutGemini(true); refuse(); return; }
+    if (snapshot.listen?.consent_needed) { setAsking(true); return; }
+    setField('listen_enabled', true);
+  };
   const hasGeminiKey = Boolean(textValue(draft.gemini_key).trim()) || snapshot.keys.gemini?.filled === true;
   const keySummary = snapshot.keys.gemini;
   const keyPlaceholder = keySummary?.filled
@@ -97,10 +119,10 @@ export function CompanionSettingsPage() {
     <Stack gap="16px" data-companion-page="true">
       <Box pr="32px">
         <Text as="h2" id="settings-page-companion" fontSize="22px" fontWeight="600" color="rinne.ink">
-          {t('settings.companion.title')}
+          {t(supportsListen ? 'settings.companion.titleWithListen' : 'settings.companion.title')}
         </Text>
         <Text mt="4px" fontSize="13px" lineHeight="1.6" color="rinne.muted">
-          {t('settings.companion.description')}
+          {t(supportsListen ? 'settings.companion.descriptionWithListen' : 'settings.companion.description')}
         </Text>
       </Box>
 
@@ -110,9 +132,9 @@ export function CompanionSettingsPage() {
       >
         <SettingsCard>
           <Box pt="14px" pb="6px">
-            <Text fontSize="16px" fontWeight="600" color="rinne.ink">{t('settings.companion.geminiCardTitle')}</Text>
+            <Text fontSize="16px" fontWeight="600" color="rinne.ink">{t(supportsListen ? 'settings.companion.geminiCardTitleWithListen' : 'settings.companion.geminiCardTitle')}</Text>
             <Text fontSize="13px" lineHeight="1.6" color="rinne.muted" mt="4px">
-              {t('settings.companion.geminiCardHelp')}
+              {t(supportsListen ? 'settings.companion.geminiCardHelpWithListen' : 'settings.companion.geminiCardHelp')}
             </Text>
           </Box>
           <CompanionFields disabled={disabled || geminiTesting}>
@@ -175,8 +197,46 @@ export function CompanionSettingsPage() {
               stepKeys={['settings.companion.watchStepUpload', 'settings.companion.watchStepTogether']}
             />
           </SettingsCard>
+
+          {supportsListen && (
+            <SettingsCard>
+              <CompanionSwitch
+                labelKey="settings.models.listen"
+                descriptionKey="settings.models.listenHelp"
+                checked={listen}
+                disabled={disabled}
+                onChange={toggleListen}
+                resetKey={refused}
+              />
+              {triedWithoutGemini && !geminiForListen && (
+                <Text role="alert" fontSize="13px" color="rinne.warn" pb="10px" data-listen-needs-gemini>
+                  {t('settings.companion.listenNeedsGemini')}
+                </Text>
+              )}
+              {listen && !geminiForListen && !hasGeminiKey && (
+                <Text fontSize="13px" color="rinne.warn" pb="10px" data-companion-missing-key="listen">
+                  {t('settings.companion.missingKeyHint')}
+                </Text>
+              )}
+              <GuideBox
+                testId="listen"
+                titleKey="settings.companion.listenGuideTitle"
+                stepKeys={['settings.companion.listenStepEnable', 'settings.companion.listenStepMenu', 'settings.companion.listenStepOff']}
+              />
+            </SettingsCard>
+          )}
         </Stack>
       </Grid>
+      {asking && (
+        <ListenConsentPopup
+          onDecline={() => { setAsking(false); refuse(); }}
+          onAccept={(noPrompt) => {
+            setAsking(false);
+            allowListening(noPrompt, i18n.language);
+            onListenAccepted?.();
+          }}
+        />
+      )}
     </Stack>
   );
 }

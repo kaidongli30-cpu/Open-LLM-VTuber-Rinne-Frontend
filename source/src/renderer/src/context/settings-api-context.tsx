@@ -14,6 +14,7 @@ function useClient() {
     setField: (name: string, value: unknown) => client.setField(name, value),
     value: (name: string) => client.value(name), testKey: (target: KeyTestTarget) => client.testKey(target),
     reload: () => client.reload(), save: () => client.save(),
+    allowListening: (noPrompt: boolean, language: string) => client.allowListening(noPrompt, language),
   };
 }
 const Context = createContext<ReturnType<typeof useClient> | null>(null);

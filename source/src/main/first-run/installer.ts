@@ -305,7 +305,7 @@ async function copyTree(source: string, destination: string, signal?: AbortSigna
     else throw new Error('后台程序来源含特殊文件');
   }
 }
-export async function installApp(options: Common & { source: string }): Promise<InstallResult> {
+export async function installApp(options: Common & { source: string; beforeReplace?: () => Promise<void> }): Promise<InstallResult> {
   checkRoot(options);
   if (!path.isAbsolute(options.source)) throw new Error('后台程序来源必须是绝对路径');
   await assertNoLinks(options.source);
@@ -323,6 +323,7 @@ export async function installApp(options: Common & { source: string }): Promise<
   await copyTree(options.source, partial, options.signal);
   aborted(options.signal);
   await writeMarker(partial, 'app', metadata.version, metadata.version);
+  if (await exists(target)) await options.beforeReplace?.();
   await commitPartial(options, partial, target);
   return { target, skipped: false };
 }

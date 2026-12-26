@@ -397,8 +397,12 @@
         "save_timeout": "保存超时，还没收到后台确认；请重新读取设置确认结果。",
         "disconnected": "后台连接断开了，连接恢复后请重新读取设置。",
         "memory_incomplete": "记忆系统模型的 Base URL 和模型名称要一起填，或者一起空着。",
-        "memory_incomplete_field": "「{{job}}」的 Base URL 和模型名称要一起填，或者一起空着。"
-      }
+        "memory_incomplete_field": "「{{job}}」的 Base URL 和模型名称要一起填，或者一起空着。",
+        "listen_needs_gemini": "陪听要先填好 Gemini 的密钥、地址和模型。",
+        "listen_consent_required": "打开陪听前要先同意录音说明，请把开关再打开一次。"
+      },
+      "listen": "陪听",
+      "listenHelp": "让凛祢听你在音乐软件里放的歌，陪你一起聊"
     },
     "tabs": {
       "general": "通用",
@@ -705,7 +709,24 @@
       "missingKeyHint": "还没填 Gemini 密钥：请先在上方填好密钥并点「测试」确认可用，保存重启后才能正常使用。",
       "watchGuideTitle": "怎么使用",
       "watchStepUpload": "1. 发视频给她看：在聊天输入框左下角点「+」上传视频文件，发送给凛祢，请她看看并和你聊。",
-      "watchStepTogether": "2. 一起陪看：开启上方开关、保存并重启凛祢后，用 PotPlayer 播放本地视频；切换到「桌宠模式」，右键点击凛祢，在菜单里点一下「陪看」打上勾，就进入陪看模式了（再点一下取消勾选即可退出）。"
+      "watchStepTogether": "2. 一起陪看：开启上方开关、保存并重启凛祢后，用 PotPlayer 播放本地视频；切换到「桌宠模式」，右键点击凛祢，在菜单里点一下「陪看」打上勾，就进入陪看模式了（再点一下取消勾选即可退出）。",
+      "titleWithListen": "陪看·陪听",
+      "descriptionWithListen": "配置 Gemini 服务，让凛祢看懂视频，并在桌宠模式下陪你看本地视频、一起听歌",
+      "geminiCardTitleWithListen": "视觉与听觉服务（Gemini）",
+      "geminiCardHelpWithListen": "填好下面的 Gemini 密钥、地址和模型，开启开关并保存重启后，即可用于发视频给凛祢看、一起陪看和陪听。此项与「模型密钥」里聊天用的 Google 模型分开配置。",
+      "listenNeedsGemini": "陪听要用 Gemini：请先在本页「视觉与听觉服务（Gemini）」里填好密钥、地址和模型，点「测试」确认能用，再打开这个开关。",
+      "listenStartFailed": "陪听开关已打开，但录音小工具没能启动。重启凛祢后看看右下角有没有它的图标。",
+      "listenConsent": {
+        "text": "陪听需要一个小工具，它会随电脑启动，把你在音乐软件里播放的歌录下来，存在这台电脑上。一起听歌时，歌曲声音会发给你填写的 Gemini 服务。",
+        "noPrompt": "不再提示",
+        "accept": "接受并打开",
+        "decline": "不接受"
+      },
+      "listenGuideTitle": "怎么使用",
+      "listenStepEnable": "1. 打开上方开关，右下角会出现录音小工具的图标。酷狗音乐、QQ音乐、网易云音乐和哔哩哔哩的电脑客户端里放的歌会录下来存在这台电脑上，浏览器里放的不录。",
+      "listenStepMenu": "2. 重启凛祢后切换到「桌宠模式」，右键点击凛祢，在菜单里点「陪听」打上勾，她就陪你听歌。",
+      "listenStepOff": "3. 右键右下角的图标可以暂停录音、打开存歌的文件夹。关掉开关并保存后，小工具退出、不再随电脑启动，录好的歌会留着。",
+      "listenTurnedOn": "已保存。重启凛祢后，就能在右键菜单里给「陪听」打勾。"
     }
   },
   "footer": {
@@ -1016,7 +1037,8 @@
     "support": "支持开发者",
     "errorTitle": "凛祢",
     "routeError": "通道没有切换成功，请重新打开右键菜单确认后再试。",
-    "watchError": "陪看没有切换成功，请重新打开右键菜单确认后再试。"
+    "watchError": "陪看没有切换成功，请重新打开右键菜单确认后再试。",
+    "listenError": "还没连上后台，陪听没有切换。请确认已连接后再试。"
   },
   "desktopConsole": {
     "title": "凛祢的后台输出 / Rinne backend output",
@@ -1133,5 +1155,8 @@
       "action": "打开下载页"
     },
     "progress": "凛祢 - 更新下载中 {{percent}}%"
+  },
+  "listenTogether": {
+    "menuItem": "陪听"
   }
 }

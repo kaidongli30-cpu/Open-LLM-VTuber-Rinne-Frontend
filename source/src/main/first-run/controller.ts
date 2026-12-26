@@ -19,6 +19,7 @@ import { selectDefaultRoot, listDrives, inspectLocation, ensureOwnedDirectory, c
 import { pieceSpace, remainingSpaceNeed, type PendingSpace } from './space';
 import * as installer from './installer';
 import * as move from './move';
+import { quitListenRecorder } from './listen-recorder';
 import { currentUiLanguage } from '../ui-language';
 import { withReplyLanguageTemplate } from './reply-language';
 
@@ -85,6 +86,10 @@ export class FirstRunController {
   private log(line: string): void {
     mkdirSync(join(this.userData, 'logs'), { recursive: true });
     appendFileSync(join(this.userData, 'logs', 'first-run.log'), `${new Date().toISOString()} ${line}\n`);
+  }
+  /** 陪听's recording helper gets out of the way of anything that replaces or moves what it runs from. */
+  private quitRecorder(root: string): Promise<void> {
+    return quitListenRecorder(root, (line) => this.log(line));
   }
   private update(patch: Partial<FirstRunState>): void {
     // Every change of the settings file in use comes with existingConfig, so the values shown follow it.
@@ -206,6 +211,7 @@ export class FirstRunController {
     const running = { ...shown, canCancel: true };
     this.update({ phase: 'preparing', root: note.from, move: { ...running, step: 'checking' } });
     let lastShown = 0;
+    await this.quitRecorder(note.from);
     const result = await move.runMove({ userData: this.userData, from: note.from, to: note.to, previous: previous!,
       signal: this.moveAbort.signal, log, commit: (next) => writeJson(join(this.userData, 'rinne-first-run.json'), next),
       onStage: (step) => this.update({ move: { ...running, step, canCancel: step !== 'finishing' } }),
@@ -327,7 +333,8 @@ export class FirstRunController {
     }
     this.update({ phase: 'preparing', error: null, diary: null });
     this.update({ item: 'app', activity: 'copying' });
-    await installer.installApp({ root, source: this.source, ownership: this.ownership, persist: this.persist, signal });
+    await installer.installApp({ root, source: this.source, ownership: this.ownership, persist: this.persist, signal,
+      beforeReplace: () => this.quitRecorder(root) });
     for (const piece of this.manifest.pieces.filter((p) => p.stage === 'first')) await this.installPiece(piece);
     this.addRuntimeLibraries();
     const firstBytes = this.manifest.pieces.filter((p) => p.stage === 'first')
@@ -442,6 +449,8 @@ export class FirstRunController {
     let movedTo = this.legacyReplacing ? legacy.readImportRequest(this.userData)?.movedTo ?? null : null;
     const moveFirst = this.legacyReplacing && !movedTo && existsSync(join(root, 'data'));
     const nothingCopied = { done: 0, total: summary!.totalBytes };
+    // The recording helper works inside the data folder.
+    if (moveFirst) await this.quitRecorder(root);
     // Without byte counts the screen says that the current data is being moved aside.
     this.updateLegacy({ step: 'copying', copied: moveFirst ? null : nothingCopied, error: null, keptAt: null });
     if (moveFirst) {
@@ -541,6 +550,8 @@ export class FirstRunController {
     const root = this.ownership.root;
     const signal = this.abort.signal;
     if (await this.pieceReady(root, piece)) { this.installed[piece.id] = true; return; }
+    // Its Python and its ffmpeg (the voice pack) come from these.
+    if (piece.target === 'python' || piece.target === 'voice') await this.quitRecorder(root);
     await rm(join(root, 'runtime', piece.target, installer.PIECE_MARKER), { force: true });
     const files: Record<string, string> = {};
     let completed = 0;

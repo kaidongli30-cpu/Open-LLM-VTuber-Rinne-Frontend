@@ -208,14 +208,18 @@ test('app copies only on version change and preserves source', async (t) => {
   await fs.mkdir(source);
   await fs.writeFile(path.join(source, 'rinne-app.json'), JSON.stringify({ version: '1' }));
   await fs.writeFile(path.join(source, 'app.txt'), 'one');
-  const options = { ...context, source };
+  // What still has to leave is asked only when an installed program is about to be replaced.
+  const asked = [];
+  const options = { ...context, source, beforeReplace: async () => { asked.push(await fs.readFile(path.join(context.root, 'runtime/app/app.txt'), 'utf8')); } };
   assert.equal((await installer.installApp(options)).skipped, false);
   await fs.writeFile(path.join(source, 'app.txt'), 'two');
   assert.equal((await installer.installApp(options)).skipped, true);
+  assert.deepEqual(asked, []);
   assert.equal(await fs.readFile(path.join(context.root, 'runtime/app/app.txt'), 'utf8'), 'one');
   await fs.writeFile(path.join(source, 'rinne-app.json'), JSON.stringify({ version: '2' }));
   assert.equal((await installer.installApp(options)).skipped, false);
   assert.equal(await fs.readFile(path.join(context.root, 'runtime/app/app.txt'), 'utf8'), 'two');
+  assert.deepEqual(asked, ['one']);
 });
 
 test('location change waits cancellation, deletes only owned trees and preserves user data', async (t) => {

@@ -14,6 +14,8 @@ export interface SettingsSnapshot {
   models: { anthropic: SettingsModel[]; openai: SettingsModel[]; google?: SettingsModel[] };
   /** null when the backend is older than the memory models. */
   memory_models: Record<MemoryJob, MemoryModelState> | null;
+  /** What turning 陪听 on still needs; null where it cannot run. */
+  listen: { consent_needed: boolean; gemini_ready: boolean } | null;
 }
 export interface SettingsError { code: string; field?: string }
 /** Summarize only this job's saved source; never borrow another row's model. */
@@ -50,7 +52,7 @@ export function officialRouteOptions(snapshot: SettingsSnapshot | null,
     || (route === 'apinebula' ? relay : route === 'google' ? google : snapshot.keys[route]?.filled === true))
     .map((route) => ({ value: route, labelKey: `settings.models.providers.${route === 'apinebula' ? 'relay' : route}`, checked: route === current }));
 }
-export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'gemini_base_url', 'gemini_model', 'google_model', 'google_effort', 'deepseek_key', 'relay_key', 'gemini_key', 'google_key', 'route', 'reply_language'] as const;
+export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'listen_enabled', 'gemini_base_url', 'gemini_model', 'google_model', 'google_effort', 'deepseek_key', 'relay_key', 'gemini_key', 'google_key', 'route', 'reply_language'] as const;
 /** memory_<job>_base_url / _key / _model: the key is write-only, null clears it. */
 export const MEMORY_FIELDS = MEMORY_JOBS.flatMap((job) => [`memory_${job}_base_url`, `memory_${job}_key`, `memory_${job}_model`]);
 export const MEMORY_TARGETS = MEMORY_JOBS.map((job) => `memory_${job}` as MemoryTarget);
@@ -59,7 +61,7 @@ const memoryKeyFields = new Set(MEMORY_JOBS.map((job) => `memory_${job}_key`));
 const fields = new Set<string>([...SETTINGS_FIELDS, ...MEMORY_FIELDS]);
 const secretFields = new Set(['deepseek_key', 'relay_key', 'gemini_key', 'google_key', ...memoryKeyFields]);
 const trimmedFields = new Set([...secretFields, 'relay_base_url', 'relay_model', 'gemini_base_url', 'gemini_model', 'google_model', ...memoryTextFields]);
-const errorCodes = new Set(['not_local', 'changed_on_disk', 'invalid_value', 'validation_failed', 'write_failed', 'official_route_off', 'save_timeout', 'disconnected', 'memory_incomplete', 'new_key_required', 'https_address_required']);
+const errorCodes = new Set(['not_local', 'changed_on_disk', 'invalid_value', 'validation_failed', 'write_failed', 'official_route_off', 'save_timeout', 'disconnected', 'memory_incomplete', 'new_key_required', 'https_address_required', 'listen_needs_gemini', 'listen_consent_required']);
 const testTargets = new Set<string>(['deepseek', 'relay', 'gemini', 'google', ...MEMORY_TARGETS]);
 const testStatuses = new Set(['ok', 'invalid_key', 'unreachable', 'timeout', 'error', 'model_missing']);
 const geminiStatuses = new Set([
@@ -79,7 +81,7 @@ export function geminiCheckCopy(status: unknown) {
     : { key: `settings.models.geminiCheck.${safe}` };
 }
 
-const defaults: Record<string, unknown> = { llm_provider: '', search_enabled: false, cny_line: null, usd_line: null, relay_base_url: '', relay_model: '', anthropic_model: '', anthropic_thinking: false, anthropic_effort: null, openai_model: '', openai_effort: null, media_enabled: false, gemini_base_url: '', gemini_model: '', google_model: '', google_effort: null };
+const defaults: Record<string, unknown> = { llm_provider: '', search_enabled: false, cny_line: null, usd_line: null, relay_base_url: '', relay_model: '', anthropic_model: '', anthropic_thinking: false, anthropic_effort: null, openai_model: '', openai_effort: null, media_enabled: false, listen_enabled: null, gemini_base_url: '', gemini_model: '', google_model: '', google_effort: null };
 const OFFICIAL_HOSTS = new Set(['api.anthropic.com', 'api.openai.com']);
 
 /** The same rule as the backend: an official host, or an Anthropic key. */
@@ -145,7 +147,9 @@ export function normalizeSettingsSnapshot(raw: any): SettingsSnapshot {
   // Only Google lists 'minimal', the level below 'low'.
   const google = Array.isArray(raw?.models?.google) ? { google: models('google').map((model) => (model.efforts.includes('minimal')
     ? { ...model, efforts: ['minimal', ...model.efforts.filter((effort) => effort !== 'minimal')] } : model)) } : {};
-  return { revision: typeof raw?.revision === 'string' ? raw.revision : '', pending_restart: raw?.pending_restart === true, official_route_enabled: raw?.official_route_enabled === true, use_mcpp: raw?.use_mcpp === true, route: typeof raw?.route === 'string' ? raw.route : '', values, keys, models: { anthropic: models('anthropic'), openai: models('openai'), ...google }, memory_models: memoryModels };
+  return { revision: typeof raw?.revision === 'string' ? raw.revision : '', pending_restart: raw?.pending_restart === true, official_route_enabled: raw?.official_route_enabled === true, use_mcpp: raw?.use_mcpp === true, route: typeof raw?.route === 'string' ? raw.route : '', values, keys, models: { anthropic: models('anthropic'), openai: models('openai'), ...google }, memory_models: memoryModels,
+    listen: raw?.listen && typeof raw.listen === 'object'
+      ? { consent_needed: raw.listen.consent_needed !== false, gemini_ready: raw.listen.gemini_ready === true } : null };
 }
 
 export interface SettingsTransport {
@@ -224,6 +228,8 @@ export function requestSettings(transport: SettingsTransport, message: object, r
   return queue.submit(message, reply, timeout, callback);
 }
 
+export interface SettingsSaveResult { ok: boolean; restart_needed?: boolean; listen_started?: boolean }
+
 /** A settings-window session. It never copies stored secrets into its draft. */
 export class SettingsClient {
   snapshot: SettingsSnapshot | null = null;
@@ -235,7 +241,9 @@ export class SettingsClient {
   private readTimer?: ReturnType<typeof setTimeout>;
   private saveTimer?: ReturnType<typeof setTimeout>;
   private keyTests = new Set<string>();
-  private resolveSave?: (result: { ok: boolean; restart_needed?: boolean }) => void;
+  private resolveSave?: (result: SettingsSaveResult) => void;
+  /** The pop-up's yes to 陪听; it goes with the save that turns it on. */
+  private listenConsent: { accepted: true; no_prompt: boolean; language: string } | null = null;
   private subscriptions: { unsubscribe(): void }[] = [];
   private requests = new Set<() => void>();
   private disposed = false;
@@ -271,6 +279,7 @@ export class SettingsClient {
   value(name: string) { return Object.prototype.hasOwnProperty.call(this.draft, name) ? this.draft[name] : name === 'route' ? this.snapshot?.route : this.snapshot?.values[name]; }
   setField(name: string, input: unknown) {
     if (!fields.has(name) || this.saving) return;
+    if (name === 'listen_enabled' && input !== true) this.listenConsent = null;
     if (name === 'reply_language' && (this.snapshot?.values.reply_language === undefined
       || (input !== 'zh' && input !== 'en' && input !== 'ja'))) return;
     const value = trimmedFields.has(name) && typeof input === 'string' ? input.trim() : input;
@@ -286,6 +295,12 @@ export class SettingsClient {
     if (name.startsWith('google_') && !this.keyTests.has('google')) delete this.testResults.google;
     this.changed();
   }
+  allowListening(noPrompt: boolean, language: string) {
+    if (this.saving) return;
+    const short = language.slice(0, 2);
+    this.listenConsent = { accepted: true, no_prompt: noPrompt, language: ['zh', 'en', 'ja'].includes(short) ? short : '' };
+    this.setField('listen_enabled', true);
+  }
   testKey(target: KeyTestTarget) {
     if (!testTargets.has(target) || this.saving || this.transport.getCurrentState() !== 'OPEN' || this.phase !== 'ready' || this.keyTests.has(target)) return;
     const hasModelField = target === 'gemini' || target.startsWith('memory_');
@@ -300,7 +315,7 @@ export class SettingsClient {
     }, 'settings-test-result', 16000);
     this.changed();
   }
-  save(): Promise<{ ok: boolean; restart_needed?: boolean }> {
+  save(): Promise<SettingsSaveResult> {
     if (!Object.keys(this.draft).length) return Promise.resolve({ ok: true });
     if (this.saving) return Promise.resolve({ ok: false });
     if (this.phase !== 'ready' || !this.snapshot || this.transport.getCurrentState() !== 'OPEN') {
@@ -314,8 +329,11 @@ export class SettingsClient {
       }
     }
     this.saving = true; this.error = null;
-    const promise = new Promise<{ ok: boolean; restart_needed?: boolean }>((resolve) => { this.resolveSave = resolve; });
-    this.send({ type: 'settings-save', revision: this.snapshot.revision, changes }, 'settings-saved', 10000);
+    const promise = new Promise<SettingsSaveResult>((resolve) => { this.resolveSave = resolve; });
+    this.send({
+      type: 'settings-save', revision: this.snapshot.revision, changes,
+      ...(changes.listen_enabled === true && this.listenConsent ? { listen_consent: this.listenConsent } : {}),
+    }, 'settings-saved', 10000);
     this.changed();
     return promise;
   }
@@ -327,7 +345,7 @@ export class SettingsClient {
     if (message?.type === 'settings-snapshot') {
       const keepDraft = this.phase === 'ready';
       clearTimeout(this.readTimer); this.snapshot = normalizeSettingsSnapshot(message); this.phase = 'ready';
-      if (!keepDraft) this.draft = {};
+      if (!keepDraft) { this.draft = {}; this.listenConsent = null; }
       this.changed();
     } else if (message?.type === 'settings-saved' && this.saving) {
       clearTimeout(this.saveTimer); this.saving = false;
@@ -339,8 +357,12 @@ export class SettingsClient {
           pending_restart: message.restart_needed === true,
         };
       }
-      this.draft = {};
-      this.resolveSave?.({ ok: true, restart_needed: message.restart_needed === true }); this.resolveSave = undefined; this.changed();
+      this.draft = {}; this.listenConsent = null;
+      this.resolveSave?.({
+        ok: true, restart_needed: message.restart_needed === true,
+        ...(typeof message.listen_started === 'boolean' ? { listen_started: message.listen_started } : {}),
+      });
+      this.resolveSave = undefined; this.changed();
     } else if (message?.type === 'settings-test-result' && testTargets.has(message.target)) {
       const target = message.target as KeyTestTarget;
       if (!this.keyTests.has(target)) return;

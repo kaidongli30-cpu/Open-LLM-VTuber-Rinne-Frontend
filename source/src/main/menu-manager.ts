@@ -3,7 +3,7 @@ import {
   Tray, nativeImage, Menu, BrowserWindow, ipcMain, screen, MenuItemConstructorOptions, app, dialog,
 } from 'electron';
 import { routeMenuItems } from './route-menu';
-import { watchMenuItems } from './watch-menu';
+import { listenMenuItems, watchMenuItems } from './watch-menu';
 import { normalizeUiLanguage, type UiLanguage } from '../shared/ui-language';
 import { currentUiLanguage } from './ui-language';
 import { uiCopy } from './ui-copy';
@@ -126,7 +126,10 @@ export class MenuManager {
     };
     const routeItems = routeMenuItems(routes, (route) => event.sender.send('route-selected', route), routeLabels);
     const watchLabel = language === 'zh' ? undefined : copy.watchTogether.menuItem;
-    const watchItems = watchMenuItems(watch, (watching) => event.sender.send('watch-selected', watching), watchLabel);
+    const watchItems = [
+      ...watchMenuItems(watch, (watching) => event.sender.send('watch-selected', watching), watchLabel),
+      ...listenMenuItems(watch, (listening) => event.sender.send('listen-selected', listening), copy.listenTogether.menuItem),
+    ];
     const template: MenuItemConstructorOptions[] = [
       {
         label: text.microphone,
@@ -223,6 +226,11 @@ export class MenuManager {
       if (!BrowserWindow.fromWebContents(event.sender)) return;
       const { desktopMenu: text } = uiCopy[this.lastMenuLanguage ?? currentUiLanguage()];
       void dialog.showMessageBox({ type: 'error', title: text.errorTitle, message: text.watchError });
+    });
+    ipcMain.on('listen-switch-error', (event) => {
+      if (!BrowserWindow.fromWebContents(event.sender)) return;
+      const { desktopMenu: text } = uiCopy[this.lastMenuLanguage ?? currentUiLanguage()];
+      void dialog.showMessageBox({ type: 'error', title: text.errorTitle, message: text.listenError });
     });
     ipcMain.on('show-context-menu', (event, routes: unknown = [], watch: unknown = null, language?: unknown) => {
       const win = BrowserWindow.fromWebContents(event.sender);

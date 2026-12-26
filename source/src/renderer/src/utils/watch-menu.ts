@@ -1,6 +1,7 @@
 import type { RouteMenuBridge, RouteMenuItem } from './route-menu';
 
-export interface WatchMenuState { enabled: boolean; watching: boolean }
+/** ``listening`` comes along when the backend can also listen to music. */
+export interface WatchMenuState { enabled: boolean; watching: boolean; listening?: boolean }
 export interface WatchMenuItem extends WatchMenuState { label: string }
 export interface WatchMenuTransport {
   getCurrentState(): string;
@@ -12,6 +13,8 @@ export interface WatchMenuBridge extends RouteMenuBridge {
   showContextMenuWithRoutes(items: RouteMenuItem[], watch?: WatchMenuItem | null): void;
   onWatchSelected?(callback: (watching: boolean) => void): () => void;
   showWatchSwitchError?(): void;
+  onListenSelected?(callback: (listening: boolean) => void): () => void;
+  showListenSwitchError?(): void;
 }
 
 interface WatchRequest {
@@ -49,6 +52,17 @@ export class WatchMenuController {
       }),
     ];
     this.unsubscribe = [this.bridge.onWatchSelected((watching) => { void this.select(watching); })];
+    // No answer to wait for: the next menu shows the tick as it is.
+    // Report only when the message is known not to have been sent.
+    const stop = this.bridge.onListenSelected?.((listening) => {
+      if (this.stopped) return;
+      let sent: boolean | void = false;
+      try {
+        if (this.transport.getCurrentState() === 'OPEN') sent = this.transport.sendMessage({ type: 'listen-together-set', listening });
+      } catch { sent = false; }
+      if (sent === false) this.bridge.showListenSwitchError?.();
+    });
+    if (stop) this.unsubscribe.push(stop);
   }
 
   /** The bridge for the route controller: its menu waits for the tick. */
@@ -116,7 +130,10 @@ export class WatchMenuController {
     // A late answer still proves the backend knows the watch mode.
     this.unanswered = false;
     const valid = typeof message.enabled === 'boolean' && typeof message.watching === 'boolean';
-    this.finish(valid ? { enabled: message.enabled, watching: message.watching } : null, valid);
+    this.finish(valid ? {
+      enabled: message.enabled, watching: message.watching,
+      ...(typeof message.listening === 'boolean' ? { listening: message.listening } : {}),
+    } : null, valid);
   }
 
   private finish(state: WatchMenuState | null, answered = false) {

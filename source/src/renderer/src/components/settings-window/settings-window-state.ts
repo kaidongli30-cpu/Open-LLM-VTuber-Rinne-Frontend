@@ -41,7 +41,7 @@ export function scrollSettingsToTop() {
   requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-settings-scroll="true"]')?.scrollTo({ top: 0 }));
 }
 
-export const OPEN_SETTINGS_DROPDOWN = '[data-scope="select"][data-part="content"][data-state="open"], [role="listbox"][data-state="open"], [data-scope="menu"][data-part="content"][data-state="open"]';
+export const OPEN_SETTINGS_DROPDOWN = '[data-scope="select"][data-part="content"][data-state="open"], [role="listbox"][data-state="open"], [data-scope="menu"][data-part="content"][data-state="open"], [data-settings-popup="true"]';
 
 export function escapeCancelsSettings(
   event: { key: string; defaultPrevented: boolean; isComposing: boolean },

@@ -101,6 +101,7 @@ function bootMain(env, { lock = true, mkdirError, setPathError } = {}) {
         "./smart-app-control-startup": {},
         "./rinne-legacy-loader": {},
         "./release-update": {},
+        "./whats-new": {},
         "./backend-update": {},
         "./launcher/launch-config": {},
         "./launcher/launcher": {},

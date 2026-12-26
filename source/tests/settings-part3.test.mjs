@@ -110,7 +110,7 @@ test('part3: invalid_value names every known field using the existing localized 
     llm_provider: 'chatModel', route: 'chatModel', search_enabled: 'search',
     cny_line: 'cnyLine', usd_line: 'usdLine', relay_base_url: 'relayUrl', relay_model: 'relayModel',
     anthropic_model: 'anthropicModel', anthropic_thinking: 'thinking', anthropic_effort: 'anthropicEffort',
-    openai_model: 'openaiModel', openai_effort: 'openaiEffort', media_enabled: 'media',
+    openai_model: 'openaiModel', openai_effort: 'openaiEffort', media_enabled: 'media', listen_enabled: 'listen',
     gemini_base_url: 'geminiUrl', gemini_model: 'geminiModel',
     google_key: 'googleKey', google_model: 'googleModel', google_effort: 'googleEffort',
     reply_language: 'replyLanguage',

@@ -401,8 +401,12 @@
         "save_timeout": "Saving timed out without confirmation from the backend. Reload settings to check the result.",
         "disconnected": "The backend connection was lost. Reload settings after it reconnects.",
         "memory_incomplete": "A memory model needs both a Base URL and a model name, or neither.",
-        "memory_incomplete_field": "\"{{job}}\" needs both a Base URL and a model name, or neither."
-      }
+        "memory_incomplete_field": "\"{{job}}\" needs both a Base URL and a model name, or neither.",
+        "listen_needs_gemini": "Listen together needs a Gemini key, address, and model first.",
+        "listen_consent_required": "Please accept the recording notice before turning on Listen together: switch it on again."
+      },
+      "listen": "Listen together",
+      "listenHelp": "Let Rinne listen along to the songs you play in your music apps and chat with you about them"
     },
     "tabs": {
       "general": "General",
@@ -712,7 +716,24 @@
       "missingKeyHint": "No Gemini key entered yet: fill in the key above, run Test to verify, then save and restart Rinne before using this feature.",
       "watchGuideTitle": "How to use",
       "watchStepUpload": "1. Send a video: click \"+\" at the bottom-left of the chat input bar to upload a video file and send it to Rinne to watch and talk about with you.",
-      "watchStepTogether": "2. Watch together: enable the switch above, save, and restart Rinne. Play a local video in PotPlayer, switch to Pet Mode, right-click Rinne, and click \"Watch together\" to check it on (click again to turn it off)."
+      "watchStepTogether": "2. Watch together: enable the switch above, save, and restart Rinne. Play a local video in PotPlayer, switch to Pet Mode, right-click Rinne, and click \"Watch together\" to check it on (click again to turn it off).",
+      "titleWithListen": "Watch & listen",
+      "descriptionWithListen": "Set up Gemini so Rinne can understand videos, watch local videos with you, and listen to music with you in pet mode",
+      "geminiCardTitleWithListen": "Vision & audio service (Gemini)",
+      "geminiCardHelpWithListen": "Fill in the Gemini key, address, and model below, turn on a switch, then save and restart Rinne to use video uploads, watch together, and listen together. This is separate from the Google chat model under Models.",
+      "listenNeedsGemini": "Listen together uses Gemini: first fill in the key, address, and model under \"Vision & audio service (Gemini)\" on this page, run Test, then turn this on.",
+      "listenStartFailed": "Listen together is on, but the recording helper did not start. Restart Rinne and check for its icon at the bottom right of the screen.",
+      "listenConsent": {
+        "text": "Listen together needs a small helper. It starts with your computer, records the songs you play in your music apps, and saves them on this computer. While you listen together, the song audio is sent to the Gemini service you set up.",
+        "noPrompt": "Don't show this again",
+        "accept": "Accept and turn on",
+        "decline": "Don't accept"
+      },
+      "listenGuideTitle": "How to use",
+      "listenStepEnable": "1. Turn on the switch above and the recording helper appears as an icon at the bottom right. Songs played in the Kugou Music, QQ Music, NetEase Cloud Music and Bilibili desktop apps are saved on this computer; anything played in a browser is not recorded.",
+      "listenStepMenu": "2. Restart Rinne, switch to Pet Mode, right-click Rinne, and check \"Listen together\" so she listens with you.",
+      "listenStepOff": "3. Right-click the icon to pause recording or open the song folder. When you turn the switch off and save, the helper quits and no longer starts with your computer; saved songs are kept.",
+      "listenTurnedOn": "Saved. Restart Rinne, then check \"Listen together\" in her right-click menu."
     }
   },
   "footer": {
@@ -1031,7 +1052,8 @@
     "support": "Support the developer",
     "errorTitle": "Rinne",
     "routeError": "The route was not switched. Open the right-click menu again to check, then try again.",
-    "watchError": "Watch-together was not switched. Open the right-click menu again to check, then try again."
+    "watchError": "Watch-together was not switched. Open the right-click menu again to check, then try again.",
+    "listenError": "Not connected to the backend, so listen together was not switched. Check the connection and try again."
   },
   "desktopConsole": {
     "title": "Rinne backend output",
@@ -1148,5 +1170,8 @@
       "action": "Open download page"
     },
     "progress": "Rinne - downloading update {{percent}}%"
+  },
+  "listenTogether": {
+    "menuItem": "Listen together"
   }
 }

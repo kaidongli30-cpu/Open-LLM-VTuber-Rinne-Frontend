@@ -10,6 +10,8 @@ declare global {
       onSupportDeveloper?: (callback: () => void) => () => void;
       getSmartAppControlNotice?: () => Promise<import('../shared/smart-app-control').SmartAppControlState>;
       dismissSmartAppControlNotice?: () => void;
+      getWhatsNew?: () => Promise<import('../shared/whats-new').WhatsNew | null>;
+      dismissWhatsNew?: () => void;
       setIgnoreMouseEvents: (ignore: boolean) => void;
       toggleForceIgnoreMouse: () => void;
       onForceIgnoreMouseChanged: (

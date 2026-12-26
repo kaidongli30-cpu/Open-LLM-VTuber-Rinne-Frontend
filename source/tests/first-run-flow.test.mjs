@@ -305,7 +305,7 @@ function controllerFixture({ replyLanguage = 'zh', existingConfig = false, confi
   const handlers = new Map();
   const sender = { send: () => {} };
   const h = { ...fixture, manifest, handlers, keyStore, children: [], wakeCalls: [], installs: [], updates: [], meetCalls: 0, dialogs: 0, importRestarts: [],
-    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null, longTimers: [], runtimeLibs: [] };
+    free: Infinity, needs: [], ownedDirs: [], sizes: new Map(), pick: null, longTimers: [], runtimeLibs: [], recorderQuits: [] };
   // Timeouts of a minute or more wait until the test fires them.
   const timers = {
     setTimeout: (callback, ms) => {
@@ -355,6 +355,13 @@ function controllerFixture({ replyLanguage = 'zh', existingConfig = false, confi
     'node:fs/promises': { rm: async (file) => disk.rmSync(file) },
     'node:child_process': { spawn },
     './legacy': legacy,
+    // 陪听's recording helper: here only the moment it is asked to quit is recorded.
+    './listen-recorder': {
+      quitListenRecorder: async (from) => {
+        h.recorderQuits.push({ root: from, appVersion: disk.existsSync(win.join(from, 'runtime', 'app', 'rinne-app.json'))
+          ? disk.readFileSync(win.join(from, 'runtime', 'app', 'rinne-app.json'), 'utf8') : null });
+      },
+    },
     // No move was asked for in these runs; the move itself has its own tests (first-run-move.test.mjs).
     './move': { recoverMove: async () => h.recovery ?? { kind: 'none' } },
     '../ui-language': { currentUiLanguage: () => replyLanguage },
@@ -405,10 +412,14 @@ function controllerFixture({ replyLanguage = 'zh', existingConfig = false, confi
       },
       PIECE_MARKER: '.rinne-piece.json', SevenZipError: class SevenZipError extends Error {},
       markerMatches: async (_root, piece) => disk.existsSync(win.join(root, 'runtime', piece.target, '.rinne-piece.json')),
-      installApp: async () => {
+      installApp: async (options) => {
         const error = h.appError;
         h.appError = null;
         if (error) throw error;
+        // Like the real one, only a different installed version is replaced.
+        const installed = win.join(root, 'runtime', 'app', 'rinne-app.json');
+        if (disk.existsSync(installed)
+          && disk.readFileSync(installed, 'utf8') !== disk.readFileSync(win.join('G:\\FlowResources', 'rinne-app', 'rinne-app.json'), 'utf8')) await options.beforeReplace?.();
         disk.writeFileSync(win.join(root, 'runtime', 'app', 'rinne-app.json'),
           disk.readFileSync(win.join('G:\\FlowResources', 'rinne-app', 'rinne-app.json')));
       }, installArchive: install,
@@ -685,6 +696,23 @@ test('an update that only puts a new program in stays marked until chat opens', 
 });
 
 const moveNote = { from: 'G:\\Old\\RinneEden', to: root, stage: 'switched', toCreated: false, fromOwned: false, keptAt: null };
+
+test('an update asks the listening recorder to quit while the old program is still there', async () => {
+  const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
+  newVersion(h);
+  const installed = h.disk.readFileSync(win.join(root, 'runtime', 'app', 'rinne-app.json'), 'utf8');
+  await h.controller.start(true);
+  await finishStart(h);
+  assert.deepEqual(plain(h.recorderQuits), [{ root, appVersion: installed }]);
+});
+
+test('a new installation and an unchanged start have no recorder to ask', async () => {
+  const fresh = controllerFixture({ fakeDownloads: true });
+  fresh.disk.rmSync(win.join(root, 'runtime', 'app', 'rinne-app.json'));
+  await fresh.controller.start();
+  await until(() => fresh.children.length === 1);
+  assert.equal(fresh.recorderQuits.length, 0);
+});
 
 test('after a finished move Rinne opens the chat by herself, and the page says where the old data stays (MON-283)', async () => {
   const h = controllerFixture({ existingConfig: true, storedKey: false, fakeDownloads: true });
@@ -1160,6 +1188,7 @@ test('replacing from Settings moves the data aside and puts it back when the imp
   await until(() => h.children.length === 2);
   const { movedTo } = h.legacy.readImportRequest(userData);
   assert.match(movedTo, /data-搬家前-\d{8}-\d{6}$/);
+  assert.deepEqual(h.recorderQuits.map((quit) => quit.root), [root], 'the recorder lets go of the data folder first');
   assert.equal(h.disk.existsSync(chats), false);
   assert.equal(h.disk.existsSync(win.join(movedTo, 'chat_history', 'new.json')), true);
   assert.equal(flag(h.children[1], '--current-config'), win.join(movedTo, 'conf.yaml'));

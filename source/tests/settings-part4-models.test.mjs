@@ -107,13 +107,14 @@ function compileCompanionSettingsPage(snapshot, overrides = {}) {
     setField: noop, testKey: noop, reload: noop, ...overrides,
   };
   return compile(companionPageFile, {
-    react: { useId: () => `companion-description-${++nextId}` },
+    react: { useId: () => `companion-description-${++nextId}`, useState: (initial) => [initial, noop] },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@chakra-ui/react': Object.fromEntries(['Box', 'Button', 'Grid', 'Input', 'Stack', 'Text'].map((name) => [name, name])),
     'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
     '@/context/settings-api-context': { useSettingsApi: () => api },
     '@/components/ui/switch': { Switch: 'Switch' },
     './settings-fields': Object.fromEntries(['SettingsCard', 'SettingsInput', 'SettingsRow'].map((name) => [name, name])),
+    './listen-consent-popup': { ListenConsentPopup: 'ListenConsentPopup' },
   }, { URL }).CompanionSettingsPage;
 }
 
