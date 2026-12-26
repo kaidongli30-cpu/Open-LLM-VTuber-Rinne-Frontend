@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
-  "version": "3.1.2",
-  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.1.2",
+  "version": "3.2.0",
+  "release_page": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.2.0",
   "installer": {
-    "name": "open-llm-vtuber-3.1.2-setup.exe",
-    "size": 352583662,
-    "sha256": "fef7d8071b2139cf3cc1d9de5d410e97a735a5330c162c41ffee40c1acd317de",
+    "name": "open-llm-vtuber-3.2.0-setup.exe",
+    "size": 352825741,
+    "sha256": "5ff00e85740f25716294abee71895ad202e8f3a0aae402ddd01a219e7f2809b2",
     "sources": [
       {
         "host": "modelscope",
-        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.1.2-setup.exe"
+        "url": "https://www.modelscope.cn/api/v1/models/MoneShizuka/rinne-desktop/repo?Revision=master&FilePath=open-llm-vtuber-3.2.0-setup.exe"
       },
       {
         "host": "github",
-        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.1.2/open-llm-vtuber-3.1.2-setup.exe"
+        "url": "https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/download/rinne-desktop-v3.2.0/open-llm-vtuber-3.2.0-setup.exe"
       }
     ]
   },
   "notes": {
-    "zh": "新增「换位置」：在「设置 › 通用 › 高级」里，可以把凛祢整个搬到别的盘，聊天、日记、记忆都跟着走，不用重新下载。从 3.1.0 或更早版本更新的，还会修复一个安全问题，建议尽快更新。",
-    "en": "New: move all of Rinne to another drive in Settings › General › Advanced. Chats, diaries and memories go with her. Coming from 3.1.0 or earlier, you also get a security fix, so please update soon.",
-    "ja": "「設定 › 一般 › 詳細設定」の「場所を変更」で、凜祢をまるごと別のドライブへ移せるようになりました。チャット、日記、記憶も一緒に移ります。3.1.0 以前からの更新では、セキュリティの問題も修正されます。早めに更新してください。"
+    "zh": "凛祢会陪你听歌了：你放歌的时候，她会跟着一起听，随口聊两句。酷狗、网易云、QQ 音乐和哔哩哔哩的电脑客户端都可以，更新后在「设置 › 视频陪看」里打开。",
+    "en": "Rinne can now listen to music with you and chat a little while it plays. Works with the Kugou, NetEase Cloud Music, QQ Music and Bilibili desktop apps. Turn it on in Settings › Watch together.",
+    "ja": "凜祢が一緒に曲を聴いて、ひとことふたことおしゃべりするようになりました。酷狗音楽、NetEase Cloud Music、QQ音楽、Bilibili のデスクトップアプリに対応。「設定 › 動画を見る」でオンにできます。"
   }
 }
