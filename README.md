@@ -6,6 +6,7 @@
 
 | 版本 | 发布日期 | 主要变化 |
 | --- | --- | --- |
+| [3.3.0](CHANGELOG.md#330---2026-12-31) | 2026-12-31 | 陪看过的片子，凛祢会记得剧情，聊到时能接着聊；说话更稳，吞字和念一半就停的情况少了；「今日花费」能看到钱花在哪些功能上。 |
 | [3.2.0](CHANGELOG.md#320---2026-12-26) | 2026-12-26 | 新增「陪听」：你放歌的时候，凛祢会跟着一起听，随口聊两句。支持酷狗、网易云、QQ 音乐和哔哩哔哩的电脑客户端。 |
 | [3.1.2](CHANGELOG.md#312---2026-12-25) | 2026-12-25 | 设置新增「换位置」：可以把凛祢整个搬到别的盘，聊天、日记、记忆和下好的文件都跟着走。 |
 | [3.1.1](CHANGELOG.md#311---2026-12-24) | 2026-12-24 | 修复一个安全问题，建议所有 3.x 用户尽快更新。 |
@@ -22,7 +23,7 @@
 | [2.1.2](CHANGELOG.md#212---2026-10-20) | 2026-10-20 | 修正“关于”页版本显示；配套后端改进记忆、资料查找和对话处理。 |
 | [2.1.1](CHANGELOG.md#211---2026-09-30) | 2026-09-30 | 改善代理网络下的更新下载；配套后端修复旧版升级并改进记忆。 |
 
-[查看客户端更新日志](CHANGELOG.md) · [查看完整功能更新](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/blob/main/CHANGELOG.md) · [下载 3.2.0（魔搭）](https://www.modelscope.cn/models/MoneShizuka/rinne-desktop) · [下载 3.2.0（GitHub）](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.2.0)
+[查看客户端更新日志](CHANGELOG.md) · [查看完整功能更新](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne/blob/main/CHANGELOG.md) · [下载 3.3.0（魔搭）](https://www.modelscope.cn/models/MoneShizuka/rinne-desktop) · [下载 3.3.0（GitHub）](https://github.com/kaidongli30-cpu/Open-LLM-VTuber-Rinne-Frontend/releases/tag/rinne-desktop-v3.3.0)
 
 ## 建议配置
 
@@ -38,7 +39,7 @@
 
 ## 安装和启动
 
-1. 打开魔搭或 GitHub 的下载页，下载 `open-llm-vtuber-3.2.0-setup.exe`（Windows 10/11 64 位，约 0.4 GB）。
+1. 打开魔搭或 GitHub 的下载页，下载 `open-llm-vtuber-3.3.0-setup.exe`（Windows 10/11 64 位，约 0.4 GB）。
 2. 双击安装，可以选择安装到其他磁盘。Windows 提示“已保护你的电脑”时，点“更多信息”，再点“仍要运行”。
 3. 第一次打开时选一个放凛祢文件的位置，程序自己下载运行文件；下好后在设置窗口填一把 DeepSeek 密钥就能聊天。
 

@@ -13,29 +13,29 @@ export interface WhatsNew { version: string; text: Record<UiLanguage, WhatsNewTe
 export const NEXT_RELEASE = 'next';
 
 export const WHATS_NEW: WhatsNew | null = {
-  version: '3.2.0',
+  version: '3.3.0',
   text: {
     zh: {
-      title: '凛祢会陪你听歌了',
+      title: '凛祢会记得一起看过的剧情了',
       body: [
-        '你放歌的时候，她会跟着一起听，随口聊两句。酷狗、网易云、QQ 音乐和哔哩哔哩的电脑客户端都可以。',
-        '想试的话，去「设置 › 视频陪看」填好 Gemini 密钥、打开「陪听」，用法也写在那里。',
+        '以后聊到陪看过的片子，说出片名或第几集，她能想起剧情，接着和你聊。',
+        '她说话也更稳了：吞字、念到一半就停的情况会少一些，省略号处的停顿更自然。',
       ],
       button: '知道了',
     },
     en: {
-      title: 'Rinne can now listen to music with you',
+      title: 'Rinne now remembers what you watched together',
       body: [
-        'When you play a song, she listens along and chats a little. It works with the Kugou, NetEase Cloud Music, QQ Music and Bilibili desktop apps.',
-        'To try it, go to "Settings › Watch together", fill in your Gemini key and turn on "Listen together". The page also shows how to use it.',
+        'Mention something you watched together by its title or episode number, and she can recall the plot and talk about it with you.',
+        'Her voice is steadier too: fewer swallowed words and lines cut off halfway, and more natural pauses.',
       ],
       button: 'Got it',
     },
     ja: {
-      title: '凜祢が一緒に曲を聴けるようになりました',
+      title: '凜祢が、一緒に見た作品を覚えていてくれるようになりました',
       body: [
-        '曲を流すと、凜祢も一緒に聴いて、ひとことふたことおしゃべりします。酷狗音楽（KuGou）、NetEase Cloud Music、QQ音楽、Bilibili のデスクトップアプリに対応しています。',
-        '試すときは「設定 › 動画を見る」で Gemini の APIキーを入力し、「一緒に聴く」をオンにしてください。使い方もそこに書いてあります。',
+        '一緒に見た作品のタイトルや話数を出すと、凜祢が内容を思い出して話してくれます。',
+        '声も安定しました。言葉が抜けたり、途中で切れたりすることが減り、間の取り方も自然になりました。',
       ],
       button: 'わかりました',
     },
