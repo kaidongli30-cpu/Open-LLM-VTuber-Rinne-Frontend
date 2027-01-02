@@ -52,7 +52,7 @@ export function officialRouteOptions(snapshot: SettingsSnapshot | null,
     || (route === 'apinebula' ? relay : route === 'google' ? google : snapshot.keys[route]?.filled === true))
     .map((route) => ({ value: route, labelKey: `settings.models.providers.${route === 'apinebula' ? 'relay' : route}`, checked: route === current }));
 }
-export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'listen_enabled', 'gemini_base_url', 'gemini_model', 'google_model', 'google_effort', 'deepseek_key', 'relay_key', 'gemini_key', 'google_key', 'route', 'reply_language'] as const;
+export const SETTINGS_FIELDS = ['llm_provider', 'search_enabled', 'cny_line', 'usd_line', 'relay_base_url', 'relay_model', 'anthropic_model', 'anthropic_thinking', 'anthropic_effort', 'openai_model', 'openai_effort', 'media_enabled', 'listen_enabled', 'own_calendar_enabled', 'gemini_base_url', 'gemini_model', 'google_model', 'google_effort', 'deepseek_key', 'relay_key', 'gemini_key', 'google_key', 'route', 'reply_language'] as const;
 /** memory_<job>_base_url / _key / _model: the key is write-only, null clears it. */
 export const MEMORY_FIELDS = MEMORY_JOBS.flatMap((job) => [`memory_${job}_base_url`, `memory_${job}_key`, `memory_${job}_model`]);
 export const MEMORY_TARGETS = MEMORY_JOBS.map((job) => `memory_${job}` as MemoryTarget);
@@ -81,7 +81,7 @@ export function geminiCheckCopy(status: unknown) {
     : { key: `settings.models.geminiCheck.${safe}` };
 }
 
-const defaults: Record<string, unknown> = { llm_provider: '', search_enabled: false, cny_line: null, usd_line: null, relay_base_url: '', relay_model: '', anthropic_model: '', anthropic_thinking: false, anthropic_effort: null, openai_model: '', openai_effort: null, media_enabled: false, listen_enabled: null, gemini_base_url: '', gemini_model: '', google_model: '', google_effort: null };
+const defaults: Record<string, unknown> = { llm_provider: '', search_enabled: false, cny_line: null, usd_line: null, relay_base_url: '', relay_model: '', anthropic_model: '', anthropic_thinking: false, anthropic_effort: null, openai_model: '', openai_effort: null, media_enabled: false, listen_enabled: null, own_calendar_enabled: null, gemini_base_url: '', gemini_model: '', google_model: '', google_effort: null };
 const OFFICIAL_HOSTS = new Set(['api.anthropic.com', 'api.openai.com']);
 
 /** The same rule as the backend: an official host, or an Anthropic key. */

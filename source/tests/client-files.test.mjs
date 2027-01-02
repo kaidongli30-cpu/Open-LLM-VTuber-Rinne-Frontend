@@ -644,7 +644,7 @@ test('diary link: the day\'s diary under the memory folder, which the main proce
   assert.deepEqual(plain(f.calls), [['openPath', diary]]);
 });
 
-function memoryRenderer(f, { i18n = { language: 'zh', t: (key) => key }, showFull = false } = {}) {
+function memoryRenderer(f, { i18n = { language: 'zh', t: (key) => key }, showFull = false, settings = { snapshot: null, value: () => undefined } } = {}) {
   const jsx = (type, props) => ({ type, props });
   const fragment = Symbol('fragment');
   const widgets = Object.fromEntries(['Box', 'Button', 'Flex', 'Input', 'Stack', 'Text', 'Textarea'].map((name) => [name, name]));
@@ -668,6 +668,9 @@ function memoryRenderer(f, { i18n = { language: 'zh', t: (key) => key }, showFul
   modules['./files-settings-shared'] = compile(components + 'files-settings-shared.tsx', modules);
   modules['./legacy-import-card'] = { LegacyImportCard: 'legacy-import' };
   modules['./move-location-card'] = { MoveLocationCard: 'move-location' };
+  modules['@/context/settings-api-context'] = { useSettingsApi: () => settings };
+  modules['./settings-fields'] = { SettingsCard: 'settings-card', SettingsSwitch: 'settings-switch' };
+  modules['./calendar-card'] = compile(components + 'calendar-card.tsx', modules);
   modules['./layer2-section'] = compile(components + 'layer2-section.tsx', modules);
   const memoryPage = () => compile(components + 'memory-settings-page.tsx', modules).MemorySettingsPage;
   function* walk(node) {
@@ -707,6 +710,25 @@ test('memory page: a backend snapshot with a summary still shows only the diary,
   assert.ok(first.some((p) => p.children === 'settings.memory.layer2.firstOne'));
   assert.equal(first.some((p) => p.children === 'settings.memory.layer2.noChanges'), false);
   assert.equal(first.some((p) => p['data-layer2-toggle']), false);
+});
+
+test('memory page: her calendar has a switch, hidden while the backend does not know it', async () => {
+  const f = stateFixture();
+  const set = [];
+  const settings = {
+    snapshot: {}, phase: 'ready', saving: false, value: () => null, setField: (...args) => set.push(args),
+  };
+  const { memoryPage, walk } = memoryRenderer(f, { settings });
+  const page = memoryPage();
+  const calendar = () => [...walk(page({ active: true }))].find((p) => p.labelKey === 'settings.memory.calendar');
+  assert.equal(calendar(), undefined);
+  settings.value = (name) => name === 'own_calendar_enabled' && false;
+  assert.equal(calendar().checked, false);
+  assert.equal(calendar().disabled, false);
+  calendar().onChange(true);
+  assert.deepEqual(set, [['own_calendar_enabled', true]]);
+  settings.saving = true;
+  assert.equal(calendar().disabled, true);
 });
 
 const headingSamples = [

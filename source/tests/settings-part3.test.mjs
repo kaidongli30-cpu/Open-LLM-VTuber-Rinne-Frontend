@@ -113,14 +113,15 @@ test('part3: invalid_value names every known field using the existing localized 
     openai_model: 'openaiModel', openai_effort: 'openaiEffort', media_enabled: 'media', listen_enabled: 'listen',
     gemini_base_url: 'geminiUrl', gemini_model: 'geminiModel',
     google_key: 'googleKey', google_model: 'googleModel', google_effort: 'googleEffort',
-    reply_language: 'replyLanguage',
+    reply_language: 'replyLanguage', own_calendar_enabled: 'calendar',
   };
   const f = fixture();
   assert.deepEqual(Object.keys(labels).sort(), Array.from(f.api.SETTINGS_FIELDS).sort());
   for (const language of ['zh', 'en']) {
     for (const [field, labelKey] of Object.entries(labels)) {
       f.client.error = { code: 'invalid_value', field };
-      const label = field === 'reply_language' ? lookup(language, 'settings.general.replyLanguage') : lookup(language, `settings.models.${labelKey}`);
+      const section = { reply_language: 'general', own_calendar_enabled: 'memory' }[field] ?? 'models';
+      const label = lookup(language, `settings.${section}.${labelKey}`);
       const expected = language === 'zh' ? `「${label}」填写不对，请检查后再保存。` : `"${label}" is invalid. Check your entry and save again.`;
       assert.equal(connectedWindow(f.client, language).props.statusBanner.props.children, expected);
     }

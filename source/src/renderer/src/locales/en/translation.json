@@ -560,6 +560,8 @@
       "edited": "Edited",
       "toastAction": "Take a look",
       "modelsPointer": "The models for this part are set under <link>\"Models → Advanced → Memory models\"</link>",
+      "calendar": "Rinne's calendar",
+      "calendarHelp": "When on, Rinne notes down plans you mention in chat and gradually learns when you usually eat and sleep. It uses a little more DeepSeek, and works only while Rinne replies in Chinese for now.",
       "customRules": {
         "title": "Custom instructions",
         "description": "Rules you want Rinne to always follow when she replies. They are not guaranteed; they only work as a reminder at the end of the prompt",

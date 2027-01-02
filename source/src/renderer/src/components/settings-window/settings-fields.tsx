@@ -41,15 +41,16 @@ export function SettingsRow({
 }
 
 export function SettingsSwitch({
-  labelKey, descriptionKey, checked, onChange,
-}: FieldText & { checked: boolean; onChange: (checked: boolean) => void }) {
+  labelKey, descriptionKey, checked, disabled = false, onChange,
+}: FieldText & { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useTranslation();
   const descriptionId = useId();
   return (
     <SettingsRow labelKey={labelKey} descriptionKey={descriptionKey} descriptionId={descriptionId}>
       <Switch
         checked={checked}
-        onCheckedChange={(details) => onChange(details.checked)}
+        disabled={disabled}
+        onCheckedChange={(details) => { if (!disabled) onChange(details.checked); }}
         inputProps={{ 'aria-label': t(labelKey), 'aria-describedby': descriptionKey ? descriptionId : undefined }}
         flexShrink="0"
         css={{
@@ -59,6 +60,7 @@ export function SettingsSwitch({
             width: '52px', height: '32px', padding: '4px', borderRadius: 'rinne.pill',
             background: 'rinne.lineStrong', border: '0',
             '&[data-state="checked"]': { background: 'rinne.accent' },
+            '&[data-disabled]': { opacity: 0.5, cursor: 'not-allowed' },
           },
           '& [data-part="thumb"]': {
             width: '24px', height: '24px', background: 'rinne.surface', boxShadow: 'none',

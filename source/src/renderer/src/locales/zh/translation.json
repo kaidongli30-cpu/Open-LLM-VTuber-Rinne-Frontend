@@ -553,6 +553,8 @@
       "edited": "已改",
       "toastAction": "去看看",
       "modelsPointer": "这一部分的模型相关设置在<link>“模型密钥→高级→记忆系统模型”</link>中设置",
+      "calendar": "凛祢的日历",
+      "calendarHelp": "打开后，凛祢会把聊天里提到的安排记下来，也会慢慢记住你平常几点吃饭、睡觉。会多用一点 DeepSeek；目前只在凛祢用中文回复时有效。",
       "customRules": {
         "title": "自定义指令",
         "description": "你希望凛祢回复你时始终遵循的规则，并不保证一定遵守，只起提示词末尾的提醒作用",

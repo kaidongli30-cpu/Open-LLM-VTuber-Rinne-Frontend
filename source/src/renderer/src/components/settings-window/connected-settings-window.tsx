@@ -28,6 +28,7 @@ const fieldLabelKeys: Record<string, string> = {
   openai_effort: 'settings.models.openaiEffort', media_enabled: 'settings.models.media',
   reply_language: 'settings.general.replyLanguage',
   listen_enabled: 'settings.models.listen',
+  own_calendar_enabled: 'settings.memory.calendar',
   gemini_base_url: 'settings.models.geminiUrl', gemini_model: 'settings.models.geminiModel',
 };
 
