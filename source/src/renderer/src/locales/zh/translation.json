@@ -790,7 +790,7 @@
     "historyDeleteFail": "删除历史记录失败",
     "diaryMissing": "昨日日记尚未产生，凛祢此时无{{date}}的记忆",
     "diaryMissingDate": "{{month}}月{{day}}日",
-    "diaryMissingDetail": "日记没有写出来，详情请看后台日志。",
+    "diaryMissingDetail": "日记这次没写出来，聊天记录都在，重新打开凛祢会再写一次。",
     "diaryMissingDeepSeekKey": "日记没有写出来，需要先填入Deepseek的API-Key"
   },
   "error": {
@@ -821,7 +821,7 @@
     "backendBalance": "模型账户的余额或额度可能不够了，请确认额度后再试",
     "backendBusy": "模型服务那边现在太忙或暂时出错，请稍等一会儿再试",
     "backendNetwork": "网络或代理暂时连不上模型服务，请检查网络或代理后再试",
-    "backendGeneric": "凛祢刚才没能回复成功，请稍后再试；详细原因记在后台日志里",
+    "backendGeneric": "凛祢刚才没能回复成功，请稍后再试",
     "uploadFailed": "文件没传上去，请稍后再试",
     "uploadClipboardFailed": "剪贴板图片没传上去，请稍后再试",
     "uploadClipboardFormat": "不支持这种剪贴板图片格式（支持 PNG、JPG、GIF、WebP）",

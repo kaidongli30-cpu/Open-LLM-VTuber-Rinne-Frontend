@@ -215,6 +215,16 @@ test('diary reminder: "11月10日" from the memory day, and only diary_missing s
   assert.equal(t('notification.diaryMissing', { date: t('notification.diaryMissingDate', date) }), '昨日日记尚未产生，凛祢此时无11月10日的记忆');
 });
 
+test('failure messages never send the reader to a log', () => {
+  const words = { zh: /日志/, en: /\blogs?\b/i, ja: /ログ(?!イン)/ };
+  for (const [lang, pattern] of Object.entries(words)) {
+    const t = translator(lang);
+    for (const key of ['notification.diaryMissingDetail', 'error.backendGeneric']) {
+      assert.doesNotMatch(t(key), pattern, `${lang} ${key}`);
+    }
+  }
+});
+
 test('memory models: only diary, personal background and daily events are model rows', () => {
   const f = fixture();
   f.receive(memorySnapshot);

@@ -797,7 +797,7 @@
     "historyDeleteFail": "Failed to delete history",
     "diaryMissing": "Yesterday's diary hasn't been written; Rinne has no memory of {{date}} for now",
     "diaryMissingDate": "{{month}}/{{day}}",
-    "diaryMissingDetail": "The diary could not be written. See the backend log for details.",
+    "diaryMissingDetail": "The diary was not written this time. The chat is safe, and reopening Rinne will write it again.",
     "diaryMissingDeepSeekKey": "The diary wasn't written: add a DeepSeek API key first"
   },
   "error": {
@@ -828,7 +828,7 @@
     "backendBalance": "Your model account balance or quota may be low. Check your account and try again.",
     "backendBusy": "The model service is busy or temporarily unavailable. Please try again shortly.",
     "backendNetwork": "Could not reach the model service over the network or proxy. Check your connection and try again.",
-    "backendGeneric": "Rinne could not finish replying. Please try again; details are in the backend log.",
+    "backendGeneric": "Rinne could not finish replying. Please try again later.",
     "uploadFailed": "Could not upload the file. Please try again.",
     "uploadClipboardFailed": "Could not upload the pasted image. Please try again.",
     "uploadClipboardFormat": "Unsupported clipboard image format (PNG, JPG, GIF, and WebP are supported).",
